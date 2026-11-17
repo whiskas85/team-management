@@ -23,6 +23,7 @@ import {
   togliAllegato,
 } from '@/actions/allegati';
 import { EditoreMarkdown } from './EditoreMarkdown';
+import { RigaConPannello, ScelteInLinea } from './PannelliInLinea';
 
 export type Allegato = {
   id: string;
@@ -102,6 +103,9 @@ export async function AllegatiEvento({
       )
     : {};
 
+  // nella scheda della modifica tutto si fa lì: niente finestre sopra
+  const inLinea = dentro === 'scheda';
+
   const righe = allegati.map((a) => ({
     id: a.id,
     contenuto: (
@@ -111,6 +115,7 @@ export async function AllegatiEvento({
         allegato={a}
         puoGestire={puoGestire}
         testo={testi[a.id] ?? undefined}
+        inLinea={inLinea}
       />
     ),
   }));
@@ -144,7 +149,7 @@ export async function AllegatiEvento({
             {fuori > 0 && <span className="text-nvg"> · {fuori} anche fuori</span>}
           </p>
         )}
-        {puoGestire && (
+        {puoGestire && !inLinea && (
           <span className="ml-auto flex gap-1.5">
             {/* Due strade per la stessa cosa, e sono due gesti diversi: uno ha
                 gia' il file e lo attacca, l'altro il documento lo scrive adesso
@@ -172,6 +177,24 @@ export async function AllegatiEvento({
         )}
       </div>
       {elenco}
+      {puoGestire && inLinea && (
+        <ScelteInLinea
+          scelte={[
+            {
+              chiave: 'allega',
+              etichetta: 'Allega un file',
+              icona: 'carica',
+              contenuto: <FormAllegato eventId={eventId} conOspiti={conOspiti} />,
+            },
+            {
+              chiave: 'scrivi',
+              etichetta: 'Scrivi un documento',
+              icona: 'bozza',
+              contenuto: <FormScritto eventId={eventId} conOspiti={conOspiti} />,
+            },
+          ]}
+        />
+      )}
     </div>
   );
 }
@@ -252,12 +275,15 @@ function Riga({
   allegato: a,
   puoGestire,
   testo,
+  inLinea = false,
 }: {
   eventId: string;
   allegato: Allegato;
   puoGestire: boolean;
   /** Il testo, se e' un documento scritto qui: allora si corregge invece di sostituirlo. */
   testo?: string;
+  /** I moduli si aprono sotto la riga invece che in una finestra. */
+  inLinea?: boolean;
 }) {
   const genere = genereAllegato(a.mimeType);
   const indirizzo = `/calendario/${eventId}/allegati/${a.id}`;
@@ -283,13 +309,8 @@ function Riga({
     .filter(Boolean)
     .join(' · ');
 
-  /*
-   * Una riga sola: il titolo, il peso, e tre icone. Prima ogni allegato era una
-   * card con la sua fascia di pulsanti, e due documenti occupavano mezza
-   * pagina. La data e chi l'ha caricato restano a chi passa sopra al titolo.
-   */
-  return (
-    <div className="flex min-w-0 items-center gap-2 border-b border-line py-1.5 text-sm last:border-b-0">
+  const testa = (
+    <>
       <Apri className="flex min-w-0 flex-1 items-center gap-2 hover:text-nvg">
         <span className="shrink-0 text-muted">
           <Icona nome="allegato" size={15} />
@@ -307,45 +328,71 @@ function Riga({
         <span className="hidden sm:inline">{etichettaGenere[genere]} · </span>
         {mega(a.fileSize)}
       </span>
-      <span className="flex shrink-0 items-center gap-0.5">
-        {/* in campo la rete non c'è: il book portato via serve */}
-        <a
-          href={`/api/allegati/${a.id}?scarica=1`}
-          download
-          aria-label={`Scarica ${a.titolo}`}
-          title="Scarica"
-          className="rounded p-1 text-muted transition-colors hover:bg-surface2 hover:text-nvg"
+      {/* in campo la rete non c'è: il book portato via serve */}
+      <a
+        href={`/api/allegati/${a.id}?scarica=1`}
+        download
+        aria-label={`Scarica ${a.titolo}`}
+        title="Scarica"
+        className="shrink-0 rounded p-1 text-muted transition-colors hover:bg-surface2 hover:text-nvg"
+      >
+        <Icona nome="scarica" size={15} />
+      </a>
+    </>
+  );
+
+  /* Un documento scritto qui si corregge, non si sostituisce: il file da
+     caricare non ce l'ha nessuno, sta in queste righe. */
+  const modulo =
+    testo !== undefined ? (
+      <FormScritto allegato={a} testo={testo} />
+    ) : (
+      <FormAllegato allegato={a} />
+    );
+
+  const elimina = puoGestire && (
+    <BottoneElimina
+      azione={togliAllegato}
+      valori={{ id: a.id }}
+      conferma={`Togliere «${a.titolo}»? Il file non si recupera.`}
+      etichetta={`Togli ${a.titolo}`}
+      piccolo
+    />
+  );
+
+  // nella scheda della modifica il modulo si apre sotto la riga
+  if (inLinea && puoGestire) {
+    return (
+      <RigaConPannello
+        principale={testa}
+        dopo={elimina}
+        pannello={modulo}
+        etichetta={`Modifica ${a.titolo}`}
+      />
+    );
+  }
+
+  /*
+   * Una riga sola: il titolo, il peso, e tre icone. Prima ogni allegato era una
+   * card con la sua fascia di pulsanti, e due documenti occupavano mezza
+   * pagina. La data e chi l'ha caricato restano a chi passa sopra al titolo.
+   */
+  return (
+    <div className="flex min-w-0 items-center gap-2 border-b border-line py-1.5 text-sm last:border-b-0">
+      {testa}
+      {puoGestire && (
+        <BottoneModale
+          etichetta={`Modifica ${a.titolo}`}
+          icona="modifica"
+          titolo={`Modifica «${a.titolo}»`}
+          className="shrink-0 rounded p-1 text-muted transition-colors hover:bg-surface2 hover:text-nvg"
+          soloIcona
+          larga
         >
-          <Icona nome="scarica" size={15} />
-        </a>
-        {/* Un documento scritto qui si corregge, non si sostituisce: il
-            file da caricare non ce l'ha nessuno, sta in queste righe. */}
-        {puoGestire && (
-          <BottoneModale
-            etichetta={`Modifica ${a.titolo}`}
-            icona="modifica"
-            titolo={`Modifica «${a.titolo}»`}
-            className="rounded p-1 text-muted transition-colors hover:bg-surface2 hover:text-nvg"
-            soloIcona
-            larga
-          >
-            {testo !== undefined ? (
-              <FormScritto allegato={a} testo={testo} />
-            ) : (
-              <FormAllegato allegato={a} />
-            )}
-          </BottoneModale>
-        )}
-        {puoGestire && (
-          <BottoneElimina
-            azione={togliAllegato}
-            valori={{ id: a.id }}
-            conferma={`Togliere «${a.titolo}»? Il file non si recupera.`}
-            etichetta={`Togli ${a.titolo}`}
-            piccolo
-          />
-        )}
-      </span>
+          {modulo}
+        </BottoneModale>
+      )}
+      {elimina}
     </div>
   );
 }

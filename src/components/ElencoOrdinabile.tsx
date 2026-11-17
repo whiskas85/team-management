@@ -112,7 +112,7 @@ export function ElencoOrdinabile({
       {ordine.map((id) => (
         <div
           key={id}
-          className={`flex ${compatto ? 'items-center' : 'items-start'} gap-1.5 rounded-lg transition-opacity ${
+          className={`flex items-start gap-1.5 rounded-lg transition-opacity ${
             preso === id ? 'opacity-60 ring-1 ring-nvgdim' : ''
           }`}
         >
@@ -139,7 +139,7 @@ export function ElencoOrdinabile({
             }}
             // senza questo il telefono scrolla la pagina invece di trascinare
             style={{ touchAction: 'none' }}
-            className={`${compatto ? '' : 'mt-3 '}shrink-0 rounded p-1 text-muted transition-colors hover:bg-surface2 hover:text-nvg ${
+            className={`${compatto ? 'mt-1.5 ' : 'mt-3 '}shrink-0 rounded p-1 text-muted transition-colors hover:bg-surface2 hover:text-nvg ${
               preso === id ? 'cursor-grabbing text-nvg' : 'cursor-grab'
             }`}
           >

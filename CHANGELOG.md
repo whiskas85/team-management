@@ -5,6 +5,17 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.69.3 — 17 novembre 2026
+
+### Cambiato
+
+- **La scheda Allegati si gestisce da sé, senza finestre.** Nella modifica
+  dell'attività, sotto l'elenco, «Allega un file» e «Scrivi un documento»
+  aprono il modulo lì sotto; la matita di un allegato apre la sua modifica
+  sotto la riga. Salvato, il pannello si richiude e la modifica dell'attività
+  resta aperta sulla scheda Allegati. Si riordina trascinando e si toglie col
+  cestino, come prima.
+
 ## 3.69.2 — 17 novembre 2026
 
 ### Cambiato

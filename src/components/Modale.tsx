@@ -13,6 +13,21 @@ const ContestoModale = createContext<{ chiudi: () => void } | null>(null);
 export const useModale = () => useContext(ContestoModale);
 
 /**
+ * Un pannello che si apre in linea (non una finestra) ma si comporta come
+ * una: il modulo dentro, salvato, chiude questo pannello e non la finestra
+ * che magari lo contiene (gli allegati nella modifica di un'attività).
+ */
+export function ChiudeIlPannello({
+  chiudi,
+  children,
+}: {
+  chiudi: () => void;
+  children: ReactNode;
+}) {
+  return <ContestoModale.Provider value={{ chiudi }}>{children}</ContestoModale.Provider>;
+}
+
+/**
  * Pulsante che apre una finestra: il testo dice cosa succede ("Crea operatore"),
  * non è un semplice "+". Su telefono la finestra occupa tutta la larghezza.
  */
@@ -71,9 +86,7 @@ export function BottoneModale({
         <Foglio
           onChiuso={() => setAperto(false)}
           etichetta={titolo ?? etichetta}
-          foglio={
-            larga === 'molto' ? 'sm:max-w-6xl' : larga ? 'sm:max-w-3xl' : 'sm:max-w-xl'
-          }
+          foglio={larga === 'molto' ? 'sm:max-w-6xl' : larga ? 'sm:max-w-3xl' : 'sm:max-w-xl'}
           contenuto="p-5"
           testata={(chiudi) => (
             <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-3 sm:pt-4">
