@@ -87,6 +87,65 @@ export async function AllegatiEvento({
   if (!puoGestire && allegati.length === 0) return null;
 
   /*
+   * Nella pagina dell'attività gli allegati si leggono e basta: il titolo, che
+   * li apre, e se li vedono anche gli esterni. Niente pesi né pulsanti su ogni
+   * riga: si gestiscono tutti insieme dalla matita accanto al titolo, che apre
+   * la stessa gestione della scheda Allegati nella modifica.
+   */
+  if (dentro !== 'scheda') {
+    return (
+      <div className={dentro ? 'mt-5 border-t border-line pt-3' : 'card'}>
+        <div className="mb-1 flex items-center gap-1.5">
+          <p className="titolo-sezione">Allegati</p>
+          {puoGestire && (
+            <BottoneModale
+              etichetta="Gestisci gli allegati"
+              icona="modifica"
+              titolo="Allegati"
+              className="rounded p-1 text-muted transition-colors hover:bg-surface2 hover:text-nvg"
+              soloIcona
+              larga
+            >
+              <AllegatiEvento
+                eventId={eventId}
+                allegati={allegati}
+                puoGestire
+                conOspiti={conOspiti}
+                dentro="scheda"
+              />
+            </BottoneModale>
+          )}
+        </div>
+        {allegati.length === 0 ? (
+          <p className="text-sm text-muted">Nessun allegato.</p>
+        ) : (
+          <ul>
+            {allegati.map((a) => (
+              <li key={a.id} className="flex min-w-0 items-center gap-2 py-1 text-sm">
+                <LinkAllegato
+                  eventId={eventId}
+                  allegato={a}
+                  className="flex min-w-0 items-center gap-2 hover:text-nvg"
+                >
+                  <span className="shrink-0 text-muted">
+                    <Icona nome="allegato" size={15} />
+                  </span>
+                  <span className="truncate">{a.titolo}</span>
+                </LinkAllegato>
+                {a.pubblico && (
+                  <span className="shrink-0">
+                    <Badge tono="info">anche esterni</Badge>
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    );
+  }
+
+  /*
    * Il testo dei documenti scritti qui, per poterli riaprire nell'editore.
    *
    * Si legge solo per chi li gestisce e solo per i Markdown: a chi legge e
@@ -103,8 +162,8 @@ export async function AllegatiEvento({
       )
     : {};
 
-  // nella scheda della modifica tutto si fa lì: niente finestre sopra
-  const inLinea = dentro === 'scheda';
+  // la gestione: tutto si fa lì, niente finestre sopra
+  const inLinea = true;
 
   const righe = allegati.map((a) => ({
     id: a.id,
@@ -137,7 +196,7 @@ export async function AllegatiEvento({
     );
 
   return (
-    <div className={dentro === 'scheda' ? '' : dentro ? 'mt-5 border-t border-line pt-3' : 'card'}>
+    <div>
       {/* Titolo, conto e pulsanti sulla stessa riga: un riquadro che occupa
           poco, perché gli allegati sono una parte dell'attività, non la sua
           pagina. */}
@@ -146,34 +205,8 @@ export async function AllegatiEvento({
         {allegati.length > 0 && (
           <p className="num text-xs text-muted">
             {allegati.length} · {mega(totale)}
-            {fuori > 0 && <span className="text-nvg"> · {fuori} anche fuori</span>}
+            {fuori > 0 && <span className="text-nvg"> · {fuori} anche esterni</span>}
           </p>
-        )}
-        {puoGestire && !inLinea && (
-          <span className="ml-auto flex gap-1.5">
-            {/* Due strade per la stessa cosa, e sono due gesti diversi: uno ha
-                gia' il file e lo attacca, l'altro il documento lo scrive adesso
-                -- il book di missione si finisce la sera prima, e farlo scrivere
-                altrove vuol dire che la versione buona sta da un'altra parte. */}
-            <BottoneModale
-              etichetta="Scrivi"
-              icona="bozza"
-              titolo="Scrivi un documento"
-              className="btn-ghost btn-sm"
-              larga
-            >
-              <FormScritto eventId={eventId} conOspiti={conOspiti} />
-            </BottoneModale>
-            <BottoneModale
-              etichetta="Allega"
-              icona="carica"
-              titolo="Allega un documento"
-              className="btn-ghost btn-sm"
-              larga
-            >
-              <FormAllegato eventId={eventId} conOspiti={conOspiti} />
-            </BottoneModale>
-          </span>
         )}
       </div>
       {elenco}
@@ -270,6 +303,29 @@ function FormScritto({
   );
 }
 
+/** Il collegamento che apre l'allegato: fuori in una pagina nuova, o qui dentro. */
+function LinkAllegato({
+  eventId,
+  allegato: a,
+  className,
+  children,
+}: {
+  eventId: string;
+  allegato: Allegato;
+  className: string;
+  children: React.ReactNode;
+}) {
+  return a.aperturaEsterna ? (
+    <a href={a.aperturaEsterna} target="_blank" rel="noopener noreferrer" className={className}>
+      {children}
+    </a>
+  ) : (
+    <Link href={`/calendario/${eventId}/allegati/${a.id}`} className={className}>
+      {children}
+    </Link>
+  );
+}
+
 function Riga({
   eventId,
   allegato: a,
@@ -286,19 +342,12 @@ function Riga({
   inLinea?: boolean;
 }) {
   const genere = genereAllegato(a.mimeType);
-  const indirizzo = `/calendario/${eventId}/allegati/${a.id}`;
 
-  /** Il collegamento che apre l'allegato: fuori in una pagina nuova, o qui dentro. */
-  const Apri = ({ className, children }: { className: string; children: React.ReactNode }) =>
-    a.aperturaEsterna ? (
-      <a href={a.aperturaEsterna} target="_blank" rel="noopener noreferrer" className={className}>
-        {children}
-      </a>
-    ) : (
-      <Link href={indirizzo} className={className}>
-        {children}
-      </Link>
-    );
+  const Apri = ({ className, children }: { className: string; children: React.ReactNode }) => (
+    <LinkAllegato eventId={eventId} allegato={a} className={className}>
+      {children}
+    </LinkAllegato>
+  );
 
   const dettagli = [
     etichettaGenere[genere],
@@ -320,8 +369,8 @@ function Riga({
         </span>
       </Apri>
       {a.pubblico && (
-        <span className="hidden shrink-0 sm:inline">
-          <Badge tono="info">anche fuori</Badge>
+        <span className="shrink-0">
+          <Badge tono="info">anche esterni</Badge>
         </span>
       )}
       <span className="num shrink-0 text-xs text-muted">

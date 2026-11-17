@@ -1357,13 +1357,15 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                   </SoloInScheda>
                 )}
                 {gestisceAllegati && !admin && (
-                  <AllegatiEvento
-                    eventId={evento.id}
-                    allegati={allegati}
-                    puoGestire
-                    conOspiti={evento.ospiti.length > 0}
-                    dentro
-                  />
+                  <div className="mt-5 border-t border-line pt-3">
+                    <AllegatiEvento
+                      eventId={evento.id}
+                      allegati={allegati}
+                      puoGestire
+                      conOspiti={evento.ospiti.length > 0}
+                      dentro="scheda"
+                    />
+                  </div>
                 )}
                 {/* Eliminare è l'ultima cosa che si fa a un'attività, e sta in
                     fondo alla sua modifica: fra i cambi di stato stava accanto

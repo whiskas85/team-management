@@ -5,6 +5,18 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.69.5 — 17 novembre 2026
+
+### Cambiato
+
+- **Allegati nella pagina dell'attività: solo da leggere.** Nella card c'è il
+  titolo «Allegati» con una piccola matita accanto, e sotto l'elenco: il nome,
+  che apre il documento, e «anche esterni» quando lo vedono anche le squadre
+  ospiti. Niente pesi né pulsanti sulle righe.
+- **La matita apre la gestione degli allegati** in una finestra: allegare,
+  scrivere, correggere, riordinare e togliere, tutto lì dentro, come nella
+  scheda Allegati della modifica.
+
 ## 3.69.4 — 17 novembre 2026
 
 ### Corretto
