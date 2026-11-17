@@ -81,7 +81,7 @@ export async function AllegatiEvento({
    * card propria, solo una riga che la separa da quello che sta sopra. Gli
    * allegati sono dell'attività, e in una card a parte sembravano staccati.
    */
-  dentro?: boolean;
+  dentro?: boolean | 'scheda';
 }) {
   if (!puoGestire && allegati.length === 0) return null;
 
@@ -132,7 +132,7 @@ export async function AllegatiEvento({
     );
 
   return (
-    <div className={dentro ? 'mt-5 border-t border-line pt-3' : 'card'}>
+    <div className={dentro === 'scheda' ? '' : dentro ? 'mt-5 border-t border-line pt-3' : 'card'}>
       {/* Titolo, conto e pulsanti sulla stessa riga: un riquadro che occupa
           poco, perché gli allegati sono una parte dell'attività, non la sua
           pagina. */}

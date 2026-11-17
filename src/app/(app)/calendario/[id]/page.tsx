@@ -31,6 +31,7 @@ import {
   organizzatoreDi,
 } from '@/lib/eventi-condivisi';
 import { AllegatiEvento } from '@/components/AllegatiEvento';
+import { SchedeCondivise, SoloInScheda, TranneInScheda } from '@/components/SchedeCondivise';
 import { NESSUNA_QUOTA } from '@/lib/quote';
 import { genereAllegato } from '@/lib/allegati';
 import { linkEsternoAllegato } from '@/lib/allegati-link';
@@ -1301,6 +1302,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                 className="btn-ghost btn-sm"
                 larga
               >
+                <SchedeCondivise>
                 <FormAzione azione={salvaEvento}>
                   <FormEvento
                     squadra={rosa}
@@ -1321,13 +1323,40 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                     // un nuovo forzato su un'attività di squadra ha bisogno del
                     // suo prezzo: senza, la card esterni resterebbe nascosta
                     conNuovi={evento.rsvps.some((r) => !vedeAttivitaSquadra(r.user.stato))}
+                    schedeEsterne={
+                      gestisceAllegati && admin
+                        ? [
+                            {
+                              chiave: 'allegati',
+                              titolo: allegati.length ? `Allegati · ${allegati.length}` : 'Allegati',
+                            },
+                          ]
+                        : undefined
+                    }
                   />
-                  <Invia icona="salva">Salva modifiche</Invia>
+                  <TranneInScheda chiave="allegati">
+                    <Invia icona="salva">Salva modifiche</Invia>
+                  </TranneInScheda>
                 </FormAzione>
-                {/* Gli allegati anche qui: chi sistema l'attività sistema anche
-                    il book. Fuori dal modulo dell'attività (un modulo non ne
-                    contiene un altro): ogni allegato si salva da sé. */}
-                {gestisceAllegati && (
+                {/* Gli allegati sono una scheda della modifica, come «Dove»: chi
+                    sistema l'attività sistema anche il book. Il contenuto sta
+                    fuori dal modulo dell'attività (un modulo non ne contiene un
+                    altro, e ogni allegato si salva da sé): la scheda lo mostra
+                    e nasconde «Salva modifiche», che con loro non c'entra. */}
+                {/* chi sistema solo luoghi e titolo ha un modulo senza schede:
+                    lì gli allegati stanno sotto, in una sezione */}
+                {gestisceAllegati && admin && (
+                  <SoloInScheda chiave="allegati">
+                    <AllegatiEvento
+                      eventId={evento.id}
+                      allegati={allegati}
+                      puoGestire
+                      conOspiti={evento.ospiti.length > 0}
+                      dentro="scheda"
+                    />
+                  </SoloInScheda>
+                )}
+                {gestisceAllegati && !admin && (
                   <AllegatiEvento
                     eventId={evento.id}
                     allegati={allegati}
@@ -1341,6 +1370,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                     a gesti di tutti i giorni, e non è un passo indietro ma una
                     cancellazione. Solo l'admin, e con conferma. */}
                 {puo(me, 'calendario.elimina') && (
+                  <TranneInScheda chiave="allegati">
                   <div className="mt-6 flex items-center justify-between gap-3 border-t border-line pt-4">
                     <p className="text-xs text-muted">
                       Cancella l’attività con tutte le adesioni raccolte. Non si torna indietro.
@@ -1352,7 +1382,9 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                       etichetta="Elimina attività"
                     />
                   </div>
+                  </TranneInScheda>
                 )}
+                </SchedeCondivise>
               </BottoneModale>
             )}
             {/* Da una gara si decide di vedersi per prepararla: è così che

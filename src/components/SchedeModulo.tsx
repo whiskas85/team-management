@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState, type ReactNode } from 'react';
+import { useSchedeCondivise } from './SchedeCondivise';
 
 /**
  * Un modulo lungo, diviso in schede: cosa e quando, dove, responsabili,
@@ -13,10 +14,22 @@ import { useRef, useState, type ReactNode } from 'react';
  */
 export function SchedeModulo({
   schede,
+  esterne = [],
 }: {
   schede: { chiave: string; titolo: string; contenuto: ReactNode }[];
+  /**
+   * Schede il cui contenuto sta fuori dal modulo (gli allegati: ognuno ha il
+   * suo modulo). Qui c'è solo il titolo nella barra; il contenuto lo mostra
+   * `SoloInScheda` (components/SchedeCondivise).
+   */
+  esterne?: { chiave: string; titolo: string }[];
 }) {
-  const [attiva, setAttiva] = useState(schede[0]?.chiave);
+  const [attiva, impostaAttiva] = useState(schede[0]?.chiave);
+  const condivise = useSchedeCondivise();
+  const setAttiva = (k: string) => {
+    impostaAttiva(k);
+    condivise?.scegli(k);
+  };
   const pannelli = useRef<Record<string, HTMLDivElement | null>>({});
 
   return (
@@ -33,7 +46,7 @@ export function SchedeModulo({
         // giù, e il foglio che le contiene non si chiude
         className="-mx-1 mb-4 flex touch-pan-x gap-1 overflow-x-auto overscroll-x-contain border-b border-line px-1 [scrollbar-width:none]"
       >
-        {schede.map((s) => (
+        {[...schede, ...(condivise ? esterne : [])].map((s) => (
           <button
             key={s.chiave}
             type="button"

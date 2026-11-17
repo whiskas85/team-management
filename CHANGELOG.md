@@ -5,6 +5,16 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.69.2 — 17 novembre 2026
+
+### Cambiato
+
+- **Allegati in una scheda della modifica.** Nella finestra «Modifica»
+  dell'attività gli allegati hanno la loro scheda, «Allegati · n», accanto a
+  Dove, Responsabili, Pagamenti e Note. Su quella scheda «Salva modifiche» non
+  c'è: ogni allegato si salva da sé. Chi sistema solo luoghi e titolo, che non
+  ha le schede, li trova sotto il modulo come prima.
+
 ## 3.69.1 — 17 novembre 2026
 
 ### Cambiato

@@ -134,7 +134,10 @@ export function FormEvento({
   condivisaDa,
   gestitaCon,
   soloInterno = false,
+  schedeEsterne,
 }: {
+  /** Schede col contenuto fuori dal modulo, come gli allegati (SchedeModulo). */
+  schedeEsterne?: { chiave: string; titolo: string }[];
   /** Tipologia riservata alla squadra: fra i rilasci manca «a tutti». */
   soloInterno?: boolean;
   campi: CampoGioco[];
@@ -621,6 +624,7 @@ export function FormEvento({
           cosa
         ) : (
           <SchedeModulo
+            esterne={schedeEsterne}
             schede={[
               { chiave: 'cosa', titolo: 'Cosa e quando', contenuto: cosa },
               { chiave: 'dove', titolo: 'Dove', contenuto: dove(false) },
