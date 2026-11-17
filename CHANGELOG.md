@@ -5,6 +5,16 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.69.4 — 17 novembre 2026
+
+### Corretto
+
+- **Le finestre non cambiano misura neanche sul telefono.** Sul computer una
+  finestra teneva già l'altezza con cui si apriva, sul telefono no: cambiando
+  scheda nella modifica di un'attività, o aprendo un pannello, il foglio
+  cresceva e si accorciava sotto il dito. Ora resta fermo e il contenuto scorre
+  dentro. Si rimisura solo girando il telefono, non quando si apre la tastiera.
+
 ## 3.69.3 — 17 novembre 2026
 
 ### Cambiato

@@ -24,3 +24,8 @@ Indicazioni fisse di chi gestisce il gestionale: valgono per ogni modifica.
   pagina → azione); il codice controlla `puo(me, 'pagamenti.gestisci')`,
   `puoSu(...)` per «solo le sue», `chiPuo(...)` nei filtri Prisma. Una
   funzione nuova porta la sua azione nel catalogo, con i preset di fabbrica.
+- **Le finestre (modal) non cambiano misura.** Si aprono con un'altezza e la
+  tengono, sul computer e sul telefono: cambiando scheda, aprendo un pannello o
+  caricando qualcosa, il contenuto scorre dentro, la finestra resta ferma. Lo fa
+  `components/Foglio.tsx`: ogni finestra passa da lì (`BottoneModale`), mai un
+  contenitore fatto a mano che cresce col contenuto.

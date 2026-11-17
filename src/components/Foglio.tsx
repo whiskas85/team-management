@@ -165,26 +165,35 @@ export function Foglio({
   const telefono = () =>
     typeof window !== 'undefined' && window.matchMedia('(max-width: 639px)').matches;
 
-  // Dal tablet in su la finestra tiene l'altezza con cui si è aperta: una
-  // mappa che compare, una scheda più lunga dell'altra, e la finestra non
-  // cresce né si accorcia sotto il mouse. Quello che non ci sta scorre dentro.
-  // Cambiando la grandezza dello schermo si rimisura.
+  // La finestra tiene l'altezza con cui si è aperta, sul computer e sul
+  // telefono: una mappa che compare, una scheda più lunga dell'altra, un
+  // pannello che si apre, e la finestra non cresce né si accorcia sotto il dito.
+  // Quello che non ci sta scorre dentro. È una regola fissa: le finestre non
+  // cambiano misura.
+  // Si rimisura solo se cambia la larghezza dello schermo (il telefono girato):
+  // la tastiera che si apre cambia l'altezza della pagina, non la finestra.
   const [altezza, setAltezza] = useState<number | null>(null);
   useEffect(() => {
     let f = 0;
+    let larghezza = window.innerWidth;
     const misura = () => {
       setAltezza(null);
       cancelAnimationFrame(f);
       f = requestAnimationFrame(() => {
         const el = foglioRef.current;
-        if (el && !telefono()) setAltezza(Math.round(el.getBoundingClientRect().height));
+        if (el) setAltezza(Math.round(el.getBoundingClientRect().height));
       });
     };
+    const ridimensiona = () => {
+      if (window.innerWidth === larghezza) return;
+      larghezza = window.innerWidth;
+      misura();
+    };
     misura();
-    window.addEventListener('resize', misura);
+    window.addEventListener('resize', ridimensiona);
     return () => {
       cancelAnimationFrame(f);
-      window.removeEventListener('resize', misura);
+      window.removeEventListener('resize', ridimensiona);
     };
   }, []);
   const giu = scendendo || !salito;
