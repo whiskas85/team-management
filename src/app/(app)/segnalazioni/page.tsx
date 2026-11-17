@@ -1,7 +1,8 @@
+import { puo } from '@/lib/permessi';
 import Link from 'next/link';
 import { requireUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { isAdmin } from '@/lib/domain';
+
 import { etichettaDestinatari } from '@/lib/sondaggi';
 import { iconaBacheca } from '@/lib/icone-bacheca';
 import {
@@ -32,8 +33,8 @@ export default async function SegnalazioniPage({
 }) {
   const me = await requireUser();
   const { vista } = await searchParams;
-  const gestisce = gestisceSegnalazioni(me.roles);
-  const admin = isAdmin(me.roles);
+  const gestisce = gestisceSegnalazioni(me);
+  const admin = puo(me, 'segnalazioni.canali');
   // le chiuse stanno nello storico, per tutti: davanti restano quelle vive
   const chiuse = vista === 'storico' || vista === 'chiuse';
 

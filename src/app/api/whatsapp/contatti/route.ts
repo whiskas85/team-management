@@ -1,6 +1,7 @@
+import { puo } from '@/lib/permessi';
 import { NextResponse, type NextRequest } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
-import { isAdmin, puoAmministrare } from '@/lib/domain';
+
 import { cercaContattiWhatsapp } from '@/lib/whatsapp';
 
 export const dynamic = 'force-dynamic';
@@ -15,7 +16,7 @@ export const dynamic = 'force-dynamic';
  */
 export async function GET(req: NextRequest) {
   const me = await getCurrentUser();
-  if (!me || !(isAdmin(me.roles) || puoAmministrare(me.roles))) {
+  if (!me || !(puo(me, 'messaggi.whatsapp') || puo(me, 'certificati.gestisci'))) {
     return NextResponse.json({ collegato: false, totale: 0, contatti: [] });
   }
   const q = (req.nextUrl.searchParams.get('q') ?? '').slice(0, 80);

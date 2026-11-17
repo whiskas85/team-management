@@ -1,9 +1,10 @@
 'use server';
 
+import { staGuardando } from '@/lib/auth';
+import { puo } from '@/lib/permessi';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { puoVedereOperatori } from '@/lib/domain';
 
 /**
  * Registra che questa persona ha aperto quell'attività.
@@ -13,6 +14,8 @@ import { puoVedereOperatori } from '@/lib/domain';
  * segnalata.
  */
 export async function segnaEventoLetto(eventId: string): Promise<void> {
+  // guardando l'app come un altro non si segna niente: né a lui né a sé
+  if (await staGuardando()) return;
   const me = await requireUser();
 
   const esiste = await prisma.event.findUnique({ where: { id: eventId }, select: { id: true } });
@@ -37,8 +40,10 @@ export async function segnaEventoLetto(eventId: string): Promise<void> {
  * admin, gli altri devono comunque vedersela ancora segnalata.
  */
 export async function segnaProfiloLetto(profiloId: string): Promise<void> {
+  // guardando l'app come un altro non si segna niente: né a lui né a sé
+  if (await staGuardando()) return;
   const me = await requireUser();
-  if (!puoVedereOperatori(me.roles) || profiloId === me.id) return;
+  if (!puo(me, 'persone.vedi') || profiloId === me.id) return;
 
   const esiste = await prisma.user.findUnique({ where: { id: profiloId }, select: { id: true } });
   if (!esiste) return;
@@ -61,6 +66,8 @@ export async function segnaProfiloLetto(profiloId: string): Promise<void> {
  * un'attività invece ne arriva uno solo, che è quello che si sta guardando.
  */
 export async function segnaDebriefingLetti(ids: string[]): Promise<void> {
+  // guardando l'app come un altro non si segna niente: né a lui né a sé
+  if (await staGuardando()) return;
   const me = await requireUser();
   if (ids.length === 0) return;
 
@@ -90,6 +97,8 @@ export async function segnaDebriefingLetti(ids: string[]): Promise<void> {
  * la si guarda.
  */
 export async function segnaPagamentiVisti(): Promise<void> {
+  // guardando l'app come un altro non si segna niente: né a lui né a sé
+  if (await staGuardando()) return;
   const me = await requireUser();
   await prisma.user.update({ where: { id: me.id }, data: { pagamentiVistiIl: new Date() } });
   revalidatePath('/', 'layout');

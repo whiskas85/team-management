@@ -1,10 +1,10 @@
 'use server';
 
+import { puo } from '@/lib/permessi';
 import { revalidatePath } from 'next/cache';
 import QRCode from 'qrcode';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { isAdmin } from '@/lib/domain';
 import { str, type StatoForm } from '@/lib/form';
 import { marchio } from '@/lib/mia-squadra';
 import { cifraSegreto, controllaCodice, nuoviCodiciRecupero } from '@/lib/mfa';
@@ -96,7 +96,7 @@ export async function disattivaMfa(_prev: EsitoMfaForm, fd: FormData): Promise<E
  */
 export async function azzeraMfa(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin può spegnerla a un altro.' };
+  if (!puo(me, 'persone.accesso')) return { errore: 'Solo l’admin può spegnerla a un altro.' };
   const userId = str(fd, 'userId');
   await prisma.user.update({ where: { id: userId }, data: spenta });
   revalidatePath(`/admin/operatori/${userId}`);

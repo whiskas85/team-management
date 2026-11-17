@@ -292,7 +292,7 @@ export async function annullaOrdine(_prev: StatoForm, fd: FormData): Promise<Sta
   });
   if (!ordine) return { errore: 'Ordine non trovato.' };
 
-  const dellaSegreteria = puoVedereOrdini(me.roles);
+  const dellaSegreteria = puoVedereOrdini(me);
   if (ordine.userId !== me.id && !dellaSegreteria) return { errore: 'Non è un tuo ordine.' };
   if (ordine.stato === 'ANNULLATO') return { errore: 'Già annullato.' };
 
@@ -327,7 +327,7 @@ const STATI = ['RACCOLTA', 'ORDINATO', 'ARRIVATO', 'CONSEGNATO'] as const;
 /** Dove si trova la merce. I soldi stanno sul pagamento, e sono un'altra cosa. */
 export async function statoOrdine(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoVedereOrdini(me.roles)) {
+  if (!puoVedereOrdini(me)) {
     return { errore: 'Solo admin e segreteria gestiscono gli ordini.' };
   }
 
@@ -370,7 +370,7 @@ export async function statoOrdine(_prev: StatoForm, fd: FormData): Promise<Stato
  */
 export async function chiudiRaccolta(_prev: StatoForm, _fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoVedereOrdini(me.roles)) {
+  if (!puoVedereOrdini(me)) {
     return { errore: 'Solo admin e segreteria chiudono la raccolta.' };
   }
 

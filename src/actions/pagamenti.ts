@@ -1,10 +1,10 @@
 'use server';
 
+import { puo } from '@/lib/permessi';
 import { marchio } from '@/lib/mia-squadra';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { isAdmin, puoGestirePagamenti } from '@/lib/domain';
 import { puoGestireCassa, quoteTutteSaldate } from '@/lib/casse';
 import { data, enumVal, num, str, strOpt, type StatoForm } from '@/lib/form';
 import {
@@ -52,7 +52,7 @@ function statoDaImporti(importo: number, pagato: number) {
 
 export async function salvaPagamento(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoGestirePagamenti(me.roles)) {
+  if (!puo(me, 'pagamenti.gestisci')) {
     return { errore: 'Solo admin e segreteria gestiscono i pagamenti.' };
   }
 
@@ -93,7 +93,7 @@ export async function salvaPagamento(_prev: StatoForm, fd: FormData): Promise<St
     }
 
     // un incasso chiuso non si tocca più: la contabilità deve restare ferma
-    if (esistente.status === 'PAGATO' && !isAdmin(me.roles)) {
+    if (esistente.status === 'PAGATO' && !puo(me, 'pagamenti.correggi')) {
       return {
         errore:
           'Questo movimento è già stato incassato e non si modifica. Se è un errore, «Annulla incasso» lo riporta indietro.',
@@ -256,7 +256,7 @@ export async function segnaPagato(_prev: StatoForm, fd: FormData): Promise<Stato
 
 export async function eliminaPagamento(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoGestirePagamenti(me.roles)) {
+  if (!puo(me, 'pagamenti.gestisci')) {
     return { errore: 'Solo admin e segreteria gestiscono i pagamenti.' };
   }
 
@@ -268,7 +268,7 @@ export async function eliminaPagamento(_prev: StatoForm, fd: FormData): Promise<
   if (pagamento.cassaId) {
     return { errore: 'Questo pagamento è di un’altra cassa: non si elimina da qui.' };
   }
-  if (pagamento.status === 'PAGATO' && !isAdmin(me.roles)) {
+  if (pagamento.status === 'PAGATO' && !puo(me, 'pagamenti.correggi')) {
     return { errore: 'Un movimento incassato non si elimina: serve l’admin.' };
   }
 
@@ -413,7 +413,7 @@ export async function chiediRimborso(_prev: StatoForm, fd: FormData): Promise<St
   }
 
   const suo = pagamento.userId === me.id;
-  if (!suo && !puoGestirePagamenti(me.roles)) {
+  if (!suo && !puo(me, 'pagamenti.gestisci')) {
     return { errore: 'Puoi chiedere il rimborso solo delle tue quote.' };
   }
   if (Number(pagamento.pagato) <= 0) {

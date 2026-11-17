@@ -1,12 +1,14 @@
 'use server';
 
+import { RUOLI_PER_PERMESSI } from '@/lib/ruoli';
+import { puo } from '@/lib/permessi';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { str, strOpt, type StatoForm } from '@/lib/form';
 import { puoFareSondaggi } from '@/lib/sondaggi';
-import { eAtleta, idoneoPer, inSquadra, isAdmin, serveCertificato } from '@/lib/domain';
+import { eAtleta, idoneoPer, inSquadra, serveCertificato } from '@/lib/domain';
 import { annunciaSondaggioNuovo } from '@/actions/sondaggi';
 import { accoda } from '@/lib/federazione-coda';
 import {
@@ -34,7 +36,7 @@ import {
 
 async function invito(fd: FormData) {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo chi gestisce il calendario risponde agli inviti.' };
+  if (!puo(me, 'calendario.inviti')) return { errore: 'Solo chi gestisce il calendario risponde agli inviti.' };
   const e = await prisma.event.findUnique({
     where: { id: str(fd, 'id') },
     include: { origineCollegamento: true },
@@ -122,7 +124,7 @@ export async function nascondiInvitoEvento(_prev: StatoForm, fd: FormData): Prom
 /** Un'attività di un'altra squadra che abbiamo accettato. */
 async function accettata(fd: FormData) {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo chi gestisce il calendario lo decide.' };
+  if (!puo(me, 'calendario.inviti')) return { errore: 'Solo chi gestisce il calendario lo decide.' };
   const e = await prisma.event.findUnique({
     where: { id: str(fd, 'id') },
     include: { origineCollegamento: true, rsvps: { select: { status: true, presente: true } } },
@@ -256,7 +258,7 @@ async function impostaQuote(eventId: string, fd: FormData) {
  */
 export async function apriSondaggioInvito(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoFareSondaggi(me.roles)) return { errore: 'Solo chi può aprire sondaggi lo fa.' };
+  if (!puoFareSondaggi(me)) return { errore: 'Solo chi può aprire sondaggi lo fa.' };
   const e = await prisma.event.findUnique({
     where: { id: str(fd, 'id') },
     include: { origineCollegamento: true, sondaggio: { select: { id: true } } },
@@ -334,7 +336,7 @@ async function iscriviDalSondaggio(eventId: string, tipoId: string): Promise<str
       nome: true,
       callsign: true,
       stato: true,
-      roles: true,
+      ruoli: RUOLI_PER_PERMESSI,
       certificates: { select: { status: true, scadeIl: true, tipo: true } },
     },
   });
@@ -342,7 +344,7 @@ async function iscriviDalSondaggio(eventId: string, tipoId: string): Promise<str
   const righe: { eventId: string; userId: string; status: 'PRESENTE' | 'FORSE' }[] = [];
   for (const u of persone) {
     const chi = u.callsign ?? u.nome;
-    if (!inSquadra(u.stato) || !eAtleta(u.roles)) {
+    if (!inSquadra(u.stato) || !eAtleta(u)) {
       esclusi.push(chi);
       continue;
     }

@@ -1,6 +1,5 @@
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { isAdmin } from '@/lib/domain';
 import { fmtDateTime, nomeCompleto } from '@/lib/format';
 import { Badge, Intestazione, Statistica, Vuoto } from '@/components/ui';
 import { AzioneBottone } from '@/components/AzioneBottone';
@@ -23,7 +22,7 @@ export const dynamic = 'force-dynamic';
  * difetto che ritorna si riconosce solo se le vecchie sono ancora lì.
  */
 export default async function ErroriPage() {
-  await requirePermesso(isAdmin);
+  await requirePermesso('sistema.errori');
 
   const errori = await prisma.erroreClient.findMany({
     orderBy: { quando: 'desc' },

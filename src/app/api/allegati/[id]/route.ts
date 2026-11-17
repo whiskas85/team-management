@@ -1,9 +1,11 @@
+import { puo } from '@/lib/permessi';
+import { RUOLI_PER_PERMESSI, conPermessi } from '@/lib/ruoli';
 import { readFile } from 'fs/promises';
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { genereAllegato } from '@/lib/allegati';
-import { isAdmin, vedeAttivitaSquadra } from '@/lib/domain';
+import { vedeAttivitaSquadra } from '@/lib/domain';
 import { percorsoAssoluto } from '@/lib/storage';
 import { chiDalLink } from '@/lib/allegati-link';
 
@@ -64,12 +66,12 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
       (daLink
         ? await prisma.user.findFirst({
             where: { id: daLink, stato: { not: 'DISABILITATO' } },
-            select: { id: true, roles: true, stato: true },
+            select: { id: true, ruoli: RUOLI_PER_PERMESSI, stato: true },
           })
         : null);
     if (!me) return new NextResponse('Non autenticato', { status: 401 });
 
-    const admin = isAdmin(me.roles);
+    const admin = puo(conPermessi(me), 'calendario.bozze');
     if ((e.status === 'CREATA' || e.status === 'INVITATA') && !admin)
       return new NextResponse('Non trovato', { status: 404 });
 

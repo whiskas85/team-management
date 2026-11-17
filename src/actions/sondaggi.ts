@@ -1,5 +1,7 @@
 'use server';
 
+import { puo } from '@/lib/permessi';
+import { RUOLI_PER_PERMESSI } from '@/lib/ruoli';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/db';
@@ -8,11 +10,9 @@ import {
   eAtleta,
   idoneoPer,
   inSquadra,
-  isAdmin,
   serveCertificato,
   vedeAttivitaSquadra,
 } from '@/lib/domain';
-import type { Role } from '@prisma/client';
 import { data, enumVal, str, strOpt, bool, type StatoForm } from '@/lib/form';
 import {
   eAperto,
@@ -41,8 +41,8 @@ const DESTINATARI = ['SQUADRA', 'NUOVI', 'TUTTI'] as const;
  * anche su quelli degli altri: è chi rimette a posto quando serve.
  */
 const SOLO_AUTORE = 'Lo può fare solo chi ha aperto il sondaggio, o l’admin.';
-const puoGovernare = (me: { id: string; roles: Role[] }, s: { creatoDaId: string }) =>
-  s.creatoDaId === me.id || isAdmin(me.roles);
+const puoGovernare = (me: { id: string; permessi: readonly string[] }, s: { creatoDaId: string }) =>
+  s.creatoDaId === me.id || puo(me, 'sondaggi.gestisci');
 
 function aggiorna(id?: string) {
   revalidatePath('/sondaggi');
@@ -88,7 +88,7 @@ async function copertinaDalModulo(
  */
 export async function creaSondaggio(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoFareSondaggi(me.roles)) {
+  if (!puoFareSondaggi(me)) {
     return { errore: 'Solo l’admin e chi schiera la squadra possono aprire un sondaggio.' };
   }
 
@@ -139,7 +139,7 @@ export async function creaSondaggio(_prev: StatoForm, fd: FormData): Promise<Sta
   let daSegnalazione: { segnalazioneId: string; copertinaPath?: string; copertinaTipo?: string } | null =
     null;
   if (segnalazioneId) {
-    if (!gestisceSegnalazioni(me.roles)) {
+    if (!gestisceSegnalazioni(me)) {
       return { errore: 'Da una segnalazione nasce un sondaggio solo per mano di chi la gestisce.' };
     }
     const segnalazione = await prisma.segnalazioneCanale.findUnique({
@@ -192,7 +192,7 @@ export async function creaSondaggio(_prev: StatoForm, fd: FormData): Promise<Sta
  */
 export async function modificaSondaggio(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoFareSondaggi(me.roles)) {
+  if (!puoFareSondaggi(me)) {
     return { errore: 'Solo l’admin e chi schiera la squadra possono modificare un sondaggio.' };
   }
 
@@ -321,7 +321,7 @@ export async function modificaSondaggio(_prev: StatoForm, fd: FormData): Promise
 /** Annuncia un sondaggio appena nato altrove (da un invito di un'altra squadra). */
 export async function annunciaSondaggioNuovo(id: string) {
   const me = await requireUser();
-  if (!puoFareSondaggi(me.roles)) return;
+  if (!puoFareSondaggi(me)) return;
   await annuncia(id);
 }
 
@@ -505,7 +505,7 @@ export async function eliminaSondaggio(_prev: StatoForm, fd: FormData): Promise<
  */
 export async function creaEventoDaSondaggio(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoFareSondaggi(me.roles)) return { errore: 'Non puoi creare attività da un sondaggio.' };
+  if (!puoFareSondaggi(me)) return { errore: 'Non puoi creare attività da un sondaggio.' };
 
   const id = str(fd, 'id');
   const s = await prisma.sondaggio.findUnique({
@@ -579,7 +579,7 @@ export async function creaEventoDaSondaggio(_prev: StatoForm, fd: FormData): Pro
         cognome: true,
         callsign: true,
         stato: true,
-        roles: true,
+        ruoli: RUOLI_PER_PERMESSI,
         certificates: { select: { status: true, scadeIl: true, tipo: true } },
       },
     });
@@ -587,7 +587,7 @@ export async function creaEventoDaSondaggio(_prev: StatoForm, fd: FormData): Pro
     const ammessi: string[] = [];
     for (const u of persone) {
       if (!vedeAttivitaSquadra(u.stato)) esclusi.push(`${chi(u)} (nuovo: prima il prezzo)`);
-      else if (!eAtleta(u.roles)) esclusi.push(`${chi(u)} (non è atleta)`);
+      else if (!eAtleta(u)) esclusi.push(`${chi(u)} (non è atleta)`);
       else if (inSquadra(u.stato) && serveCertificato(null) && !idoneoPer(u.certificates, false))
         esclusi.push(`${chi(u)} (certificato)`);
       else ammessi.push(u.id);
@@ -623,7 +623,7 @@ export async function creaEventoDaSondaggio(_prev: StatoForm, fd: FormData): Pro
 /** Chi ha votato cosa: lo vede chi ha fatto la domanda. */
 export async function chiHaVotato(sondaggioId: string) {
   const me = await requireUser();
-  if (!puoFareSondaggi(me.roles)) return null;
+  if (!puoFareSondaggi(me)) return null;
   const s = await prisma.sondaggio.findUnique({ where: { id: sondaggioId }, select: { segreto: true } });
   if (!s || s.segreto) return null;
 

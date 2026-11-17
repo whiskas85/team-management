@@ -1,9 +1,9 @@
 'use server';
 
+import { puo } from '@/lib/permessi';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { requireUser, type SessionUser } from '@/lib/auth';
-import { isAdmin, puoGestireEventi } from '@/lib/domain';
 import { filtroVisibilita } from '@/lib/query';
 import { str, type StatoForm } from '@/lib/form';
 
@@ -24,7 +24,7 @@ const aggiorna = (eventId: string) => {
 async function attivitaVisibile(eventId: string, me: SessionUser) {
   return prisma.event.findFirst({
     where: {
-      AND: [filtroVisibilita(me.stato, puoGestireEventi(me.roles), me.id), { id: eventId }],
+      AND: [filtroVisibilita(me.stato, puo(me, 'calendario.bozze'), me.id), { id: eventId }],
     },
     select: { id: true },
   });
@@ -57,7 +57,7 @@ export async function eliminaCommento(_prev: StatoForm, fd: FormData): Promise<S
 
   // il proprio sempre, quello altrui solo l'admin: serve a togliere una frase
   // fuori posto, non a rileggere quello che scrive la squadra
-  if (commento.userId !== me.id && !isAdmin(me.roles)) {
+  if (commento.userId !== me.id && !puo(me, 'annunci.ritira')) {
     return { errore: 'Puoi eliminare solo i tuoi commenti.' };
   }
 

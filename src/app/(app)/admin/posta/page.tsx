@@ -1,5 +1,4 @@
 import { requirePermesso } from '@/lib/auth';
-import { isAdmin } from '@/lib/domain';
 import { prisma } from '@/lib/db';
 import { fmtDateTime } from '@/lib/format';
 import { ARUBA, FORNITORI } from '@/lib/posta';
@@ -20,7 +19,7 @@ export const dynamic = 'force-dynamic';
  * e una prova vera — un'email a sé stessi — dice se arriva.
  */
 export default async function PostaPage() {
-  await requirePermesso(isAdmin);
+  await requirePermesso('sistema.posta');
   const s = await prisma.serverPosta.findUnique({ where: { id: 'unico' } });
 
   return (

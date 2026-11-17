@@ -1,10 +1,11 @@
 'use server';
 
+import { puo } from '@/lib/permessi';
 import { affiliazionePerIl } from '@/lib/affiliazioni';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { inRipiego, isAdmin, puoAmministrare, puoGestirePagamenti } from '@/lib/domain';
+import { inRipiego } from '@/lib/domain';
 import { bool, intOpt, str, strOpt, type StatoForm } from '@/lib/form';
 import { decifra } from '@/lib/segreti';
 import { attivaPolizzaProva, eta } from '@/lib/figt';
@@ -121,7 +122,7 @@ export async function aggiornaPolizzeProva(
   _fd: FormData,
 ): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoGestirePagamenti(me.roles) && !puoAmministrare(me.roles)) {
+  if (!puo(me, 'assicurazioni.attiva')) {
     return { errore: 'Non hai i permessi per interrogare il portale federale.' };
   }
 
@@ -188,7 +189,7 @@ export async function emettiGiornaliera(_prev: StatoForm, fd: FormData): Promise
   // Solo chi amministra le tessere: una polizza è un soldo speso che non
   // torna indietro, e il team leader — che fino alla 2.82 poteva — schiera e
   // fa l'appello, non tessera.
-  if (!puoAmministrare(me.roles)) {
+  if (!puo(me, 'assicurazioni.gestisci')) {
     return { errore: 'Solo chi amministra le tessere può assicurare un partecipante.' };
   }
 
@@ -268,7 +269,6 @@ export async function emettiGiornaliera(_prev: StatoForm, fd: FormData): Promise
 // che cancella solo la nostra riga racconterebbe una bugia comoda — la persona
 // risulterebbe scoperta mentre la polizza resta spesa.
 
-
 /**
  * Attiva la polizza prova sul portale federale e la registra qui.
  *
@@ -283,7 +283,7 @@ export async function attivaGiornaliera(_prev: StatoForm, fd: FormData): Promise
   // Solo chi amministra le tessere: una polizza è un soldo speso che non
   // torna indietro, e il team leader — che fino alla 2.82 poteva — schiera e
   // fa l'appello, non tessera.
-  if (!puoAmministrare(me.roles)) {
+  if (!puo(me, 'assicurazioni.gestisci')) {
     return { errore: 'Solo chi amministra le tessere può assicurare un partecipante.' };
   }
 
@@ -472,7 +472,7 @@ export async function impostaPolizzeAutomatiche(
   fd: FormData,
 ): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoAmministrare(me.roles)) {
+  if (!puo(me, 'assicurazioni.gestisci')) {
     return { errore: 'Solo chi amministra può cambiare le polizze automatiche.' };
   }
 
@@ -512,7 +512,7 @@ export async function impostaPolizzeAutomatiche(
  */
 export async function impostaPolizzeEvento(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoAmministrare(me.roles)) {
+  if (!puo(me, 'assicurazioni.gestisci')) {
     return { errore: 'Solo chi amministra può cambiare le polizze automatiche.' };
   }
   const id = str(fd, 'id');
@@ -554,7 +554,7 @@ export async function impostaPolizzeEvento(_prev: StatoForm, fd: FormData): Prom
  */
 export async function salvaInfoPolizza(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Le informazioni della polizza le scrive l’admin.' };
+  if (!puo(me, 'assicurazioni.info')) return { errore: 'Le informazioni della polizza le scrive l’admin.' };
   const testo = (fd.get('testo')?.toString() ?? '').trim();
   if (testo.length > 20000) return { errore: 'Il testo è troppo lungo.' };
   await prisma.impostazioni.upsert({

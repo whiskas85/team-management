@@ -1,3 +1,5 @@
+import { puo, type ChiavePermesso } from '@/lib/permessi';
+import { FasciaVediCome } from '@/components/VediCome';
 import { BadgeApp } from '@/components/BadgeApp';
 import { assicurazioniValide } from '@/lib/mie-assicurazioni';
 import { temaPagina } from '@/lib/tema-server';
@@ -10,17 +12,9 @@ import {
   certificatoInScadenza,
   inRegola,
   statoEffettivo,
-  haIncarichi,
-  isAdmin,
-  puoAmministrare,
-  puoGestirePagamenti,
   inAttesaDiApprovazione,
-  puoModerareChat,
-  puoVedereNuovi,
-  puoVedereOperatori,
   vedeAreaTesseramento,
   vedeAttivitaSquadra,
-  vedeDebriefing,
 } from '@/lib/domain';
 import { attivitaDaCoprire } from '@/lib/assicurazione';
 import { loRiguarda } from '@/lib/sondaggi';
@@ -56,9 +50,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // segnare che questa persona la sta usando: si scrive al massimo ogni cinque
   // minuti, e non si aspetta il risultato — la pagina non deve rallentare per
   // un dato di comodo.
-  void segnaAttivita(utente);
+  // «Vedi come»: si guarda con gli occhi di un altro. Non si lasciano tracce
+  // a suo nome (ultimo accesso) e i suoi obblighi — password, consensi, dati
+  // da completare — restano suoi: chi guarda vede l'app che c'è dietro.
+  const guarda = !!utente.vistoDa;
+  if (!guarda) void segnaAttivita(utente);
 
-  if (utente.deveCambiarePassword) redirect('/cambia-password');
+  if (utente.deveCambiarePassword && !guarda) redirect('/cambia-password');
 
   // Chi si è registrato da solo aspetta il via libera, e finché aspetta vede
   // una pagina sola: prima ancora dei consensi, perché non c'è niente da
@@ -69,20 +67,22 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // la scelta sulle foto va fatta — in un senso o nell’altro. Anche questa
   // pagina sta fuori dal gruppo, o si rimanderebbe a sé stessa.
   const daAccettare = await mancanze(utente.id);
-  if (qualcosaManca(daAccettare)) redirect('/consensi');
+  if (qualcosaManca(daAccettare) && !guarda) redirect('/consensi');
 
   // Un nuovo creato da un contatto entra con quello che si sapeva: il resto
   // (cognome, telefono, data e luogo di nascita) lo mette lui, qui, una volta.
-  if (utente.stato === 'NUOVO' && (await datiMancanti(utente.id))) redirect('/completa-profilo');
+  if (!guarda && utente.stato === 'NUOVO' && (await datiMancanti(utente.id)))
+    redirect('/completa-profilo');
 
   // Un gestionale appena nato: il primo admin che entra lo configura, con la
   // procedura guidata, prima che entrino gli altri.
-  if (isAdmin(utente.roles) && !(await leggiMiaSquadra())?.configurataIl) redirect('/configura');
+  if (!guarda && puo(utente, 'squadra.configura') && !(await leggiMiaSquadra())?.configurataIl)
+    redirect('/configura');
 
   // contatori mostrati come pallino accanto alle voci di back office
   let certificatiDaVagliare = 0;
   let richiesteDaValutare = 0;
-  if (puoAmministrare(utente.roles)) {
+  if (puo(utente, 'certificati.gestisci') || puo(utente, 'nuovi.iscrizioni')) {
     [certificatiDaVagliare, richiesteDaValutare] = await Promise.all([
       prisma.medicalCertificate.count({ where: { status: 'IN_ATTESA' } }),
       prisma.membership.count({ where: { status: 'COMPILATA' } }),
@@ -98,7 +98,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   //
   // Sul badge finiscono insieme, perché insieme rispondono alla domanda
   // «quante persone mi stanno aspettando da quella parte?».
-  const [daApprovare, nuoviDaLeggere] = puoVedereNuovi(utente.roles)
+  const [daApprovare, nuoviDaLeggere] = puo(utente, 'nuovi.vedi')
     ? await Promise.all([
         prisma.user.count({ where: { stato: 'REGISTRATO' } }),
         prisma.user.count({
@@ -115,25 +115,35 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // persona che sta aspettando una risposta
   // gli ordini del merchandising che aspettano: finché la raccolta è aperta
   // c'è un giro da chiudere, ed è una cosa da fare come le altre
-  const ordiniInRaccolta = puoGestirePagamenti(utente.roles)
+  const ordiniInRaccolta = puo(utente, 'magazzino.gestisci')
     ? await prisma.ordine.count({ where: { stato: 'RACCOLTA' } })
     : 0;
 
   // i riordini al fornitore ancora da pagare: sono soldi che devono uscire, e
   // un ordine aperto dimenticato è merce che non arriva
-  const riordiniDaPagare = puoGestirePagamenti(utente.roles)
+  const riordiniDaPagare = puo(utente, 'magazzino.gestisci')
     ? await prisma.riordino.count({ where: { stato: 'APERTO' } })
     : 0;
 
-  const [pagamentiDaConfermare, rimborsiDaErogare] = puoGestirePagamenti(utente.roles)
+  const [pagamentiDaConfermare, rimborsiDaErogare] = puo(utente, 'pagamenti.gestisci')
     ? await Promise.all([
         prisma.payment
           .count({
-            where: { status: { in: ['DA_PAGARE', 'PARZIALE'] }, dichiaratoIl: { not: null }, cassaId: null },
+            where: {
+              status: { in: ['DA_PAGARE', 'PARZIALE'] },
+              dichiaratoIl: { not: null },
+              cassaId: null,
+            },
           })
           .then(async (n) => n + (await ospitiDaConfermare(null)))
           // e i versamenti a credito segnalati
-          .then(async (n) => n + (await prisma.versamentoCredito.count({ where: { cassaId: null, confermatoIl: null } }))),
+          .then(
+            async (n) =>
+              n +
+              (await prisma.versamentoCredito.count({
+                where: { cassaId: null, confermatoIl: null },
+              })),
+          ),
         prisma.payment.count({
           where: { tipo: 'RIMBORSO', status: { notIn: ['PAGATO', 'ANNULLATO'] }, cassaId: null },
         }),
@@ -202,7 +212,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       macchina: { event: { status: 'RILASCIATA', inizio: { gte: inizioDiOggi } } },
     },
   });
-  const invitiInAttesa = isAdmin(utente.roles)
+  const invitiInAttesa = puo(utente, 'calendario.inviti')
     ? await prisma.event.count({
         where: { status: 'INVITATA', origineNascosta: false, inizio: { gte: inizioDiOggi } },
       })
@@ -261,7 +271,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       (s) =>
         loRiguarda(s.destinatari, utente.stato) ||
         s.creatoDaId === utente.id ||
-        isAdmin(utente.roles),
+        puo(utente, 'sondaggi.gestisci'),
     )
     .map((s) => ({
       ...s,
@@ -274,7 +284,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
    * segnala le risposte non lette alle sue, per chi gestisce le segnalazioni
    * con qualcosa di nuovo (non le proprie: quelle contano come a chi segnala).
    */
-  const gestisceSegn = gestisceSegnalazioni(utente.roles);
+  const gestisceSegn = gestisceSegnalazioni(utente);
   const [canaliSegn, segnNuove] = await Promise.all([
     prisma.canaleSegnalazioni.findMany({
       where: { ...filtroCanali(utente), attivo: true },
@@ -305,7 +315,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // i messaggi che qualcuno ha trovato fuori posto: il pallino resta finché
   // non li si è guardati, perché una segnalazione lasciata lì è una persona
   // che non ha avuto risposta
-  const segnalazioniAperte = puoModerareChat(utente.roles)
+  const segnalazioniAperte = puo(utente, 'chat.modera')
     ? await prisma.segnalazione.count({ where: { stato: 'APERTA' } })
     : 0;
 
@@ -332,12 +342,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // I debriefing che non hai ancora letto. La lettura è di chi legge: se lo
   // apre un altro, a te resta segnalato — un resoconto che nessuno sa di dover
   // leggere non lo legge nessuno.
-  const debriefingDaLeggere = vedeDebriefing(utente.roles)
+  const debriefingDaLeggere = puo(utente, 'debriefing.vedi')
     ? await prisma.debriefing.count({
         where: {
           pubblicato: true,
           letture: { none: { userId: utente.id } },
-          evento: filtroVisibilita(utente.stato, isAdmin(utente.roles), utente.id),
+          evento: filtroVisibilita(utente.stato, puo(utente, 'calendario.bozze'), utente.id),
         },
       })
     : 0;
@@ -346,13 +356,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // coperti e hanno i dati per esserlo. Il pallino conta esattamente quello
   // che la pagina mostra — è la stessa lettura — perché un numero che dice
   // tre davanti a un elenco di due non lo si guarda più.
-  const polizzeDaFare = puoAmministrare(utente.roles)
+  const polizzeDaFare = puo(utente, 'assicurazioni.gestisci')
     ? (await attivitaDaCoprire()).reduce((t, a) => t + a.daFare, 0)
     : 0;
 
   // I guasti arrivati dai browser e non ancora guardati: senza il pallino,
   // un registro che si riempie da solo non lo apre mai nessuno.
-  const guastiDaGuardare = isAdmin(utente.roles)
+  const guastiDaGuardare = puo(utente, 'sistema.errori')
     ? await prisma.erroreClient.count({ where: { visto: false } })
     : 0;
 
@@ -367,7 +377,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       // le viste del calendario: si cercano col loro nome, «storico», «mese»
       sotto: [
         { label: 'Mese', href: '/calendario?vista=mese' },
-        ...(isAdmin(utente.roles) ? [{ label: 'Inviti', href: '/calendario?vista=inviti' }] : []),
+        ...(puo(utente, 'calendario.inviti')
+          ? [{ label: 'Inviti', href: '/calendario?vista=inviti' }]
+          : []),
         { label: 'Storico', href: '/calendario?vista=passati' },
       ],
     },
@@ -375,7 +387,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     // gioca e chi la porta in campo. Un incarico da scrivania non basta: il
     // debriefing non gli serve a niente, e una voce che non si apre mai è solo
     // un elenco più lungo per tutti.
-    ...(vedeDebriefing(utente.roles)
+    ...(puo(utente, 'debriefing.vedi')
       ? [
           {
             href: '/debriefing',
@@ -406,7 +418,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       gruppo: 'annunci' as const,
       badge: daLeggereIn(b.id),
     })),
-    ...(bachecheMie.length > 0 || puoCreareBacheche(utente.roles)
+    ...(bachecheMie.length > 0 || puoCreareBacheche(utente)
       ? [
           {
             href: '/bacheca',
@@ -445,7 +457,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
      * Le segnalazioni, in un gruppo loro come annunci e sondaggi: un canale
      * per riga, e in cima tutte — le proprie, o da gestire.
      */
-    ...(canaliSegn.length > 0 || gestisceSegn || isAdmin(utente.roles)
+    ...(canaliSegn.length > 0 || gestisceSegn || puo(utente, 'segnalazioni.canali')
       ? [
           {
             href: '/segnalazioni',
@@ -569,13 +581,17 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     // prima del profilo, non alla terza riga: con il debriefing che ora può
     // non esserci, un numero scritto a mano finiva per infilarli in mezzo ai
     // pagamenti
-    voci.splice(voci.findIndex((v) => v.href === '/profilo'), 0, {
-      href: '/certificati',
-      label: 'Miei certificati',
-      icona: 'certificato',
-      gruppo: 'principale',
-      badge: certificatoDaFare,
-    });
+    voci.splice(
+      voci.findIndex((v) => v.href === '/profilo'),
+      0,
+      {
+        href: '/certificati',
+        label: 'Miei certificati',
+        icona: 'certificato',
+        gruppo: 'principale',
+        badge: certificatoDaFare,
+      },
+    );
   }
 
   // Le mie assicurazioni: per chi ne ha avuta almeno una (di solito i nuovi,
@@ -586,18 +602,22 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     where: { userId: utente.id, stato: 'ASSICURATO' },
   });
   if (assicurazioni > 0) {
-    voci.splice(voci.findIndex((v) => v.href === '/profilo'), 0, {
-      href: '/assicurazioni',
-      label: 'Mie assicurazioni',
-      icona: 'scudo',
-      gruppo: 'principale',
-      badge: await assicurazioniValide(utente.id),
-    });
+    voci.splice(
+      voci.findIndex((v) => v.href === '/profilo'),
+      0,
+      {
+        href: '/assicurazioni',
+        label: 'Mie assicurazioni',
+        icona: 'scudo',
+        gruppo: 'principale',
+        badge: await assicurazioniValide(utente.id),
+      },
+    );
   }
 
   // le note se le scrive chi ha un incarico, e le rilegge solo lui: la voce sta
   // fra le cose operative perché è lì che si usa, non in un'area riservata
-  if (haIncarichi(utente.roles)) {
+  if (puo(utente, 'persone.note')) {
     voci.push({ href: '/note', label: 'Note', icona: 'bozza', gruppo: 'principale' });
   }
 
@@ -605,7 +625,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // affacciando sono la stessa cosa in due momenti diversi, e chi le segue
   // apre l'una o l'altra pagina di continuo. In mezzo ai dati di base — campi,
   // tariffe, tipologie — ci finivano solo perché lì c'era posto.
-  if (puoVedereOperatori(utente.roles)) {
+  if (puo(utente, 'persone.vedi')) {
     voci.push({
       href: '/admin/operatori',
       label: 'Operatori',
@@ -613,12 +633,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       gruppo: 'persone',
       // la vista degli avvisi la trova chi cerca «notifiche», che e' la
       // parola con cui la si chiama a voce
-      ...(isAdmin(utente.roles)
+      ...(puo(utente, 'persone.tabella')
         ? { sotto: [{ label: 'Avvisi e notifiche', href: '/admin/operatori?vista=notifiche' }] }
         : {}),
     });
   }
-  if (puoVedereNuovi(utente.roles)) {
+  if (puo(utente, 'nuovi.vedi')) {
     // dalla squadra verso fuori: operatori, poi i nuovi, poi i contatti —
     // il gradino prima dei nuovi, chi ci ha lasciato un numero e va chiamato
     voci.push({
@@ -637,9 +657,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     });
   }
 
-  if (puoAmministrare(utente.roles)) {
+  if (puo(utente, 'nuovi.iscrizioni')) {
     voci.push(
-      { href: '/admin/inviti', label: 'Invio richieste', icona: 'nuovi', gruppo: 'amministrazione' },
+      {
+        href: '/admin/inviti',
+        label: 'Invio richieste',
+        icona: 'nuovi',
+        gruppo: 'amministrazione',
+      },
       {
         href: '/admin/richieste',
         label: 'Richieste iscrizione',
@@ -647,14 +672,27 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         gruppo: 'amministrazione',
         badge: richiesteDaValutare,
       },
-      {
-        href: '/admin/certificati',
-        label: 'Certificati medici',
-        icona: 'certificato',
-        gruppo: 'amministrazione',
-        badge: certificatiDaVagliare,
-      },
-      { href: '/admin/tessere', label: 'Tessere FIGT', icona: 'tessera', gruppo: 'amministrazione' },
+    );
+  }
+  if (puo(utente, 'certificati.gestisci')) {
+    voci.push({
+      href: '/admin/certificati',
+      label: 'Certificati medici',
+      icona: 'certificato',
+      gruppo: 'amministrazione',
+      badge: certificatiDaVagliare,
+    });
+  }
+  if (puo(utente, 'tessere.gestisci')) {
+    voci.push({
+      href: '/admin/tessere',
+      label: 'Tessere FIGT',
+      icona: 'tessera',
+      gruppo: 'amministrazione',
+    });
+  }
+  if (puo(utente, 'assicurazioni.gestisci')) {
+    voci.push(
       {
         href: '/admin/polizze',
         label: 'Polizze giornaliere',
@@ -663,7 +701,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         badge: polizzeDaFare,
       },
       // quelle fatte: chi è coperto, chi le ha stipulate e quando
-      { href: '/admin/assicurazioni', label: 'Assicurazioni', icona: 'scudo', gruppo: 'amministrazione' },
+      {
+        href: '/admin/assicurazioni',
+        label: 'Assicurazioni',
+        icona: 'scudo',
+        gruppo: 'amministrazione',
+      },
     );
   }
 
@@ -671,7 +714,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // squadra in una pagina sola, e non serve a nessun altro averla sott'occhio.
   // Quello che serve in campo — i dati di chi c'è quel giorno — sta dentro
   // l'attività, dove lo vedono admin e team leader.
-  if (isAdmin(utente.roles)) {
+  if (puo(utente, 'persone.ice')) {
     voci.push({
       href: '/ice',
       label: 'ICE · emergenze',
@@ -682,7 +725,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   // Moderazione: è un ruolo suo, e può essere l'unico che uno ha. La voce
   // compare a chi modera, admin compreso.
-  if (puoModerareChat(utente.roles)) {
+  if (puo(utente, 'chat.modera')) {
     voci.push({
       href: '/admin/segnalazioni',
       // «Segnalazioni» è il gruppo dei canali: questi sono i messaggi che
@@ -694,7 +737,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     });
   }
 
-  if (puoGestirePagamenti(utente.roles)) {
+  if (puo(utente, 'pagamenti.gestisci')) {
     voci.push(
       {
         href: '/admin/pagamenti',
@@ -704,6 +747,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         badge: pagamentiDaConfermare + rimborsiDaErogare,
       },
       { href: '/admin/cassa', label: 'Cassa del club', icona: 'incassa', gruppo: 'segreteria' },
+    );
+  }
+  if (puo(utente, 'magazzino.gestisci')) {
+    voci.push(
       {
         href: '/admin/ordini',
         label: 'Ordini',
@@ -718,43 +765,104 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         gruppo: 'segreteria',
         badge: riordiniDaPagare,
       },
-      // le casse che non sono del club: si configurano qui, si usano altrove
-      { href: '/admin/casse', label: 'Casse private', icona: 'incassa', gruppo: 'segreteria' },
     );
   }
+  // le casse che non sono del club: si configurano qui, si usano altrove
+  if (puo(utente, 'casse.gestisci')) {
+    voci.push({
+      href: '/admin/casse',
+      label: 'Casse private',
+      icona: 'incassa',
+      gruppo: 'segreteria',
+    });
+  }
 
-  if (isAdmin(utente.roles)) {
-    voci.push(
-      { href: '/admin/ruoli', label: 'Ruoli', icona: 'chiave', gruppo: 'comando' },
-      { href: '/admin/campi', label: 'Campi', icona: 'campi', gruppo: 'comando' },
-      // La mia squadra raccoglie anche i collegamenti verso fuori: portale
-      // federale, gestionali delle altre squadre, WhatsApp. Il pallino conta le
-      // richieste di collegamento che aspettano una risposta.
+  // Sistema e configurazione: ogni voce con la sua azione del catalogo
+  const comando: [string, (typeof voci)[number]][] = [
+    ['sistema.ruoli', { href: '/admin/ruoli', label: 'Ruoli', icona: 'chiave', gruppo: 'comando' }],
+    ['squadra.campi', { href: '/admin/campi', label: 'Campi', icona: 'campi', gruppo: 'comando' }],
+  ];
+  // La mia squadra raccoglie anche i collegamenti verso fuori: portale
+  // federale, gestionali delle altre squadre, WhatsApp. Il pallino conta le
+  // richieste di collegamento che aspettano una risposta.
+  if (puo(utente, 'squadra.configura')) {
+    comando.push([
+      'squadra.configura',
       {
         href: '/admin/squadra',
         label: 'La mia squadra',
         icona: 'squadra',
         gruppo: 'comando',
         badge: await prisma.collegamentoSquadra.count({ where: { stato: 'DA_ACCETTARE' } }),
-        sotto: [{ label: 'Squadre collegate', href: '/admin/collegamenti' }],
+        sotto: puo(utente, 'squadra.collegamenti')
+          ? [{ label: 'Squadre collegate', href: '/admin/collegamenti' }]
+          : undefined,
       },
+    ]);
+  } else {
+    comando.push([
+      'squadra.collegamenti',
+      {
+        href: '/admin/collegamenti',
+        label: 'Squadre collegate',
+        icona: 'squadra',
+        gruppo: 'comando',
+      },
+    ]);
+  }
+  comando.push(
+    [
+      'squadra.esterne',
       { href: '/admin/squadre', label: 'Squadre esterne', icona: 'squadra', gruppo: 'comando' },
+    ],
+    [
+      'squadra.stagioni',
       { href: '/admin/stagioni', label: 'Stagioni', icona: 'calendario', gruppo: 'comando' },
+    ],
+    [
+      'squadra.stagioni',
       { href: '/admin/tariffe', label: 'Tariffario', icona: 'pagamenti', gruppo: 'comando' },
+    ],
+    [
+      'squadra.tipologie',
       { href: '/admin/tipologie', label: 'Tipologie attività', icona: 'bozza', gruppo: 'comando' },
+    ],
+    [
+      'metodi.club',
       { href: '/admin/metodi', label: 'Metodi di pagamento', icona: 'incassa', gruppo: 'comando' },
-      // massimali e franchigie della polizza prova: si leggono dentro ogni polizza
+    ],
+    // massimali e franchigie della polizza prova: si leggono dentro ogni polizza
+    [
+      'assicurazioni.info',
       { href: '/admin/info-polizza', label: 'Info polizza', icona: 'scudo', gruppo: 'comando' },
-      // la casella da cui partono le email (Aruba o altro server SMTP)
-      { href: '/admin/posta', label: 'Posta', icona: 'email', gruppo: 'comando' },
+    ],
+    // la casella da cui partono le email (Aruba o altro server SMTP)
+    ['sistema.posta', { href: '/admin/posta', label: 'Posta', icona: 'email', gruppo: 'comando' }],
+    [
+      'squadra.statistiche',
       { href: '/admin/statistiche', label: 'Statistiche', icona: 'grafici', gruppo: 'comando' },
-      // cosa è cambiato in ogni versione: il registro delle modifiche, formattato
+    ],
+    // cosa è cambiato in ogni versione: il registro delle modifiche, formattato
+    [
+      'novita.gestisci',
       { href: '/admin/novita', label: 'Novità', icona: 'avvisi', gruppo: 'comando' },
+    ],
+    [
+      'messaggi.whatsapp',
       { href: '/admin/messaggi', label: 'Messaggi WhatsApp', icona: 'whatsapp', gruppo: 'comando' },
-      // lo stato del server: salute, disco, alleggerimento, archivio
+    ],
+    // lo stato del server: salute, disco, alleggerimento, archivio
+    [
+      'sistema.stato',
       { href: '/admin/sistema', label: 'Stato del sistema', icona: 'grafici', gruppo: 'sistema' },
-      // le app che fanno entrare con l'account del gestionale (OpenID Connect)
+    ],
+    // le app che fanno entrare con l'account del gestionale (OpenID Connect)
+    [
+      'sistema.app',
       { href: '/admin/app', label: 'App collegate', icona: 'collegamento', gruppo: 'sistema' },
+    ],
+    [
+      'sistema.errori',
       {
         href: '/admin/errori',
         label: 'Guasti',
@@ -762,8 +870,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         gruppo: 'sistema',
         badge: guastiDaGuardare,
       },
-    );
-  }
+    ],
+  );
+  for (const [k, v] of comando) if (puo(utente, k as ChiavePermesso)) voci.push(v);
 
   // I preferiti di chi sta guardando: solo gli indirizzi, nell'ordine che ha
   // scelto. Etichette e icone le mette il menu, che è l'unico a sapere cosa
@@ -799,7 +908,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           callsign: utente.callsign,
           iniziali: iniziali(utente.nome, utente.cognome),
           foto: conFoto,
-          roles: utente.roles,
+          ruoli: utente.ruoli,
         }}
         esci={esci}
         // in test si deve vedere a colpo d'occhio: confondere i due ambienti
@@ -826,9 +935,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <Aggiornamento />
       {/* sull'icona dell'app: quello che aspetta nel menu principale */}
       <BadgeApp
-        n={voci
-          .filter((v) => v.gruppo === 'principale')
-          .reduce((t, v) => t + (v.badge ?? 0), 0)}
+        n={voci.filter((v) => v.gruppo === 'principale').reduce((t, v) => t + (v.badge ?? 0), 0)}
       />
 
       {/* Chiede una volta sola, in un angolo, a chi non ha le notifiche: da
@@ -844,11 +951,18 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {/* Il giro delle funzioni principali: parte da solo al primo accesso,
           si rivede dal chip col nome. */}
       <GiroGuidato
-        automatico={!utente.giroVistoIl}
+        automatico={!utente.giroVistoIl && !guarda}
         voci={voci.map((v) => v.href)}
-        admin={isAdmin(utente.roles)}
+        admin={puo(utente, 'squadra.configura')}
       />
 
+      {utente.vistoDa && (
+        <FasciaVediCome
+          chi={utente.callsign || `${utente.nome} ${utente.cognome}`}
+          ruoli={utente.ruoli.map((r) => r.nome)}
+          daChi={utente.vistoDa.nome}
+        />
+      )}
       <main className="px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-5 md:px-8 md:pb-12 md:pt-2">
         <div className="mx-auto max-w-6xl">
           <ContestoMenu voci={voci}>{children}</ContestoMenu>

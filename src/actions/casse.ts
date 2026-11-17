@@ -1,9 +1,9 @@
 'use server';
 
+import { puo } from '@/lib/permessi';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { puoGestirePagamenti } from '@/lib/domain';
 import { str, type StatoForm } from '@/lib/form';
 
 function aggiorna() {
@@ -22,7 +22,7 @@ function aggiorna() {
  */
 export async function salvaCassa(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoGestirePagamenti(me.roles)) {
+  if (!puo(me, 'casse.gestisci')) {
     return { errore: 'Le casse le configurano admin e segreteria.' };
   }
 
@@ -60,7 +60,7 @@ export async function salvaCassa(_prev: StatoForm, fd: FormData): Promise<StatoF
  */
 export async function eliminaCassa(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoGestirePagamenti(me.roles)) {
+  if (!puo(me, 'casse.gestisci')) {
     return { errore: 'Le casse le configurano admin e segreteria.' };
   }
 
@@ -97,7 +97,7 @@ export async function eliminaCassa(_prev: StatoForm, fd: FormData): Promise<Stat
 /** Abilita una persona a gestire una cassa: da quel momento la trova nel suo menu. */
 export async function abilitaGestore(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoGestirePagamenti(me.roles)) {
+  if (!puo(me, 'casse.gestisci')) {
     return { errore: 'Chi gestisce le casse lo decidono admin e segreteria.' };
   }
 
@@ -126,7 +126,7 @@ export async function abilitaGestore(_prev: StatoForm, fd: FormData): Promise<St
  */
 export async function togliGestore(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoGestirePagamenti(me.roles)) {
+  if (!puo(me, 'casse.gestisci')) {
     return { errore: 'Chi gestisce le casse lo decidono admin e segreteria.' };
   }
 

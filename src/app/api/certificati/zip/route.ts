@@ -1,9 +1,10 @@
+import { puo } from '@/lib/permessi';
 import { readFile } from 'node:fs/promises';
 import JSZip from 'jszip';
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { GIORNI_PREAVVISO_SCADENZA, puoAmministrare } from '@/lib/domain';
+import { GIORNI_PREAVVISO_SCADENZA, } from '@/lib/domain';
 import { percorsoAssoluto } from '@/lib/storage';
 import { nomeFileCertificato } from '@/lib/nome-certificato';
 
@@ -46,7 +47,7 @@ const CONDIZIONI = {
 export async function GET(req: Request) {
   const me = await getCurrentUser();
   if (!me) return new NextResponse('Non autenticato', { status: 401 });
-  if (!puoAmministrare(me.roles)) return new NextResponse('Accesso negato', { status: 403 });
+  if (!puo(me, 'certificati.gestisci')) return new NextResponse('Accesso negato', { status: 403 });
 
   const chiesto = new URL(req.url).searchParams.get('filtro') ?? 'attesa';
   const filtro = (chiesto in CONDIZIONI ? chiesto : 'tutti') as keyof typeof CONDIZIONI;

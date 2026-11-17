@@ -24,7 +24,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   if (!s?.copertinaPath) return new NextResponse('Non trovato', { status: 404 });
 
   const vede =
-    loRiguarda(s.destinatari, me.stato) || puoFareSondaggi(me.roles) || s.creatoDaId === me.id;
+    loRiguarda(s.destinatari, me.stato) || puoFareSondaggi(me) || s.creatoDaId === me.id;
   if (!vede) return new NextResponse('Non trovato', { status: 404 });
 
   let buffer;

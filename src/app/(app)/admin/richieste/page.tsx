@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { stagioneAttiva } from '@/lib/stagioni';
-import { puoAmministrare, tonoIscrizione } from '@/lib/domain';
+import { tonoIscrizione } from '@/lib/domain';
 import { fmtDate, fmtEuro, nomeCompleto, umanizza } from '@/lib/format';
 import { Badge, Dato, Elenco, Intestazione, Statistica, Vuoto } from '@/components/ui';
 import { FormAzione } from '@/components/Form';
@@ -11,7 +11,7 @@ import { approvaIscrizione, cancellaIscrizione, rifiutaIscrizione } from '@/acti
 import { BottoneElimina, CardRiga } from '@/components/CardRiga';
 
 export default async function RichiestePage() {
-  await requirePermesso(puoAmministrare);
+  await requirePermesso('nuovi.iscrizioni');
 
   const [daValutare, altre] = await Promise.all([
     prisma.membership.findMany({

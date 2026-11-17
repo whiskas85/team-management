@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { puoGestirePagamenti } from '@/lib/domain';
 import { fmtDate, fmtDateTime, fmtEuro, nomeCompleto } from '@/lib/format';
 import { giacenzaDi, stradaAnnuncio, totaleRiordino } from '@/lib/mercatino';
 import { Badge, Campo, Dato, Intestazione, Statistica, Vuoto } from '@/components/ui';
@@ -62,7 +61,7 @@ const ETICHETTA: Record<string, string> = {
 };
 
 export default async function MagazzinoPage() {
-  await requirePermesso(puoGestirePagamenti);
+  await requirePermesso('magazzino.gestisci');
 
   const [articoli, riordini, metodi, carichi, uscite] = await Promise.all([
     prisma.articoloMagazzino.findMany({

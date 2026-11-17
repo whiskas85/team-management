@@ -1,3 +1,4 @@
+import { chiPuo } from '@/lib/ruoli';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { mittente, profiloDi } from '@/lib/federazione';
@@ -43,7 +44,7 @@ export async function POST(req: Request) {
     // a chi decide del calendario: c'è un invito che aspetta una risposta
     const { avvisa } = await import('@/lib/push');
     const admin = await prisma.user.findMany({
-      where: { roles: { has: 'ADMIN' }, stato: { not: 'DISABILITATO' } },
+      where: { ...chiPuo('calendario.inviti'), stato: { not: 'DISABILITATO' } },
       select: { id: true },
     });
     void avvisa(

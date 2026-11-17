@@ -751,9 +751,12 @@ process.stdin.on("data", (c) => (d += c)).on("end", async () => {
   const password = d.slice(i + 1);
   const prisma = new PrismaClient();
   try {
-    const u = await prisma.user.findUnique({ where: { email } });
+    const u = await prisma.user.findUnique({
+      where: { email },
+      include: { ruoli: { select: { chiave: true } } },
+    });
     if (!u) return console.log("NESSUNO");
-    if (!u.roles.includes("ADMIN")) return console.log("NON_ADMIN");
+    if (!u.ruoli.some((r) => r.chiave === "ADMIN")) return console.log("NON_ADMIN");
     await prisma.user.update({
       where: { id: u.id },
       data: {

@@ -1,6 +1,6 @@
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { classePiena, isAdmin } from '@/lib/domain';
+import { classePiena, } from '@/lib/domain';
 import { fmtEuro, umanizza } from '@/lib/format';
 import { Badge, Campo, Intestazione, Vuoto } from '@/components/ui';
 import { FormAzione } from '@/components/Form';
@@ -44,7 +44,7 @@ type Tipologia = {
 };
 
 export default async function TipologiePage() {
-  await requirePermesso(isAdmin);
+  await requirePermesso('squadra.tipologie');
 
   const tipologie = await prisma.tipoAttivita.findMany({
     orderBy: [{ attivo: 'desc' }, { ordine: 'asc' }, { nome: 'asc' }],

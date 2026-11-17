@@ -1,6 +1,5 @@
-import type { Role } from '@prisma/client';
+import { puo } from './permessi';
 import { prisma } from './db';
-import { puoGestirePagamenti } from './domain';
 
 /**
  * Le casse: quella del club e le altre.
@@ -35,10 +34,10 @@ export function casseGestite(userId: string) {
  * servirà, senza toccare questa regola.
  */
 export async function puoGestireCassa(
-  me: { id: string; roles: Role[] },
+  me: { id: string; permessi: readonly string[] },
   cassaId: string | null,
 ): Promise<boolean> {
-  if (!cassaId) return puoGestirePagamenti(me.roles);
+  if (!cassaId) return puo(me, 'pagamenti.gestisci');
   const gestita = await prisma.cassa.count({
     where: { id: cassaId, gestori: { some: { id: me.id } } },
   });

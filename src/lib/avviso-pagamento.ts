@@ -1,3 +1,4 @@
+import { chiPuo } from './ruoli';
 import { prisma } from './db';
 import { avvisaPersona } from './avvisi';
 import { fmtDate, fmtEuro, nomeCompleto } from './format';
@@ -41,7 +42,7 @@ export async function avvisaPagamentoSegnalato(paymentId: string) {
     ? (p.cassa?.gestori ?? []).filter((g) => g.stato !== 'DISABILITATO').map((g) => g.id)
     : (
         await prisma.user.findMany({
-          where: { roles: { hasSome: ['ADMIN', 'SEGRETERIA'] }, stato: { not: 'DISABILITATO' } },
+          where: { ...chiPuo('pagamenti.gestisci'), stato: { not: 'DISABILITATO' } },
           select: { id: true },
         })
       ).map((u) => u.id);

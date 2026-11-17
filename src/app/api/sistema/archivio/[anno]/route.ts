@@ -1,9 +1,9 @@
+import { puo } from '@/lib/permessi';
 import { readFile } from 'fs/promises';
 import path from 'path';
 import JSZip from 'jszip';
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
-import { isAdmin } from '@/lib/domain';
 import { UPLOAD_DIR } from '@/lib/storage';
 import { eDerivato, elencoAllegati } from '@/lib/sistema';
 
@@ -19,7 +19,7 @@ export const dynamic = 'force-dynamic';
  */
 export async function GET(_req: Request, ctx: { params: Promise<{ anno: string }> }) {
   const me = await getCurrentUser();
-  if (!me || !isAdmin(me.roles)) return new NextResponse('Accesso negato', { status: 403 });
+  if (!me || !puo(me, 'sistema.stato')) return new NextResponse('Accesso negato', { status: 403 });
 
   const anno = Number((await ctx.params).anno);
   if (!Number.isInteger(anno)) return new NextResponse('Anno non valido', { status: 400 });

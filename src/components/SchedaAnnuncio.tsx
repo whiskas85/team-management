@@ -1,8 +1,9 @@
+import { puo } from '@/lib/permessi';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { isAdmin, isContatto, puoModerareChat, puoVedereNuovi } from '@/lib/domain';
+import { isContatto } from '@/lib/domain';
 import { comeChiamare, fmtDate, fmtEuro } from '@/lib/format';
 import {
   CON_TUTTO,
@@ -201,7 +202,7 @@ export async function SchedaAnnuncio({
       : [];
 
   const chi = comeChiamare(annuncio.venditore, {
-    incarico: puoVedereNuovi(me.roles),
+    incarico: puo(me, 'nuovi.vedi'),
     diSquadra: !isContatto(annuncio.venditore.stato),
   });
   const chiuso = annuncio.stato === 'RITIRATO' || tuttoVenduto(annuncio.voci);
@@ -237,7 +238,7 @@ export async function SchedaAnnuncio({
                       className="input"
                     />
                   </Campo>
-                  {puoFareUfficiale(me.roles) && (
+                  {puoFareUfficiale(me) && (
                     <label className="flex items-start gap-2 text-sm">
                       <input
                         type="checkbox"
@@ -270,7 +271,7 @@ export async function SchedaAnnuncio({
               </AzioneBottone>
             )}
 
-            {annuncio.stato === 'PUBBLICATO' && (mio || isAdmin(me.roles)) && (
+            {annuncio.stato === 'PUBBLICATO' && (mio || puo(me, 'annunci.ritira')) && (
               <AzioneBottone
                 azione={cambiaStatoAnnuncio}
                 valori={{ id: annuncio.id, stato: 'RITIRATO' }}
@@ -440,7 +441,7 @@ export async function SchedaAnnuncio({
             mioMiPiace={mioMiPiace != null}
             ioSono={me.id}
             chiSono={comeChiamare(me, { incarico: false, diSquadra: true }).nome}
-            puoModerare={mio || puoModerareChat(me.roles)}
+            puoModerare={mio || puo(me, 'chat.modera')}
           />
         </div>
 

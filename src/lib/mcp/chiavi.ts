@@ -1,3 +1,4 @@
+import { utenteSessione } from '../auth';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { prisma } from '../db';
 import type { SessionUser } from '../auth';
@@ -53,19 +54,7 @@ export async function chiPresenta(token: string): Promise<ChiaveRiconosciuta | n
   const chiave = await prisma.tokenMcp.findUnique({
     where: { id: forma[1] },
     include: {
-      utente: {
-        select: {
-          id: true,
-          email: true,
-          nome: true,
-          cognome: true,
-          callsign: true,
-          deveCambiarePassword: true,
-          roles: true,
-          stato: true,
-          ultimaAttivita: true,
-        },
-      },
+      utente: { select: { id: true, stato: true } },
     },
   });
   if (!chiave) return null;
@@ -80,7 +69,9 @@ export async function chiPresenta(token: string): Promise<ChiaveRiconosciuta | n
   if (chiave.scadeIl && chiave.scadeIl < new Date()) return null;
   if (chiave.utente.stato === 'DISABILITATO') return null;
 
-  return { utente: chiave.utente, chiaveId: chiave.id, nomeChiave: chiave.nome };
+  const utente = await utenteSessione(chiave.utente.id);
+  if (!utente) return null;
+  return { utente, chiaveId: chiave.id, nomeChiave: chiave.nome };
 }
 
 /**

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { etichettaEvento, isAdmin, tonoEvento } from '@/lib/domain';
+import { etichettaEvento, tonoEvento } from '@/lib/domain';
 import { fmtDate, fmtEuro, umanizza } from '@/lib/format';
 import { Badge, Intestazione, Statistica, Vuoto } from '@/components/ui';
 import { DettagliProfilo, StemmaSquadra } from '@/components/ProfiloCollegato';
@@ -24,7 +24,7 @@ import { BadgeFigt, BadgeGiovanile, StellaSquadra } from '@/components/BadgeSqua
  * campi o con loro ospiti alle nostre attività.
  */
 export default async function SquadraPage({ params }: { params: Promise<{ id: string }> }) {
-  await requirePermesso(isAdmin);
+  await requirePermesso('squadra.esterne');
   const { id } = await params;
 
   const squadra = await prisma.squadraEsterna.findUnique({

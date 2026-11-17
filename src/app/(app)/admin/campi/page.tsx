@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { isAdmin } from '@/lib/domain';
 import { fmtEuro, umanizza } from '@/lib/format';
 import { Badge, Elenco, Intestazione, Vuoto } from '@/components/ui';
 import { FormAzione } from '@/components/Form';
@@ -34,7 +33,7 @@ type CampoElenco = Prisma.FieldGetPayload<{
 }>;
 
 export default async function CampiPage() {
-  await requirePermesso(isAdmin);
+  await requirePermesso('squadra.campi');
 
   const [campi, squadre] = await Promise.all([
     prisma.field.findMany({

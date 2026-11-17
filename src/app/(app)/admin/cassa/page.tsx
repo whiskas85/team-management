@@ -1,6 +1,6 @@
+import { puo } from '@/lib/permessi';
 import Link from 'next/link';
 import { requirePermesso } from '@/lib/auth';
-import { isAdmin, puoGestirePagamenti } from '@/lib/domain';
 import { fmtEuro } from '@/lib/format';
 import { Intestazione, Statistica } from '@/components/ui';
 import { GiacenzaPolizze } from '@/components/GiacenzaPolizze';
@@ -19,7 +19,7 @@ export default async function CassaPage({
 }: {
   searchParams: Promise<{ origine?: string }>;
 }) {
-  const me = await requirePermesso(puoGestirePagamenti);
+  const me = await requirePermesso('pagamenti.gestisci');
   const sp = await searchParams;
   const origine = (Object.keys(ORIGINI).includes(sp.origine ?? '') ? sp.origine : 'tutte') as Origine;
 
@@ -103,7 +103,7 @@ export default async function CassaPage({
         origine={origine}
         indirizzo={(o) => (o === 'tutte' ? '/admin/cassa' : `/admin/cassa?origine=${o}`)}
         // correggere ed eliminare un movimento del club resta dell'admin
-        modificabile={isAdmin(me.roles)}
+        modificabile={puo(me, 'cassa.club')}
         metodi={metodi}
         merci={merci}
         operatori={operatori}

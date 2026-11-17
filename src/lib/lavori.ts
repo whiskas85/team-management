@@ -1,3 +1,5 @@
+import { chiPuo, soloAtleti } from './ruoli';
+import { utenteSessione } from './auth';
 import { prisma } from './db';
 import { conIdentita } from './identita';
 import { attivitaDaCoprire, costoRipiego, dataLocale } from './assicurazione';
@@ -45,25 +47,15 @@ async function chiFirma(id: string | null): Promise<SessionUser | null> {
     where: {
       ...(id ? { id } : {}),
       stato: { notIn: ['DISABILITATO', 'RIFIUTATO', 'REGISTRATO'] },
-      roles: { hasSome: ['ADMIN', 'AMMINISTRAZIONE'] },
+      ...chiPuo('assicurazioni.gestisci'),
     },
     orderBy: { createdAt: 'asc' },
-    select: {
-      id: true,
-      email: true,
-      nome: true,
-      cognome: true,
-      callsign: true,
-      deveCambiarePassword: true,
-      roles: true,
-      stato: true,
-      ultimaAttivita: true,
-    },
+    select: { id: true },
   });
   // chi l'aveva accesa può essere uscito dalla squadra: in quel caso firma il
   // primo che amministra, invece di smettere di assicurare senza dirlo
   if (!utente && id) return chiFirma(null);
-  return utente;
+  return utente ? utenteSessione(utente.id) : null;
 }
 
 /**
@@ -192,7 +184,7 @@ export async function avvisaCertificatiInScadenza(): Promise<{ avvisati: number 
     where: {
       status: 'VALIDO',
       scadeIl: { not: null, lte: new Date(Date.now() + (TAPPE_SCADENZA[0] + 1) * 86_400_000) },
-      user: { stato: { notIn: ['DISABILITATO', 'RIFIUTATO'] }, roles: { has: 'ATLETA' } },
+      user: { stato: { notIn: ['DISABILITATO', 'RIFIUTATO'] }, ...soloAtleti },
     },
     select: { id: true, userId: true, scadeIl: true, avvisoScadenzaA: true },
   });

@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { isAdmin } from '@/lib/domain';
 import { chiediIdentita, identita } from '@/lib/federazione';
 import { leggiLink, mandaRichiestaCollegamento } from '@/actions/collegamenti';
 import { Intestazione } from '@/components/ui';
@@ -21,7 +20,7 @@ export default async function NuovoCollegamentoPage({
 }: {
   searchParams: Promise<{ link?: string }>;
 }) {
-  await requirePermesso(isAdmin);
+  await requirePermesso('squadra.collegamenti');
   const { link: testoLink = '' } = await searchParams;
   const link = await leggiLink(testoLink);
   const io = await identita();

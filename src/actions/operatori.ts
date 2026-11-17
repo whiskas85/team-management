@@ -3,12 +3,13 @@
 import { randomBytes } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import type { Prisma, Role } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
+import { puo } from '@/lib/permessi';
 import { prisma } from '@/lib/db';
 import { getCurrentUser, hashPassword, requireUser, verifyPassword } from '@/lib/auth';
 import { cookies } from 'next/headers';
 import { COOKIE_MODO } from '@/lib/tema';
-import { isAdmin, isContatto, puoVedereNuovi, puoVedereOperatori } from '@/lib/domain';
+import { isContatto } from '@/lib/domain';
 import { CALLSIGN_PRESO, callsignOccupato } from '@/lib/callsign';
 import { perWhatsapp } from '@/lib/telefono';
 import { VERSIONE_PRIVACY } from '@/lib/gdpr';
@@ -16,7 +17,6 @@ import { eTemaPersonale } from '@/lib/tema';
 import { collegaTessera } from './figt';
 import { data, enumVal, str, strOpt, bool, type StatoForm } from '@/lib/form';
 
-const RUOLI = ['ADMIN', 'AMMINISTRAZIONE', 'SEGRETERIA', 'TL', 'ATLETA'] as const;
 const STATI = [
   'NUOVO',
   'ATTESA_COMPILAZIONE',
@@ -44,7 +44,7 @@ function aggiorna(userId?: string) {
 async function adminRestanti(esclusi: string[]) {
   return prisma.user.count({
     where: {
-      roles: { has: 'ADMIN' },
+      ruoli: { some: { chiave: 'ADMIN' } },
       creatoDalSeed: false,
       stato: { not: 'DISABILITATO' },
       id: { notIn: esclusi },
@@ -60,26 +60,46 @@ async function adminRestanti(esclusi: string[]) {
  */
 async function congedaAdminIniziale() {
   const veri = await prisma.user.count({
-    where: { roles: { has: 'ADMIN' }, creatoDalSeed: false },
+    where: { ruoli: { some: { chiave: 'ADMIN' } }, creatoDalSeed: false },
   });
   if (veri === 0) return;
 
-  await prisma.user.deleteMany({ where: { creatoDalSeed: true, roles: { has: 'ADMIN' } } });
+  await prisma.user.deleteMany({
+    where: { creatoDalSeed: true, ruoli: { some: { chiave: 'ADMIN' } } },
+  });
 }
 
-/** Legge le checkbox dei ruoli (name="roles", più valori). */
-function leggiRuoli(fd: FormData): Role[] {
-  return fd
-    .getAll('roles')
-    .map((v) => v.toString())
-    .filter((v): v is Role => (RUOLI as readonly string[]).includes(v));
+/** Legge le checkbox dei ruoli (name="ruoli", più valori: gli id) e tiene quelli che esistono. */
+async function leggiRuoli(fd: FormData) {
+  const ids = fd.getAll('ruoli').map((v) => v.toString());
+  if (ids.length === 0) return [];
+  return prisma.ruolo.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, chiave: true, nome: true, permessi: true },
+  });
 }
+
+/**
+ * Un ruolo che dà più poteri di quelli che si hanno non lo si può dare: chi
+ * assegna i ruoli senza essere Admin si fermerebbe da solo un gradino più su.
+ * Torna il nome del primo ruolo troppo forte, o nulla.
+ */
+function troppoForte(
+  me: { ruoli: { chiave: string | null }[]; permessi: readonly string[] },
+  ruoli: { chiave: string | null; nome: string; permessi: string[] }[],
+) {
+  if (conAdmin(me.ruoli)) return null;
+  const miei = new Set(me.permessi);
+  return ruoli.find((r) => r.chiave === 'ADMIN' || r.permessi.some((k) => !miei.has(k)))?.nome ?? null;
+}
+
+const conAdmin = (ruoli: { chiave: string | null }[]) => ruoli.some((r) => r.chiave === 'ADMIN');
 
 /** Ognuno aggiorna la propria anagrafica; l'admin può farlo per chiunque. */
 export async function aggiornaProfilo(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
   const target = str(fd, 'userId');
-  const userId = target && isAdmin(me.roles) ? target : me.id;
+  const userId = target && puo(me, 'persone.modifica') ? target : me.id;
 
   // La scheda è divisa in più sezioni, ognuna con il suo modulo: si aggiornano
   // solo i campi che sono stati davvero inviati, altrimenti salvare i recapiti
@@ -176,9 +196,9 @@ export async function creaOperatore(_prev: StatoForm, fd: FormData): Promise<Sta
    * dell'admin.
    */
   const daContatto = !!strOpt(fd, 'contattoId');
-  const soloNuovo = !isAdmin(me.roles);
-  if (soloNuovo && !(daContatto && puoVedereNuovi(me.roles))) {
-    return { errore: 'Solo l’admin può creare operatori.' };
+  const soloNuovo = !puo(me, 'persone.crea');
+  if (soloNuovo && !(daContatto && puo(me, 'nuovi.vedi'))) {
+    return { errore: 'Non puoi creare operatori.' };
   }
 
   const email = str(fd, 'email').toLowerCase();
@@ -223,7 +243,14 @@ export async function creaOperatore(_prev: StatoForm, fd: FormData): Promise<Sta
   // dal contatto nasce sempre un nuovo, senza incarichi: il modulo non chiede
   // né stato né ruoli, e il predefinito dell'admin («in squadra») qui è sbagliato
   const stato = soloNuovo || daContatto ? 'NUOVO' : enumVal(fd, 'stato', STATI, 'SQUADRA');
-  const roles = soloNuovo || daContatto ? [] : leggiRuoli(fd);
+  // i ruoli li dà solo chi può darli; in squadra senza ruoli si è atleti
+  let ruoli = soloNuovo || daContatto || !puo(me, 'persone.ruoli') ? [] : await leggiRuoli(fd);
+  if (stato === 'SQUADRA' && ruoli.length === 0) {
+    ruoli = await prisma.ruolo.findMany({
+      where: { chiave: 'ATLETA' },
+      select: { id: true, chiave: true, nome: true, permessi: true },
+    });
+  }
 
   const creato = await prisma.user.create({
     data: {
@@ -237,12 +264,12 @@ export async function creaOperatore(_prev: StatoForm, fd: FormData): Promise<Sta
       telefono: telefono || null,
       dataNascita,
       luogoNascita: luogoNascita || null,
-      roles: stato === 'SQUADRA' && roles.length === 0 ? ['ATLETA'] : roles,
+      ruoli: { connect: ruoli.map((r) => ({ id: r.id })) },
       stato,
     },
   });
 
-  if (roles.includes('ADMIN')) await congedaAdminIniziale();
+  if (conAdmin(ruoli)) await congedaAdminIniziale();
 
   /*
    * Se la persona nasce **da una tessera**, la tessera le si attacca subito.
@@ -319,13 +346,25 @@ export async function creaOperatore(_prev: StatoForm, fd: FormData): Promise<Sta
  */
 export async function assegnaRuolo(
   userIds: string[],
-  ruolo: Role,
+  ruoloId: string,
   togli = false,
 ): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin può cambiare i ruoli.' };
+  if (!puo(me, 'persone.ruoli')) return { errore: 'Non puoi cambiare i ruoli.' };
   if (userIds.length === 0) return { errore: 'Non hai selezionato nessuno.' };
-  if (!(RUOLI as readonly string[]).includes(ruolo)) return { errore: 'Ruolo non valido.' };
+  const r = await prisma.ruolo.findUnique({
+    where: { id: ruoloId },
+    select: { chiave: true, nome: true, permessi: true },
+  });
+  if (!r) return { errore: 'Ruolo non valido.' };
+  if (!togli && r.chiave !== 'ADMIN' && troppoForte(me, [r])) {
+    return { errore: `«${r.nome}» dà poteri che tu non hai: lo assegna un Admin.` };
+  }
+  const ruolo = r.chiave;
+  // dare o togliere Admin lo fa solo un Admin
+  if (ruolo === 'ADMIN' && !conAdmin(me.ruoli)) {
+    return { errore: 'Il ruolo Admin lo dà e lo toglie solo un Admin.' };
+  }
 
   // togliersi da soli l'accesso da admin è il modo più rapido per chiudersi
   // fuori: lo stesso vincolo c'è già sulla scheda del singolo
@@ -340,11 +379,11 @@ export async function assegnaRuolo(
 
   const utenti = await prisma.user.findMany({
     where: { id: { in: userIds } },
-    select: { id: true, roles: true },
+    select: { id: true, ruoli: { select: { id: true } } },
   });
 
   // dando il ruolo cambiano quelli che non ce l'hanno, togliendolo quelli che sì
-  const cambiati = utenti.filter((u) => u.roles.includes(ruolo) === togli);
+  const cambiati = utenti.filter((u) => u.ruoli.some((x) => x.id === ruoloId) === togli);
   if (cambiati.length === 0) {
     return {
       ok: togli
@@ -358,7 +397,7 @@ export async function assegnaRuolo(
       prisma.user.update({
         where: { id: u.id },
         data: {
-          roles: togli ? u.roles.filter((r) => r !== ruolo) : [...u.roles, ruolo],
+          ruoli: togli ? { disconnect: { id: ruoloId } } : { connect: { id: ruoloId } },
         },
       }),
     ),
@@ -374,13 +413,25 @@ export async function assegnaRuolo(
 /** Ruoli e stato dell'operatore. */
 export async function aggiornaAccesso(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin può modificare ruoli e stati.' };
+  if (!puo(me, 'persone.ruoli')) return { errore: 'Non puoi modificare ruoli e stati.' };
 
   const userId = str(fd, 'userId');
-  const roles = leggiRuoli(fd);
+  const ruoli = await leggiRuoli(fd);
   const stato = enumVal(fd, 'stato', STATI, 'SQUADRA');
 
-  if (userId === me.id && !roles.includes('ADMIN')) {
+  // dare o togliere Admin lo fa solo un Admin: è la chiave di tutto
+  const prima = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { ruoli: { select: { id: true, chiave: true } } },
+  });
+  if (conAdmin(ruoli) !== conAdmin(prima?.ruoli ?? []) && !conAdmin(me.ruoli)) {
+    return { errore: 'Il ruolo Admin lo dà e lo toglie solo un Admin.' };
+  }
+  const nuovi = ruoli.filter((r) => !prima?.ruoli.some((p) => p.id === r.id));
+  const forte = troppoForte(me, nuovi.filter((r) => r.chiave !== 'ADMIN'));
+  if (forte) return { errore: `«${forte}» dà poteri che tu non hai: lo assegna un Admin.` };
+
+  if (userId === me.id && conAdmin(me.ruoli) && !conAdmin(ruoli)) {
     return { errore: 'Non puoi togliere a te stesso i permessi di admin.' };
   }
   if (userId === me.id && stato !== 'SQUADRA') {
@@ -389,7 +440,7 @@ export async function aggiornaAccesso(_prev: StatoForm, fd: FormData): Promise<S
 
   // togliendo l'ultimo admin il gestionale resterebbe senza nessuno che possa
   // rimetterlo: prima se ne nomina un altro, poi si toglie questo
-  const perdeAdmin = !roles.includes('ADMIN') || stato === 'DISABILITATO';
+  const perdeAdmin = !conAdmin(ruoli) || stato === 'DISABILITATO';
   if (perdeAdmin && (await adminRestanti([userId])) === 0) {
     return {
       errore:
@@ -399,11 +450,15 @@ export async function aggiornaAccesso(_prev: StatoForm, fd: FormData): Promise<S
 
   await prisma.user.update({
     where: { id: userId },
-    data: { roles, stato, disabledAt: stato === 'DISABILITATO' ? new Date() : null },
+    data: {
+      ruoli: { set: ruoli.map((r) => ({ id: r.id })) },
+      stato,
+      disabledAt: stato === 'DISABILITATO' ? new Date() : null,
+    },
   });
 
   // se questo è il primo admin vero, quello di partenza può andarsene
-  if (roles.includes('ADMIN')) await congedaAdminIniziale();
+  if (conAdmin(ruoli)) await congedaAdminIniziale();
 
   aggiorna(userId);
   return { ok: 'Ruoli e stato aggiornati.' };
@@ -420,7 +475,7 @@ export async function aggiornaAccesso(_prev: StatoForm, fd: FormData): Promise<S
  */
 export async function mandaAccessoEmail(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin può mandare un link di accesso.' };
+  if (!puo(me, 'persone.accesso')) return { errore: 'Non puoi mandare un link di accesso.' };
 
   const userId = str(fd, 'userId');
   const utente = await prisma.user.findUnique({
@@ -480,7 +535,7 @@ function generaPassword(): string {
  */
 export async function resettaPassword(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin può resettare le password.' };
+  if (!puo(me, 'persone.accesso')) return { errore: 'Non puoi generare password.' };
 
   const userId = str(fd, 'userId');
   const utente = await prisma.user.findUnique({
@@ -529,19 +584,22 @@ export async function resettaPassword(_prev: StatoForm, fd: FormData): Promise<S
  */
 export async function eliminaOperatore(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin può cancellare un operatore.' };
+  if (!puo(me, 'persone.elimina')) return { errore: 'Non puoi cancellare operatori.' };
 
   const userId = str(fd, 'userId');
   if (userId === me.id) return { errore: 'Non puoi cancellare il tuo stesso account.' };
 
   const utente = await prisma.user.findUnique({
     where: { id: userId },
-    include: { certificates: { select: { filePath: true } } },
+    include: {
+      certificates: { select: { filePath: true } },
+      ruoli: { select: { chiave: true } },
+    },
   });
   if (!utente) return { errore: 'Operatore non trovato.' };
 
   // l'ultimo amministratore non si cancella: senza, il gestionale non si governa più
-  if (utente.roles.includes('ADMIN') && (await adminRestanti([userId])) === 0) {
+  if (conAdmin(utente.ruoli) && (await adminRestanti([userId])) === 0) {
     return {
       errore: `${utente.nome} ${utente.cognome} è l’unico amministratore: nominane un altro prima di cancellarlo.`,
     };
@@ -563,7 +621,7 @@ export async function eliminaOperatore(_prev: StatoForm, fd: FormData): Promise<
  */
 export async function approvaRegistrazione(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoVedereNuovi(me.roles)) return { errore: 'Non puoi decidere sulle registrazioni.' };
+  if (!puo(me, 'nuovi.decidi')) return { errore: 'Non puoi decidere sulle registrazioni.' };
 
   const userId = str(fd, 'userId');
   const utente = await prisma.user.findUnique({
@@ -590,7 +648,7 @@ export async function approvaRegistrazione(_prev: StatoForm, fd: FormData): Prom
  */
 export async function rifiutaRegistrazione(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoVedereNuovi(me.roles)) return { errore: 'Non puoi decidere sulle registrazioni.' };
+  if (!puo(me, 'nuovi.decidi')) return { errore: 'Non puoi decidere sulle registrazioni.' };
 
   const userId = str(fd, 'userId');
   const utente = await prisma.user.findUnique({

@@ -4,7 +4,10 @@
  * quello che non è arrivato (docs/COLLEGAMENTO-SQUADRE.md).
  */
 export async function register() {
-  if (process.env.NEXT_RUNTIME !== 'nodejs') return;
-  const { avviaCodaFederazione } = await import('./lib/federazione-coda');
-  avviaCodaFederazione();
+  // dentro l'if e non con un return anticipato: così la versione per il
+  // middleware (edge) non si porta dietro moduli che lì non esistono
+  if (process.env.NEXT_RUNTIME === 'nodejs') {
+    const { avviaCodaFederazione } = await import('./lib/federazione-coda');
+    avviaCodaFederazione();
+  }
 }

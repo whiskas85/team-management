@@ -1,12 +1,11 @@
 'use server';
 
+import { puo } from '@/lib/permessi';
 import { headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { puoVedereNuovi } from '@/lib/domain';
 import { nascitaCredibile, nuovaChiaveSito } from '@/lib/contatti-esterni';
-import { isAdmin } from '@/lib/domain';
 import { bool, data, str, strOpt, type StatoForm } from '@/lib/form';
 
 /**
@@ -28,7 +27,7 @@ function aggiorna() {
 
 async function chiSegue() {
   const me = await requireUser();
-  return puoVedereNuovi(me.roles) ? me : null;
+  return puo(me, 'nuovi.vedi') ? me : null;
 }
 
 /** Un contatto scritto a mano: il passaparola, la telefonata ricevuta. */
@@ -110,7 +109,7 @@ export async function scartaContatto(_prev: StatoForm, fd: FormData): Promise<St
  */
 export async function collegaSito(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'I siti li collega l’admin.' };
+  if (!puo(me, 'sistema.siti')) return { errore: 'I siti li collega l’admin.' };
 
   const nome = str(fd, 'nome');
   if (!nome) return { errore: 'Dai un nome al sito: «Sito della squadra», «Pagina dell’evento»…' };
@@ -136,7 +135,7 @@ export async function collegaSito(_prev: StatoForm, fd: FormData): Promise<Stato
 /** Scollega un sito: la sua chiave smette di valere subito. I contatti arrivati restano. */
 export async function scollegaSito(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'I siti li scollega l’admin.' };
+  if (!puo(me, 'sistema.siti')) return { errore: 'I siti li scollega l’admin.' };
   await prisma.sitoCollegato.delete({ where: { id: str(fd, 'id') } }).catch(() => null);
   aggiorna();
   return { ok: 'Sito scollegato: la sua chiave non vale più.' };

@@ -1,7 +1,7 @@
+import { puo } from '@/lib/permessi';
 import { requirePermesso } from '@/lib/auth';
 import { marchio } from '@/lib/mia-squadra';
 import { prisma } from '@/lib/db';
-import { isAdmin, puoVedereNuovi } from '@/lib/domain';
 import { fmtDate, fmtDateTime } from '@/lib/format';
 import { etaCompiuta } from '@/lib/messaggi';
 import { urlTelefono, urlWhatsapp } from '@/lib/contatti';
@@ -47,8 +47,8 @@ const perCampoData = (d: Date) =>
  * contatto che ha già trovato un'altra squadra.
  */
 export default async function ContattiPage() {
-  const me = await requirePermesso(puoVedereNuovi);
-  const admin = isAdmin(me.roles);
+  const me = await requirePermesso('nuovi.vedi');
+  const admin = puo(me, 'sistema.siti');
   const { nome: nomeSquadra } = await marchio();
 
   const [contatti, siti] = await Promise.all([

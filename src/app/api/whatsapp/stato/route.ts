@@ -1,6 +1,6 @@
+import { puo } from '@/lib/permessi';
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
-import { isAdmin } from '@/lib/domain';
 import { statoPonte } from '@/lib/whatsapp';
 
 export const dynamic = 'force-dynamic';
@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic';
  */
 export async function GET() {
   const me = await getCurrentUser();
-  if (!me || !isAdmin(me.roles)) {
+  if (!me || !puo(me, 'messaggi.whatsapp')) {
     return NextResponse.json({ errore: 'Non autorizzato.' }, { status: 403 });
   }
 

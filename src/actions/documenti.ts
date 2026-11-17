@@ -59,7 +59,7 @@ export async function accettaRegolamento(_prev: StatoForm, fd: FormData): Promis
 
 export async function salvaDocumento(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoScrivere(me.roles)) {
+  if (!puoScrivere(me)) {
     return { errore: 'Questi testi li aggiornano comando, amministrazione e segreteria.' };
   }
 
@@ -101,7 +101,7 @@ export async function salvaDocumento(_prev: StatoForm, fd: FormData): Promise<St
 
 export async function eliminaDocumento(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoScrivere(me.roles)) {
+  if (!puoScrivere(me)) {
     return { errore: 'Questi testi li gestiscono comando, amministrazione e segreteria.' };
   }
 

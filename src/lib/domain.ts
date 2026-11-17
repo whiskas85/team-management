@@ -1,78 +1,14 @@
-import type { CertStatus, Role, StatoOperatore } from '@prisma/client';
+import type { CertStatus, StatoOperatore } from '@prisma/client';
+import { puoSu } from './permessi';
 
 // ---------------------------------------------------------------- permessi
-// Un operatore ha più ruoli: i permessi si leggono sempre dall'insieme.
+// Chi può fare cosa sta in lib/permessi (il catalogo) e nei ruoli salvati:
+// qui restano le regole che mescolano un permesso con una situazione.
 
-export const ha = (roles: Role[], ...cercati: Role[]) => roles.some((r) => cercati.includes(r));
-
-export const isAdmin = (roles: Role[]) => ha(roles, 'ADMIN');
-
-/** Amministrazione: iscrizioni, certificati medici, tessere FIGT. */
-export const puoAmministrare = (roles: Role[]) => ha(roles, 'ADMIN', 'AMMINISTRAZIONE');
-
-/** Segreteria: quote e pagamenti. */
-export const puoGestirePagamenti = (roles: Role[]) => ha(roles, 'ADMIN', 'SEGRETERIA');
-
-/**
- * Moderatore: tiene pulite le conversazioni.
- *
- * È un mestiere a parte da comandare la squadra, e per questo è un ruolo suo:
- * legge le segnalazioni e cancella i messaggi fuori posto, e non può fare
- * nient'altro. Chi scrive una cosa che urta qualcuno non deve trovarsi
- * giudicato da chi decide anche se giochi la domenica.
- */
-export const puoModerareChat = (roles: Role[]) => ha(roles, 'ADMIN', 'MODERATORE');
-
-/** Team leader: schiera titolari e riserve. */
-export const puoSchierare = (roles: Role[]) => ha(roles, 'ADMIN', 'TL');
-
-/**
- * Chi vede la scheda di un operatore (anagrafica, note, storico) e la tabella
- * degli operatori.
- *
- * Il team leader non c'è, dalla 2.82.2: schiera e fa l'appello, e i compagni
- * li vede come chiunque in squadra, dalla scheda di squadra. L'anagrafica
- * intera — date di nascita, certificati, tessere, soldi — è di chi tiene le
- * carte del club.
- */
-export const puoVedereOperatori = (roles: Role[]) =>
-  ha(roles, 'ADMIN', 'AMMINISTRAZIONE', 'SEGRETERIA');
-
-/**
- * Chi segue i contatti non ancora in squadra: solo per loro un nuovo ha nome e
- * cognome per intero e una scheda apribile. Agli altri — team leader compresi —
- * resta "Mario R.": in campo basta per chiamarlo, e chi passa di qui una volta
- * sola non lascia il proprio cognome in giro per l'app.
- */
-export const puoVedereNuovi = (roles: Role[]) =>
-  ha(roles, 'ADMIN', 'AMMINISTRAZIONE', 'SEGRETERIA');
-
-/**
- * Chi tiene aggiornati statuto e regolamento.
- *
- * Non solo l'admin: sono i testi che l'amministrazione e la segreteria si
- * ritrovano fra le mani quando cambia una quota o una regola di condotta, e
- * farli passare ogni volta da chi ha le chiavi di tutto vuol dire che restano
- * vecchi. Leggerli invece è di tutta la squadra.
- */
-export const puoScrivereDocumenti = (roles: Role[]) =>
-  ha(roles, 'ADMIN', 'AMMINISTRAZIONE', 'SEGRETERIA');
-
-/**
- * Chi vede la memoria della squadra.
- *
- * Il debriefing racconta com'è andata una giocata: lo scrive chi c'era e lo
- * rilegge chi gioca — atleti, team leader, admin. Un incarico da scrivania non
- * basta a vederlo, e non è diffidenza: chi tiene i conti o le tessere non ha
- * niente da farci, e una voce di menu che non si apre mai è una voce che
- * allunga l'elenco a tutti. Chi amministra **e** gioca lo vede lo stesso: i
- * ruoli sono un insieme, e basta averne uno di quelli giusti.
- */
-export const vedeDebriefing = (roles: Role[]) => ha(roles, 'ADMIN', 'TL', 'ATLETA');
-
-/** Qualsiasi incarico che dia accesso a un'area riservata. */
-export const haIncarichi = (roles: Role[]) =>
-  ha(roles, 'ADMIN', 'AMMINISTRAZIONE', 'SEGRETERIA', 'TL');
+/** Chi ha i ruoli letti con SELEZIONE_RUOLI, o i permessi già calcolati. */
+type ConRuoli = { permessi: readonly string[] } | { ruoli: { permessi: string[] }[] };
+const permessiDiChi = (u: ConRuoli): readonly string[] =>
+  'permessi' in u ? u.permessi : u.ruoli.flatMap((r) => r.permessi);
 
 // ---------------------------------------------------------------- stati operatore
 
@@ -367,7 +303,7 @@ export const etichettaAssegnazione: Record<string, string> = {
  * Chi gioca **e** amministra resta candidabile: i ruoli sono un insieme, e
  * basta avere anche questo.
  */
-export const puoEssereReferente = (roles: Role[]) => eAtleta(roles);
+export const puoEssereReferente = (u: ConRuoli) => eAtleta(u);
 
 /**
  * **Il libro atleti**: chi in campo ci va.
@@ -389,7 +325,7 @@ export const puoEssereReferente = (roles: Role[]) => eAtleta(roles);
  * Chi gioca **e** amministra è nel libro: i ruoli sono un insieme, e basta
  * avere anche questo.
  */
-export const eAtleta = (roles: Role[]) => ha(roles, 'ATLETA');
+export const eAtleta = (u: ConRuoli) => permessiDiChi(u).includes('atleta');
 
 /**
  * Il libro atleti detto a Prisma, per non riscrivere il filtro ogni volta.
@@ -398,7 +334,7 @@ export const eAtleta = (roles: Role[]) => ha(roles, 'ATLETA');
  * **chi c'è adesso**, e sono due domande diverse — un atleta disabilitato è
  * nel libro ma non è in rosa.
  */
-export const soloAtleti = { roles: { has: 'ATLETA' as Role } };
+export { soloAtleti } from './ruoli';
 
 /**
  * Chi tiene in mano una singola attività.
@@ -412,9 +348,10 @@ export const soloAtleti = { roles: { has: 'ATLETA' as Role } };
  * niente di più degli altri.
  */
 export const tieneInMano = (
-  me: { id: string; roles: Role[] },
+  me: { id: string; permessi: readonly string[] },
   referenti: { userId: string }[],
-) => isAdmin(me.roles) || puoSchierare(me.roles) || referenti.some((r) => r.userId === me.id);
+  chiave: 'calendario.appello' | 'calendario.allegati' | 'calendario.condividi',
+) => puoSu(me, chiave, referenti.some((r) => r.userId === me.id));
 
 /**
  * A chi si chiede il certificato medico: **a chi ha il ruolo atleta**.
@@ -428,10 +365,8 @@ export const tieneInMano = (
  * Non vieta niente: un non atleta che il certificato lo carica lo stesso se lo
  * vede gestito come tutti. Dice solo a chi va **chiesto**.
  */
-export const devePortareCertificato = (roles: Role[]) => eAtleta(roles);
+export const devePortareCertificato = (u: ConRuoli) => eAtleta(u);
 
-/** Chi gestisce il calendario vede anche le bozze. */
-export const puoGestireEventi = (roles: Role[]) => ha(roles, 'ADMIN');
 
 /**
  * La nota che lo staff lascia quando è lui a segnare qualcuno.
@@ -478,79 +413,6 @@ export const tonoFigt: Record<string, Tono> = {
   REVOCATA: 'neutro',
 };
 
-export const tonoRuolo: Record<Role, Tono> = {
-  ADMIN: 'danger',
-  AMMINISTRAZIONE: 'info',
-  SEGRETERIA: 'info',
-  TL: 'warn',
-  MODERATORE: 'info',
-  ATLETA: 'ok',
-};
-
-export const etichettaRuolo: Record<Role, string> = {
-  ADMIN: 'Admin',
-  AMMINISTRAZIONE: 'Amministrazione',
-  SEGRETERIA: 'Segreteria',
-  TL: 'Team Leader',
-  MODERATORE: 'Moderatore',
-  ATLETA: 'Atleta',
-};
-
-/**
- * A cosa serve ogni ruolo, in una riga.
- *
- * Sta qui accanto ai permessi e non in una pagina: se un domani cambia chi può
- * fare cosa, la spiegazione da correggere è a due righe di distanza dalla
- * regola, non in un altro file che nessuno si ricorda di aggiornare.
- */
-export const SPIEGA_RUOLO: Record<Role, string> = {
-  ADMIN: 'Comanda il gestionale: può fare tutto quello che fanno gli altri, e in più i dati di base.',
-  AMMINISTRAZIONE: 'Segue le persone: chi entra, chi è in regola con i documenti, chi è tesserato.',
-  SEGRETERIA: 'Segue i soldi: quote da incassare, pagamenti dichiarati, cassa.',
-  TL: 'Porta la squadra in campo: decide chi gioca e registra chi c’era davvero.',
-  MODERATORE:
-    'Tiene pulite le conversazioni: riceve le segnalazioni e toglie i messaggi fuori posto.',
-  ATLETA: 'Membro della squadra: è il ruolo di chi gioca e basta.',
-};
-
-/** Cosa può fare, in concreto: le voci corrispondono ai permessi qui sopra. */
-export const POTERI_RUOLO: Record<Role, string[]> = {
-  ADMIN: [
-    'Calendario: crea, modifica, rilascia e annulla le attività',
-    'Operatori: crea, cambia ruoli e stato, azzera password, elimina',
-    'Dati di base: tipologie, campi, squadre esterne, tariffario, metodi di pagamento, stagioni',
-    'Statistiche del team',
-    'Tutto ciò che possono fare gli altri ruoli',
-  ],
-  AMMINISTRAZIONE: [
-    'Invio delle richieste di iscrizione e valutazione dei moduli compilati',
-    'Certificati medici: approva, rifiuta, tiene d’occhio le scadenze',
-    'Tessere FIGT: importa dal portale federale e le abbina alle persone',
-    'Contatti nuovi: li vede con nome e cognome e ne apre la scheda',
-    'Dati sanitari (ICE) e giornaliere assicurative',
-  ],
-  SEGRETERIA: [
-    'Pagamenti: conferma gli incassi dichiarati, registra quote e rimborsi',
-    'Cassa: entrate e uscite, saldo, polizze prova',
-    'Contatti nuovi: li vede con nome e cognome e ne apre la scheda',
-    'Schede operatore, per sapere chi deve cosa',
-  ],
-  TL: [
-    'Formazione: schiera titolari e riserve sulle attività che la prevedono',
-    'Aggiunge partecipanti e fa l’appello a fine attività',
-    'Assicura con la giornaliera chi gioca senza tessera',
-    'Schede operatore e dati sanitari, che in gara servono',
-  ],
-  MODERATORE: [
-    'Segnalazioni: le riceve e le chiude',
-    'Commenti: toglie quelli fuori posto, sotto le attività e sotto gli annunci',
-  ],
-  ATLETA: [
-    'Calendario della squadra e adesioni',
-    'I propri certificati, la propria iscrizione, i propri pagamenti',
-    'Schede dei compagni: recapiti e presenze, niente dati personali',
-  ],
-};
 
 /**
  * I colori delle tipologie di attività: **un colore solo per voce**, e da lì

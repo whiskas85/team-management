@@ -3,7 +3,7 @@ import { requireUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { fmtDate, fmtDateTime, nomeCompleto } from '@/lib/format';
 import { elencoLeggibile } from '@/lib/mcp/strumenti';
-import { etichettaRuolo } from '@/lib/domain';
+
 import { Badge, Campo, Intestazione, Vuoto } from '@/components/ui';
 import { FormAzione } from '@/components/Form';
 import { BottoneModale } from '@/components/Modale';
@@ -147,7 +147,7 @@ export default async function AssistentePage() {
           <p className="titolo-sezione">Cosa potrà fare</p>
           <span className="text-[11px] text-muted">
             {nomeCompleto(me)} ·{' '}
-            {me.roles.length > 0 ? me.roles.map((r) => etichettaRuolo[r]).join(' · ') : 'nessun ruolo'}
+            {me.ruoli.length > 0 ? me.ruoli.map((r) => r.nome).join(' · ') : 'nessun ruolo'}
           </span>
         </div>
         <p className="mb-3 text-xs text-muted">

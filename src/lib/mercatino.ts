@@ -1,6 +1,7 @@
-import type { Prisma, StatoOperatore, Role } from '@prisma/client';
+import type { Prisma, StatoOperatore } from '@prisma/client';
+import { puo } from './permessi';
 import { prisma } from './db';
-import { isAdmin, inSquadra, puoGestirePagamenti, vedeAttivitaSquadra } from './domain';
+import { inSquadra, vedeAttivitaSquadra } from './domain';
 
 /**
  * Il mercatino, che sono due bacheche diverse.
@@ -30,7 +31,7 @@ export async function impostazioni() {
  * Sta nelle impostazioni e non nel codice proprio perché la risposta può
  * cambiare senza rifare un rilascio.
  */
-export async function puoVendere(utente: { stato: StatoOperatore; roles: Role[] }) {
+export async function puoVendere(utente: { stato: StatoOperatore }) {
   if (vedeAttivitaSquadra(utente.stato)) return true;
   const conf = await impostazioni();
   return conf.nuoviPossonoVendere;
@@ -42,7 +43,8 @@ export async function puoVendere(utente: { stato: StatoOperatore; roles: Role[] 
  * Solo l'admin, e non è gerarchia: quel bollino decide che ordinarne uno genera
  * una quota nella cassa della squadra, quindi non può metterselo chi vuole.
  */
-export const puoFareUfficiale = (roles: Role[]) => isAdmin(roles);
+export const puoFareUfficiale = (me: { permessi: readonly string[] }) =>
+  puo(me, 'mercatino.ufficiale');
 
 /**
  * Chi vede il merchandising del team.
@@ -219,7 +221,8 @@ export function giacenzaDi(
  * chi si occupa delle quote se ne occupa qui come altrove. Il proprio ordine
  * invece lo vede sempre chi l'ha fatto, sotto l'annuncio.
  */
-export const puoVedereOrdini = puoGestirePagamenti;
+export const puoVedereOrdini = (me: { permessi: readonly string[] }) =>
+  puo(me, 'magazzino.gestisci');
 
 /**
  * Cosa si può mettere nel carrello.

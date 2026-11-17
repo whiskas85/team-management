@@ -1,6 +1,7 @@
 import { prisma } from './db';
 import { nomeCompleto } from './format';
-import type { Role, StatoOperatore } from '@prisma/client';
+import type { StatoOperatore } from '@prisma/client';
+import { RUOLI_PER_PERMESSI, conPermessi } from './ruoli';
 import { etichettaStato } from './domain';
 import { paginaPersona } from './pagina-persona';
 import { maniglia } from './note';
@@ -43,13 +44,20 @@ export async function chiocciole(
   b: BachecaPerRegole & {
     allegati: { id: string; maniglia: string; fileName: string; titolo: string | null }[];
   },
-  me: { id: string; stato: StatoOperatore; roles: Role[] },
+  me: { id: string; stato: StatoOperatore; permessi: readonly string[] },
 ): Promise<{ citabili: Citabile[]; menzioni: Menzioni }> {
   const persone = await prisma.user.findMany({
     where: { stato: { not: 'DISABILITATO' } },
     orderBy: [{ cognome: 'asc' }, { nome: 'asc' }],
-    select: { id: true, nome: true, cognome: true, callsign: true, stato: true, roles: true },
-  });
+    select: {
+      id: true,
+      nome: true,
+      cognome: true,
+      callsign: true,
+      stato: true,
+      ruoli: RUOLI_PER_PERMESSI,
+    },
+  }).then((tutte) => tutte.map(conPermessi));
 
   const citabili: Citabile[] = [
     ...b.allegati.map((a) => ({

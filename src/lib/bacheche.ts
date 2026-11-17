@@ -1,6 +1,8 @@
-import type { Prisma, PubblicoBacheca, Role, StatoOperatore } from '@prisma/client';
+import type { Prisma, PubblicoBacheca, StatoOperatore } from '@prisma/client';
+import { puo } from './permessi';
+import { RUOLI_PER_PERMESSI, conPermessi } from './ruoli';
 import { prisma } from './db';
-import { isAdmin, vedeAttivitaSquadra } from './domain';
+import { vedeAttivitaSquadra } from './domain';
 import type { RegoleFile } from './storage';
 
 /**
@@ -13,7 +15,7 @@ import type { RegoleFile } from './storage';
  * porte.
  */
 
-type Persona = { id: string; stato: StatoOperatore; roles: Role[] };
+type Persona = { id: string; stato: StatoOperatore; permessi: readonly string[] };
 
 export type BachecaPerRegole = {
   pubblico: PubblicoBacheca;
@@ -30,11 +32,11 @@ export const etichettaPubblico: Record<PubblicoBacheca, string> = {
 };
 
 /** Chi crea e configura le bacheche: l'admin, come per il resto della struttura. */
-export const puoCreareBacheche = (roles: Role[]) => isAdmin(roles);
+export const puoCreareBacheche = (me: { permessi: readonly string[] }) => puo(me, 'bacheca.crea');
 
 /** Chi la tiene in ordine: cancella messaggi e risposte di chiunque. */
 export const moderaBacheca = (b: BachecaPerRegole, me: Persona) =>
-  isAdmin(me.roles) || (b.moderatoreId === me.id && gestisceBacheche(me.stato));
+  puo(me, 'bacheca.modera') || (b.moderatoreId === me.id && gestisceBacheche(me.stato));
 
 /**
  * Chi puo' scrivere in una bacheca o moderarla: **solo chi e' in squadra**.
@@ -83,7 +85,7 @@ export const vedeBacheca = (b: BachecaPerRegole, me: Persona) =>
 
 /** La stessa regola detta a Prisma, per l'elenco e per il pallino del menu. */
 export function filtroBacheche(me: Persona): Prisma.BachecaWhereInput {
-  if (isAdmin(me.roles)) return {};
+  if (puo(me, 'bacheca.modera')) return {};
 
   const pubblici: PubblicoBacheca[] = [];
   if (vedeAttivitaSquadra(me.stato)) pubblici.push('SQUADRA', 'TUTTI');
@@ -115,9 +117,12 @@ export async function destinatariBacheca(b: BachecaPerRegole): Promise<string[]>
   };
   const persone = await prisma.user.findMany({
     where: attivi,
-    select: { id: true, stato: true, roles: true },
+    select: { id: true, stato: true, ruoli: RUOLI_PER_PERMESSI },
   });
-  return persone.filter((p) => vedeBacheca(b, p)).map((p) => p.id);
+  return persone
+    .map(conPermessi)
+    .filter((p) => vedeBacheca(b, p))
+    .map((p) => p.id);
 }
 
 // ---------------------------------------------------------------- reazioni

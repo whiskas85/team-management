@@ -1,6 +1,6 @@
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { etichettaStato, isAdmin, tonoStato } from '@/lib/domain';
+import { etichettaStato, tonoStato } from '@/lib/domain';
 import { puoVedereDatiMedici } from '@/lib/medico';
 import { fmtDate, iniziali, nomeCompleto } from '@/lib/format';
 import { Avatar, Badge, Elenco, Intestazione, Statistica, Vuoto } from '@/components/ui';
@@ -16,7 +16,7 @@ export default async function IcePage() {
   // L’elenco di tutti è dell’admin: è l’anagrafica sanitaria della squadra in
   // una pagina sola. Quello che serve in campo — i dati di chi c’è quel giorno
   // — sta dentro l’attività, dove lo vedono anche i team leader.
-  await requirePermesso(isAdmin);
+  await requirePermesso('persone.ice');
 
   const operatori = await prisma.user.findMany({
     where: { stato: { in: ['SQUADRA', 'SOSPESO'] } },

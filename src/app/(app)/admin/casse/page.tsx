@@ -1,6 +1,5 @@
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { puoGestirePagamenti } from '@/lib/domain';
 import { elencoOperatori } from '@/lib/query';
 import { fmtEuro, nomeCompleto } from '@/lib/format';
 import { Badge, Campo, Intestazione, Vuoto } from '@/components/ui';
@@ -22,7 +21,7 @@ export const dynamic = 'force-dynamic';
  * confermare, quanto è entrato — e chi la gestisce vede il resto.
  */
 export default async function AltreCassePage() {
-  await requirePermesso(puoGestirePagamenti);
+  await requirePermesso('casse.gestisci');
 
   const [casse, persone, pagamenti] = await Promise.all([
     prisma.cassa.findMany({

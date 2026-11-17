@@ -1,9 +1,10 @@
 'use server';
 
+import { puo } from '@/lib/permessi';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { isAdmin, vedeAttivitaSquadra } from '@/lib/domain';
+import { vedeAttivitaSquadra } from '@/lib/domain';
 import { puoGestireCassa } from '@/lib/casse';
 import { bool, data, enumVal, intOpt, num, str, strOpt, type StatoForm } from '@/lib/form';
 import { eliminaAllegato, salvaAllegato } from '@/lib/storage';
@@ -82,7 +83,7 @@ export async function salvaMovimento(_prev: StatoForm, fd: FormData): Promise<St
     return { errore: 'Muove questa cassa solo chi la gestisce.' };
   }
   // la cassa del club: modificare lo fa l'admin, come eliminare
-  if (id && !cassaId && !isAdmin(me.roles)) {
+  if (id && !cassaId && !puo(me, 'cassa.club')) {
     return { errore: 'Solo l’admin corregge un movimento della cassa del club.' };
   }
 
@@ -178,8 +179,10 @@ export async function eliminaMovimento(_prev: StatoForm, fd: FormData): Promise<
   const quale = await prisma.movimentoCassa.findUnique({ where: { id }, select: { cassaId: true } });
   if (!quale) return { errore: 'Movimento non trovato.' };
   // del club: solo l'admin; di un'altra cassa: chi la gestisce
-  const puo = quale.cassaId ? await puoGestireCassa(me, quale.cassaId) : isAdmin(me.roles);
-  if (!puo) return { errore: 'Non puoi eliminare un movimento di questa cassa.' };
+  const permesso = quale.cassaId
+    ? await puoGestireCassa(me, quale.cassaId)
+    : puo(me, 'cassa.club');
+  if (!permesso) return { errore: 'Non puoi eliminare un movimento di questa cassa.' };
 
   const movimento = await prisma.movimentoCassa.delete({ where: { id } });
   if (movimento.allegatoPath) await eliminaAllegato(movimento.allegatoPath).catch(() => null);

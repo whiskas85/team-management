@@ -2,18 +2,11 @@
 
 import Link from 'next/link';
 import { useEffect, useState, useTransition } from 'react';
-import type { Role, StatoOperatore } from '@prisma/client';
+import type { StatoOperatore } from '@prisma/client';
+import { BadgeRuolo } from './BadgeRuolo';
 import { Avatar, Badge, Elenco, Vuoto } from './ui';
 import { ListaFiltrata } from './Filtri';
-import {
-  etichettaRuolo,
-  etichettaStato,
-  tonoCertificato,
-  tonoFigt,
-  tonoRuolo,
-  tonoStato,
-  devePortareCertificato,
-} from '@/lib/domain';
+import { etichettaStato, tonoCertificato, tonoFigt, tonoStato, devePortareCertificato } from '@/lib/domain';
 import { Icona } from './Icona';
 import { umanizza } from '@/lib/format';
 import { assegnaRuolo, eliminaOperatore } from '@/actions/operatori';
@@ -26,7 +19,8 @@ export type RigaOperatore = {
   callsign: string | null;
   email: string;
   telefono: string | null;
-  roles: Role[];
+  /** I suoi ruoli, con i permessi (servono a sapere se è atleta). */
+  ruoli: { id: string; chiave: string | null; nome: string; tono: string; permessi: string[] }[];
   stato: StatoOperatore;
   adesioni: number;
   presenze: number;
@@ -71,8 +65,6 @@ const VALORI: Record<Colonna, (o: RigaOperatore) => string | number | null> = {
   saldo: (o) => o.daSaldare,
 };
 
-const RUOLI: Role[] = ['ADMIN', 'AMMINISTRAZIONE', 'SEGRETERIA', 'TL', 'ATLETA'];
-
 export function ElencoOperatori({
   righe,
   mostraCertificato = true,
@@ -80,8 +72,11 @@ export function ElencoOperatori({
   puoEliminare = false,
   puoAssegnareRuoli = false,
   libro = false,
+  ruoliDisponibili = [],
 }: {
   righe: RigaOperatore[];
+  /** I ruoli della squadra: per il filtro e per l'assegnazione in blocco. */
+  ruoliDisponibili?: { id: string; nome: string }[];
   /**
    * Il libro atleti: un elenco da leggere, non da amministrare.
    *
@@ -99,7 +94,7 @@ export function ElencoOperatori({
   puoAssegnareRuoli?: boolean;
 }) {
   const [scelti, setScelti] = useState<Set<string>>(new Set());
-  const [ruolo, setRuolo] = useState<Role>('ATLETA');
+  const [ruolo, setRuolo] = useState<string>(ruoliDisponibili.at(-1)?.id ?? '');
   // di partenza l'ordine è quello che arriva dal server: per cognome
   const [ordine, setOrdine] = useState<{ col: Colonna; giu: boolean }>({
     col: 'nome',
@@ -172,7 +167,7 @@ export function ElencoOperatori({
       return n;
     });
 
-  const applica = (ruolo: Role, togli: boolean) =>
+  const applica = (ruolo: string, togli: boolean) =>
     avvia(async () => {
       setEsito({});
       setEsito(await assegnaRuolo([...scelti], ruolo, togli));
@@ -213,12 +208,12 @@ export function ElencoOperatori({
         <select
           id="ruolo-blocco"
           value={ruolo}
-          onChange={(e) => setRuolo(e.target.value as Role)}
+          onChange={(e) => setRuolo(e.target.value)}
           className="input w-40"
         >
-          {RUOLI.map((r) => (
-            <option key={r} value={r}>
-              {etichettaRuolo[r]}
+          {ruoliDisponibili.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.nome}
             </option>
           ))}
         </select>
@@ -284,7 +279,7 @@ export function ElencoOperatori({
           <span className="mt-1 block text-[11px] text-muted num">fino al {o.certScade}</span>
         )}
       </>
-    ) : devePortareCertificato(o.roles) ? (
+    ) : devePortareCertificato(o) ? (
       <Badge tono="danger">Assente</Badge>
     ) : (
       <span className="text-[11px] text-muted">non serve</span>
@@ -484,7 +479,7 @@ export function ElencoOperatori({
         {
           nome: 'ruolo',
           etichetta: 'Ruolo',
-          opzioni: RUOLI.map((r) => ({ valore: r, testo: etichettaRuolo[r] })),
+          opzioni: ruoliDisponibili.map((r) => ({ valore: r.id, testo: r.nome })),
         },
         ...(statiFiltrabili
           ? [
@@ -496,7 +491,7 @@ export function ElencoOperatori({
             ]
           : []),
       ]}
-      valoreFiltro={(o, nome) => (nome === 'ruolo' ? o.roles : o.stato)}
+      valoreFiltro={(o, nome) => (nome === 'ruolo' ? o.ruoli.map((r) => r.id) : o.stato)}
       azioni={puoAssegnareRuoli ? barra : undefined}
     >
       {(lista) =>
@@ -548,10 +543,8 @@ export function ElencoOperatori({
                 </div>
                 <div className="mt-3 flex flex-wrap gap-1.5 border-t border-line pt-3">
                   <Badge tono={tonoStato[o.stato]}>{etichettaStato[o.stato]}</Badge>
-                  {o.roles.map((r) => (
-                    <Badge key={r} tono={tonoRuolo[r]}>
-                      {etichettaRuolo[r]}
-                    </Badge>
+                  {o.ruoli.map((r) => (
+                    <BadgeRuolo key={r.id} ruolo={r} />
                   ))}
                   {mostraCertificato &&
                     (o.certStato ? (
@@ -561,7 +554,7 @@ export function ElencoOperatori({
                     ) : (
                       // a chi non è atleta il certificato non si chiede: il
                       // badge rosso gli segnerebbe una mancanza che non ha
-                      devePortareCertificato(o.roles) && <Badge tono="danger">Nessun cert.</Badge>
+                      devePortareCertificato(o) && <Badge tono="danger">Nessun cert.</Badge>
                     ))}
                 </div>
               </Link>
@@ -606,13 +599,11 @@ export function ElencoOperatori({
                       </td>
                       <td>
                         <span className="flex flex-wrap gap-1">
-                          {o.roles.length === 0 ? (
+                          {o.ruoli.length === 0 ? (
                             <span className="text-xs text-muted">—</span>
                           ) : (
-                            o.roles.map((r) => (
-                              <Badge key={r} tono={tonoRuolo[r]}>
-                                {etichettaRuolo[r]}
-                              </Badge>
+                            o.ruoli.map((r) => (
+                              <BadgeRuolo key={r.id} ruolo={r} />
                             ))
                           )}
                         </span>
@@ -633,7 +624,7 @@ export function ElencoOperatori({
                                 </span>
                               )}
                             </>
-                          ) : devePortareCertificato(o.roles) ? (
+                          ) : devePortareCertificato(o) ? (
                             <Badge tono="danger">Assente</Badge>
                           ) : (
                             <span className="text-[11px] text-muted">non serve</span>

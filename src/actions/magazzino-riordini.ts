@@ -1,9 +1,9 @@
 'use server';
 
+import { puo } from '@/lib/permessi';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { puoGestirePagamenti } from '@/lib/domain';
 import { totaleRiordino } from '@/lib/mercatino';
 import { data, intOpt, num, str, strOpt, type StatoForm } from '@/lib/form';
 
@@ -31,7 +31,7 @@ function aggiorna() {
 
 export async function creaRiordino(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoGestirePagamenti(me.roles)) {
+  if (!puo(me, 'magazzino.gestisci')) {
     return { errore: 'Il magazzino lo tengono admin e segreteria.' };
   }
 
@@ -60,7 +60,7 @@ export async function creaRiordino(_prev: StatoForm, fd: FormData): Promise<Stat
 /** Un'altra riga sullo stesso ordine, finché non è stato pagato o ricevuto. */
 export async function aggiungiRigaRiordino(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoGestirePagamenti(me.roles)) return { errore: 'Non è roba tua.' };
+  if (!puo(me, 'magazzino.gestisci')) return { errore: 'Non è roba tua.' };
 
   const riordino = await prisma.riordino.findUnique({ where: { id: str(fd, 'riordinoId') } });
   if (!riordino) return { errore: 'Riordino non trovato.' };
@@ -87,7 +87,7 @@ export async function aggiungiRigaRiordino(_prev: StatoForm, fd: FormData): Prom
 
 export async function eliminaRigaRiordino(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoGestirePagamenti(me.roles)) return { errore: 'Non è roba tua.' };
+  if (!puo(me, 'magazzino.gestisci')) return { errore: 'Non è roba tua.' };
 
   const riga = await prisma.rigaRiordino.findUnique({
     where: { id: str(fd, 'id') },
@@ -112,7 +112,7 @@ export async function eliminaRigaRiordino(_prev: StatoForm, fd: FormData): Promi
  */
 export async function pagaRiordino(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoGestirePagamenti(me.roles)) {
+  if (!puo(me, 'magazzino.gestisci')) {
     return { errore: 'Solo admin e segreteria possono muovere la cassa.' };
   }
 
@@ -166,7 +166,7 @@ export async function pagaRiordino(_prev: StatoForm, fd: FormData): Promise<Stat
  */
 export async function riceviRiordino(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoGestirePagamenti(me.roles)) {
+  if (!puo(me, 'magazzino.gestisci')) {
     return { errore: 'Il magazzino lo tengono admin e segreteria.' };
   }
 
@@ -219,7 +219,7 @@ export async function riceviRiordino(_prev: StatoForm, fd: FormData): Promise<St
  */
 export async function annullaRiordino(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoGestirePagamenti(me.roles)) return { errore: 'Non è roba tua.' };
+  if (!puo(me, 'magazzino.gestisci')) return { errore: 'Non è roba tua.' };
 
   const riordino = await prisma.riordino.findUnique({ where: { id: str(fd, 'id') } });
   if (!riordino) return { errore: 'Riordino non trovato.' };
@@ -247,7 +247,7 @@ export async function annullaRiordino(_prev: StatoForm, fd: FormData): Promise<S
 
 export async function eliminaRiordino(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoGestirePagamenti(me.roles)) return { errore: 'Non è roba tua.' };
+  if (!puo(me, 'magazzino.gestisci')) return { errore: 'Non è roba tua.' };
 
   const riordino = await prisma.riordino.findUnique({ where: { id: str(fd, 'id') } });
   if (!riordino) return { errore: 'Riordino non trovato.' };
@@ -278,7 +278,7 @@ export async function eliminaRiordino(_prev: StatoForm, fd: FormData): Promise<S
  */
 export async function aggiungiArticolo(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoGestirePagamenti(me.roles)) {
+  if (!puo(me, 'magazzino.gestisci')) {
     return { errore: 'Il magazzino lo tengono admin e segreteria.' };
   }
 
@@ -301,7 +301,7 @@ export async function aggiungiArticolo(_prev: StatoForm, fd: FormData): Promise<
 
 export async function salvaArticolo(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoGestirePagamenti(me.roles)) {
+  if (!puo(me, 'magazzino.gestisci')) {
     return { errore: 'Il magazzino lo tengono admin e segreteria.' };
   }
 
@@ -331,7 +331,7 @@ export async function salvaArticolo(_prev: StatoForm, fd: FormData): Promise<Sta
  */
 export async function eliminaArticolo(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoGestirePagamenti(me.roles)) {
+  if (!puo(me, 'magazzino.gestisci')) {
     return { errore: 'Il magazzino lo tengono admin e segreteria.' };
   }
 
@@ -366,7 +366,7 @@ export async function eliminaArticolo(_prev: StatoForm, fd: FormData): Promise<S
  */
 export async function scollegaDaMagazzino(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoGestirePagamenti(me.roles)) {
+  if (!puo(me, 'magazzino.gestisci')) {
     return { errore: 'Il magazzino lo tengono admin e segreteria.' };
   }
 

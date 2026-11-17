@@ -1,9 +1,9 @@
 'use server';
 
+import { puo } from '@/lib/permessi';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { puoAmministrare } from '@/lib/domain';
 import { bool, str, type StatoForm } from '@/lib/form';
 import { indirizzi, provaEmailCertificato } from '@/lib/email-certificati';
 import { serverPosta } from '@/lib/posta';
@@ -15,7 +15,7 @@ const aggiorna = () => revalidatePath('/admin/certificati');
 /** Crea o modifica una regola: quando, a chi, cosa dice. */
 export async function salvaEmailCertificato(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoAmministrare(me.roles)) return { errore: 'Non hai i permessi.' };
+  if (!puo(me, 'certificati.gestisci')) return { errore: 'Non hai i permessi.' };
 
   const id = str(fd, 'id');
   const quando = str(fd, 'quando') === 'SCADENZA' ? 'SCADENZA' : 'ACCETTATO';
@@ -63,7 +63,7 @@ export async function salvaEmailCertificato(_prev: StatoForm, fd: FormData): Pro
 
 export async function eliminaEmailCertificato(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoAmministrare(me.roles)) return { errore: 'Non hai i permessi.' };
+  if (!puo(me, 'certificati.gestisci')) return { errore: 'Non hai i permessi.' };
   await prisma.emailCertificato.delete({ where: { id: str(fd, 'id') } }).catch(() => null);
   aggiorna();
   return { ok: 'Email eliminata.' };
@@ -71,7 +71,7 @@ export async function eliminaEmailCertificato(_prev: StatoForm, fd: FormData): P
 
 export async function accendiEmailCertificato(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoAmministrare(me.roles)) return { errore: 'Non hai i permessi.' };
+  if (!puo(me, 'certificati.gestisci')) return { errore: 'Non hai i permessi.' };
   const r = await prisma.emailCertificato.findUnique({ where: { id: str(fd, 'id') } });
   if (!r) return { errore: 'Email non trovata.' };
   await prisma.emailCertificato.update({ where: { id: r.id }, data: { attivo: !r.attivo } });
@@ -82,7 +82,7 @@ export async function accendiEmailCertificato(_prev: StatoForm, fd: FormData): P
 /** «Mandami una prova»: a me, con l'ultimo certificato approvato come esempio. */
 export async function provaEmailCertificatoAMe(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoAmministrare(me.roles)) return { errore: 'Non hai i permessi.' };
+  if (!puo(me, 'certificati.gestisci')) return { errore: 'Non hai i permessi.' };
   if (!(await serverPosta())) return { errore: 'Non c’è un server di posta collegato.' };
   const r = await prisma.emailCertificato.findUnique({ where: { id: str(fd, 'id') } });
   if (!r) return { errore: 'Email non trovata.' };
@@ -101,7 +101,7 @@ export async function provaEmailCertificatoAMe(_prev: StatoForm, fd: FormData): 
  */
 export async function stileSquadraTutte(_prev: StatoForm, _fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoAmministrare(me.roles)) return { errore: 'Non hai i permessi.' };
+  if (!puo(me, 'certificati.gestisci')) return { errore: 'Non hai i permessi.' };
   const stile = await stileDellaSquadra();
   const regole = await prisma.emailCertificato.findMany();
   let accese = 0;

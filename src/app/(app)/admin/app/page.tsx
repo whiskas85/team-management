@@ -1,6 +1,5 @@
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { isAdmin } from '@/lib/domain';
 import { fmtDateTime } from '@/lib/format';
 import { AMBITI } from '@/lib/oidc';
 import { Badge, Campo, Intestazione, Vuoto } from '@/components/ui';
@@ -17,7 +16,7 @@ export const dynamic = 'force-dynamic';
  * gestionale («Accedi con …»), con OpenID Connect.
  */
 export default async function AppCollegatePage() {
-  await requirePermesso(isAdmin);
+  await requirePermesso('sistema.app');
   const [app, base] = await Promise.all([
     prisma.appCollegata.findMany({
       orderBy: { createdAt: 'asc' },

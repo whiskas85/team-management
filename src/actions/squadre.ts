@@ -1,9 +1,9 @@
 'use server';
 
+import { puo } from '@/lib/permessi';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { isAdmin } from '@/lib/domain';
 import { decifra } from '@/lib/segreti';
 import { bool, enumVal, intOpt, str, strOpt, type StatoForm } from '@/lib/form';
 import {
@@ -50,7 +50,7 @@ function contattiDalModulo(fd: FormData) {
 
 export async function salvaSquadra(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin gestisce i dati di base.' };
+  if (!puo(me, 'squadra.esterne')) return { errore: 'Solo l’admin gestisce i dati di base.' };
 
   const id = str(fd, 'id');
   const nome = str(fd, 'nome');
@@ -99,7 +99,7 @@ export async function salvaSquadra(_prev: StatoForm, fd: FormData): Promise<Stat
 /** La stella: preferita o no, con un tocco dall'elenco o dal profilo. */
 export async function impostaStatoSquadra(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin gestisce i dati di base.' };
+  if (!puo(me, 'squadra.esterne')) return { errore: 'Solo l’admin gestisce i dati di base.' };
 
   const stato = enumVal(fd, 'stato', STATI, 'ATTIVA');
   await prisma.squadraEsterna.update({ where: { id: str(fd, 'id') }, data: { stato } });
@@ -116,7 +116,7 @@ export async function impostaStatoSquadra(_prev: StatoForm, fd: FormData): Promi
 
 export async function eliminaSquadra(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin gestisce i dati di base.' };
+  if (!puo(me, 'squadra.esterne')) return { errore: 'Solo l’admin gestisce i dati di base.' };
 
   const id = str(fd, 'id');
   const campi = await prisma.field.count({ where: { squadraId: id } });
@@ -146,7 +146,7 @@ export async function eliminaSquadra(_prev: StatoForm, fd: FormData): Promise<St
  */
 export async function importaSquadreFigt(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin gestisce i dati di base.' };
+  if (!puo(me, 'squadra.esterne')) return { errore: 'Solo l’admin gestisce i dati di base.' };
 
   const file = fd.get('file');
   let lette: SquadraPortale[];

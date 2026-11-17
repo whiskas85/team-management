@@ -1,3 +1,5 @@
+import { puo } from '@/lib/permessi';
+import { soloAtleti } from '@/lib/ruoli';
 import { PagaEvento } from '@/components/PagaEvento';
 import Link from 'next/link';
 import { festivitaVicine } from '@/lib/festivita';
@@ -5,7 +7,7 @@ import { requireUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { giorniDi } from '@/lib/giorni';
 import { eventiPerLista, filtroVisibilita } from '@/lib/query';
-import { etichettaEvento, isAdmin, puoSchierare, tonoEvento } from '@/lib/domain';
+import { etichettaEvento, tonoEvento } from '@/lib/domain';
 import { fmtDateLong, fmtDateTime, umanizza } from '@/lib/format';
 import { Badge, Intestazione, Elenco, Vuoto } from '@/components/ui';
 import {
@@ -40,18 +42,21 @@ export default async function CalendarioPage({
   // Si apre su quello che c'è da fare, non sulla griglia del mese: chi entra
   // nel calendario vuole sapere cosa viene, e il mese è la vista che si sceglie
   // quando si cerca una data precisa.
-  const admin = isAdmin(me.roles);
+  // cosa può fare chi guarda, sul calendario
+  const vedeBozze = puo(me, 'calendario.bozze');
+  const gestisce = puo(me, 'calendario.gestisci');
+  const inviti_ = puo(me, 'calendario.inviti');
   const attuale =
     vista === 'passati'
       ? 'passati'
       : vista === 'mese'
         ? 'mese'
-        : vista === 'inviti' && admin
+        : vista === 'inviti' && inviti_
           ? 'inviti'
           : 'lista';
 
   // il listino serve al modulo di creazione: le quote si compongono da lì
-  const [campi, tipologie, listino, stagione, stagioni, casse] = admin
+  const [campi, tipologie, listino, stagione, stagioni, casse] = gestisce
     ? await Promise.all([
         prisma.field.findMany({ where: { attivo: true }, orderBy: { nome: 'asc' } }),
         prisma.tipoAttivita.findMany({
@@ -83,7 +88,7 @@ export default async function CalendarioPage({
     attuale === 'mese'
       ? await prisma.event.findMany({
           // gli inviti cancellati dalla vista non si vedono più da nessuna parte
-          where: { AND: [filtroVisibilita(me.stato, admin, me.id), { origineNascosta: false }] },
+          where: { AND: [filtroVisibilita(me.stato, vedeBozze, me.id), { origineNascosta: false }] },
           orderBy: { inizio: 'asc' },
           select: {
             id: true,
@@ -127,8 +132,8 @@ export default async function CalendarioPage({
       : await eventiPerLista({
           stato: me.stato,
           userId: me.id,
-          vedeBozze: admin,
-          admin,
+          vedeBozze,
+          admin: inviti_,
           dove:
             attuale === 'inviti'
               ? // gli inviti delle squadre collegate non ancora accettati
@@ -154,7 +159,7 @@ export default async function CalendarioPage({
   // Una giornata finita e non chiusa la ritrova chi la può chiudere, admin e
   // team leader; agli altri non chiede niente, e per loro è già storico. Quelle
   // in corso invece le vedono tutti in cima.
-  const chiude = admin || puoSchierare(me.roles);
+  const chiude = puo(me, 'calendario.stato') || puo(me, 'calendario.appello');
   const corrente = (e: (typeof tutte)[number]) =>
     e.fase === 'in corso' || (e.fase === 'terminata' && chiude);
   const adesso = new Date();
@@ -174,8 +179,8 @@ export default async function CalendarioPage({
       ? await eventiPerLista({
           stato: me.stato,
           userId: me.id,
-          vedeBozze: admin,
-          admin,
+          vedeBozze,
+          admin: inviti_,
           dove: { inizio: { gte: new Date() }, status: { notIn: ['ANNULLATA', 'INVITATA'] } },
           limite: 6,
         })
@@ -185,9 +190,9 @@ export default async function CalendarioPage({
   // solo dopo vorrebbe dire rilasciarla senza un nome a cui chiedere. Solo
   // chi ha il ruolo atleta: il referente è il nome a cui si chiede com'è la
   // giornata, e lo sa chi in campo ci va.
-  const rosa = admin
+  const rosa = gestisce
     ? await prisma.user.findMany({
-        where: { stato: { in: ['SQUADRA', 'SOSPESO'] }, roles: { has: 'ATLETA' } },
+        where: { stato: { in: ['SQUADRA', 'SOSPESO'] }, ...soloAtleti },
         orderBy: [{ callsign: 'asc' }, { cognome: 'asc' }],
         select: { id: true, nome: true, cognome: true, callsign: true },
       })
@@ -202,15 +207,15 @@ export default async function CalendarioPage({
   // Le bozze in programma: contate a parte e non dalla lista di turno, che
   // cambia con la vista — l'avviso deve dire la stessa cosa ovunque, perché
   // un'attività in bozza è invisibile alla squadra e va rilasciata.
-  const bozze = admin
+  const bozze = vedeBozze
     ? await prisma.event.count({ where: { status: 'CREATA', inizio: { gte: new Date() } } })
     : 0;
   // gli inviti delle squadre collegate che aspettano una risposta: la vista
   // «Inviti» c'è solo per chi gestisce il calendario, col suo numero
-  const inviti = admin
+  const inviti = inviti_
     ? await prisma.event.count({ where: { status: 'INVITATA', origineNascosta: false } })
     : 0;
-  if (admin) VISTE.push({ chiave: 'inviti', href: '/calendario?vista=inviti', testo: 'Inviti' });
+  if (inviti_) VISTE.push({ chiave: 'inviti', href: '/calendario?vista=inviti', testo: 'Inviti' });
 
   return (
     <>
@@ -218,7 +223,7 @@ export default async function CalendarioPage({
         titolo="Calendario"
         sottotitolo={
           attuale === 'mese'
-            ? admin
+            ? gestisce
               ? 'Clicca un giorno per vedere le attività o aggiungerne una'
               : 'Clicca un giorno per vedere le attività'
             : attuale === 'passati'
@@ -255,8 +260,7 @@ export default async function CalendarioPage({
         </div>
       )}
 
-
-      {admin && bozze > 0 && (
+      {vedeBozze && bozze > 0 && (
         <div className="mb-4 rounded-md border border-warn/40 bg-warn/10 px-4 py-2.5 text-sm text-warn">
           {bozze === 1 ? "C'è 1 attività in bozza" : `Ci sono ${bozze} attività in bozza`}: finché
           non le rilasci nessuno le vede.
@@ -275,7 +279,7 @@ export default async function CalendarioPage({
               legenda={legenda}
               festivita={await festivitaVicine()}
               nuovoEvento={
-                admin ? (
+                gestisce ? (
                   <FormAzione azione={salvaEvento}>
                     <FormEvento
                       campi={campi}
@@ -297,7 +301,7 @@ export default async function CalendarioPage({
           ) : (
             <>
               {/* nello storico non si crea niente: quello che è passato è passato */}
-              {admin && attuale === 'lista' && (
+              {gestisce && attuale === 'lista' && (
                 <Fisarmonica titolo="Nuova attività">
                   <FormAzione azione={salvaEvento}>
                     <FormEvento
@@ -384,7 +388,7 @@ export default async function CalendarioPage({
                     card: (
                       <CardEvento
                         e={e}
-                        elimina={admin ? <EliminaEvento id={e.id} titolo={e.titolo} /> : undefined}
+                        elimina={puo(me, 'calendario.elimina') ? <EliminaEvento id={e.id} titolo={e.titolo} /> : undefined}
                         paga={
                           e.quotaDovuta && !e.quotaSaldata ? (
                             <PagaEvento eventId={e.id} userId={me.id} titolo={e.titolo} />
@@ -393,7 +397,7 @@ export default async function CalendarioPage({
                         azioni={
                           /* solo la bozza porta pulsanti: sul resto il piede
                              resterebbe una fascia vuota */
-                          admin && e.status === 'CREATA' ? (
+                          puo(me, 'calendario.rilascia') && e.status === 'CREATA' ? (
                             <AzioniEvento
                               id={e.id}
                               titolo={e.titolo}

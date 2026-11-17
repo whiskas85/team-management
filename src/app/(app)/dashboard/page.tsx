@@ -1,20 +1,11 @@
+import { puo } from '@/lib/permessi';
 import { PagaEvento } from '@/components/PagaEvento';
 import Link from 'next/link';
 import { requireUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { stagioneAttiva } from '@/lib/stagioni';
 import { eventiPerLista } from '@/lib/query';
-import {
-  GIORNI_PREAVVISO_SCADENZA,
-  isAdmin,
-  puoAmministrare,
-  puoGestirePagamenti,
-  puoVedereNuovi,
-  statoEffettivo,
-  tonoCertificato,
-  vedeAreaTesseramento,
-  devePortareCertificato,
-} from '@/lib/domain';
+import { GIORNI_PREAVVISO_SCADENZA, statoEffettivo, tonoCertificato, vedeAreaTesseramento, devePortareCertificato } from '@/lib/domain';
 import { fmtDate, fmtEuro, giorniA, umanizza } from '@/lib/format';
 import { Badge, Intestazione, Statistica, Vuoto } from '@/components/ui';
 import { StatistichePersona } from '@/components/StatistichePersona';
@@ -45,7 +36,7 @@ export default async function DashboardPage({
     eventiPerLista({
       stato: me.stato,
       userId: me.id,
-      admin: isAdmin(me.roles),
+      admin: puo(me, 'calendario.inviti'),
       dove: { inizio: { gte: inizioOggi }, status: { not: 'ANNULLATA' } },
       limite: 6,
     }),
@@ -80,7 +71,7 @@ export default async function DashboardPage({
       : Promise.resolve(null),
     // come sta andando: le sue partecipazioni e quante giornate ci sono
     // state, contate nello stesso modo (lib/statistiche)
-    quadroPersona(me.id, me.stato, me.roles),
+    quadroPersona(me.id, me.stato, me.permessi),
   ]);
 
   const oggi = prossimi.filter((e) => e.inizio < domani);
@@ -90,18 +81,20 @@ export default async function DashboardPage({
   const statoCert = certAttuale ? statoEffettivo(certAttuale) : null;
   // Chi non è atleta il certificato non lo deve portare: se non ce l'ha, non
   // gli si dice che manca. Se l'ha caricato lo stesso, lo vede come tutti.
-  const chiediCertificato = devePortareCertificato(me.roles) || !!certAttuale;
+  const chiediCertificato = devePortareCertificato(me) || !!certAttuale;
   // Una quota che ho già segnalato come pagata aspetta la cassa, non me: non
   // conta in «Da saldare» né nell'avviso in cima, e il riquadro la mostra a
   // parte come «in verifica» (lib/da-saldare)
   const conto = daSaldare(pagamenti);
 
   // riquadri di back office, in base agli incarichi
-  const amministra = puoAmministrare(me.roles);
-  const cassa = puoGestirePagamenti(me.roles);
-  const admin = isAdmin(me.roles);
+  const certificatiDaGestire = puo(me, 'certificati.gestisci');
+  const iscrizioni = puo(me, 'nuovi.iscrizioni');
+  const amministra = certificatiDaGestire || iscrizioni;
+  const cassa = puo(me, 'pagamenti.gestisci');
+  const admin = puo(me, 'persone.tabella');
   // i contatti li seguono anche amministrazione e segreteria
-  const contatti = puoVedereNuovi(me.roles);
+  const contatti = puo(me, 'nuovi.vedi');
 
   const limite = new Date(Date.now() + GIORNI_PREAVVISO_SCADENZA * 86400000);
   const [
@@ -115,14 +108,14 @@ export default async function DashboardPage({
     daConfermare,
     rimborsiAperti,
   ] = await Promise.all([
-      amministra ? prisma.medicalCertificate.count({ where: { status: 'IN_ATTESA' } }) : 0,
-      amministra
+      certificatiDaGestire ? prisma.medicalCertificate.count({ where: { status: 'IN_ATTESA' } }) : 0,
+      certificatiDaGestire
         ? prisma.medicalCertificate.count({
             where: { status: 'VALIDO', scadeIl: { gte: new Date(), lte: limite } },
           })
         : 0,
-      amministra ? prisma.membership.count({ where: { status: 'COMPILATA' } }) : 0,
-      amministra ? prisma.membership.count({ where: { status: 'INVITATA' } }) : 0,
+      iscrizioni ? prisma.membership.count({ where: { status: 'COMPILATA' } }) : 0,
+      iscrizioni ? prisma.membership.count({ where: { status: 'INVITATA' } }) : 0,
       contatti ? prisma.user.count({ where: { stato: 'NUOVO' } }) : 0,
       cassa
         ? prisma.payment.findMany({
@@ -323,7 +316,7 @@ export default async function DashboardPage({
         <section className="mb-8">
           <h2 className="titolo-sezione mb-3">Da gestire</h2>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {amministra && (
+            {iscrizioni && (
               <>
                 <Link href="/admin/richieste">
                   <Statistica
@@ -335,6 +328,10 @@ export default async function DashboardPage({
                 <Link href="/admin/inviti">
                   <Statistica etichetta="Inviti non compilati" valore={invitiAperti} tono="info" />
                 </Link>
+              </>
+            )}
+            {certificatiDaGestire && (
+              <>
                 <Link href="/admin/certificati">
                   <Statistica
                     etichetta="Certificati da vagliare"

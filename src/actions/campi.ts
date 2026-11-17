@@ -1,10 +1,10 @@
 'use server';
 
+import { puo } from '@/lib/permessi';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { isAdmin } from '@/lib/domain';
 import { bool, enumVal, num, str, strOpt, type StatoForm } from '@/lib/form';
 
 const TIPI = ['BOSCHIVO', 'URBANO', 'CQB', 'INDOOR', 'MISTO'] as const;
@@ -18,7 +18,7 @@ function proprieta(scelta: string): { nostro: boolean; squadraId: string | null 
 
 export async function salvaCampo(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin può gestire i campi.' };
+  if (!puo(me, 'squadra.campi')) return { errore: 'Solo l’admin può gestire i campi.' };
 
   const id = str(fd, 'id');
   const nome = str(fd, 'nome');
@@ -59,7 +59,7 @@ export async function salvaCampo(_prev: StatoForm, fd: FormData): Promise<StatoF
 
 export async function eliminaCampo(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin può eliminare i campi.' };
+  if (!puo(me, 'squadra.campi')) return { errore: 'Solo l’admin può eliminare i campi.' };
 
   const id = str(fd, 'id');
   const usato = await prisma.event.count({ where: { fieldId: id } });

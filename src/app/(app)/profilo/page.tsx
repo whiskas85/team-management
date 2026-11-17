@@ -1,17 +1,9 @@
+import { BadgeRuolo } from '@/components/BadgeRuolo';
+import { SELEZIONE_RUOLI } from '@/lib/ruoli';
 import Link from 'next/link';
 import { requireUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import {
-  GIORNI_PREAVVISO_SCADENZA,
-  etichettaRuolo,
-  etichettaStato,
-  statoEffettivo,
-  tonoFigt,
-  tonoRuolo,
-  tonoStato,
-  vedeAreaTesseramento,
-  vedeAttivitaSquadra,
-} from '@/lib/domain';
+import { GIORNI_PREAVVISO_SCADENZA, etichettaStato, statoEffettivo, tonoFigt, tonoStato, vedeAreaTesseramento, vedeAttivitaSquadra } from '@/lib/domain';
 import { fmtDate, fmtEuro, giorniA, iniziali, inputDate, umanizza } from '@/lib/format';
 import { Partecipazioni } from '@/components/Partecipazioni';
 import { impegni } from '@/lib/impegni';
@@ -66,6 +58,7 @@ export default async function ProfiloPage({
   const utente = await prisma.user.findUniqueOrThrow({
     where: { id: me.id },
     include: {
+      ruoli: SELEZIONE_RUOLI,
       certificates: { orderBy: { createdAt: 'desc' } },
       memberships: {
         orderBy: { invitataIl: 'desc' },
@@ -212,10 +205,8 @@ export default async function ProfiloPage({
         </div>
         <div className="flex flex-wrap gap-2">
           <Badge tono={tonoStato[utente.stato]}>{etichettaStato[utente.stato]}</Badge>
-          {utente.roles.map((r) => (
-            <Badge key={r} tono={tonoRuolo[r]}>
-              {etichettaRuolo[r]}
-            </Badge>
+          {utente.ruoli.map((r) => (
+            <BadgeRuolo key={r.id} ruolo={r} />
           ))}
         </div>
       </div>

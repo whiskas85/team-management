@@ -1,10 +1,10 @@
 'use server';
 
+import { puo } from '@/lib/permessi';
 import { revalidatePath } from 'next/cache';
 import { headers } from 'next/headers';
 import { prisma } from '@/lib/db';
 import { getCurrentUser, requireUser } from '@/lib/auth';
-import { isAdmin } from '@/lib/domain';
 import { str, type StatoForm } from '@/lib/form';
 import { VERSIONE } from '@/lib/versione';
 
@@ -87,7 +87,7 @@ export async function registraErrore(dati: SegnalazioneErrore): Promise<{ riferi
 
 export async function segnaErroreVisto(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Il registro dei guasti lo legge l’admin.' };
+  if (!puo(me, 'sistema.errori')) return { errore: 'Il registro dei guasti lo legge l’admin.' };
 
   await prisma.erroreClient.update({
     where: { id: str(fd, 'id') },
@@ -99,7 +99,7 @@ export async function segnaErroreVisto(_prev: StatoForm, fd: FormData): Promise<
 
 export async function eliminaErrore(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Il registro dei guasti lo legge l’admin.' };
+  if (!puo(me, 'sistema.errori')) return { errore: 'Il registro dei guasti lo legge l’admin.' };
 
   await prisma.erroreClient.delete({ where: { id: str(fd, 'id') } });
   revalidatePath('/admin/errori');
@@ -114,7 +114,7 @@ export async function eliminaErrore(_prev: StatoForm, fd: FormData): Promise<Sta
  */
 export async function pulisciErroriVisti(_prev: StatoForm, _fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Il registro dei guasti lo legge l’admin.' };
+  if (!puo(me, 'sistema.errori')) return { errore: 'Il registro dei guasti lo legge l’admin.' };
 
   const { count } = await prisma.erroreClient.deleteMany({ where: { visto: true } });
   revalidatePath('/admin/errori');

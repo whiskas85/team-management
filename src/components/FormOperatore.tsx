@@ -1,22 +1,11 @@
-import type { Role, StatoOperatore } from '@prisma/client';
+import type { StatoOperatore } from '@prisma/client';
 import { Campo } from './ui';
 import { FormAzione } from './Form';
 import { BottoneModale } from './Modale';
 import { Invia } from './Bottone';
-import { etichettaRuolo, etichettaStato } from '@/lib/domain';
+import { etichettaStato } from '@/lib/domain';
 import { creaOperatore } from '@/actions/operatori';
 import { CampoTelefono } from './CampoTelefono';
-
-const RUOLI: Role[] = ['ATLETA', 'TL', 'MODERATORE', 'AMMINISTRAZIONE', 'SEGRETERIA', 'ADMIN'];
-
-const DESCRIZIONE: Record<Role, string> = {
-  ATLETA: 'Membro della squadra',
-  TL: 'Compone squadra e riserve negli eventi',
-  MODERATORE: 'Riceve le segnalazioni e toglie i messaggi fuori posto',
-  AMMINISTRAZIONE: 'Iscrizioni, certificati medici, tessere',
-  SEGRETERIA: 'Pagamenti e quote',
-  ADMIN: 'Accesso completo',
-};
 
 const STATI: StatoOperatore[] = [
   'SQUADRA',
@@ -28,30 +17,52 @@ const STATI: StatoOperatore[] = [
   'DISABILITATO',
 ];
 
-/** Selezione dei ruoli: sono cumulabili, quindi caselle e non tendina. */
-export function SceltaRuoli({ attuali = [] }: { attuali?: Role[] }) {
+/**
+ * Selezione dei ruoli: sono cumulabili, quindi caselle e non tendina. I ruoli
+ * sono quelli della squadra (Sistema → Ruoli); Admin lo dà e lo toglie solo un
+ * Admin, agli altri la casella resta ferma.
+ */
+export function SceltaRuoli({
+  ruoli,
+  attuali = [],
+  puoDareAdmin,
+}: {
+  ruoli: { id: string; chiave: string | null; nome: string; descrizione: string | null }[];
+  attuali?: string[];
+  puoDareAdmin: boolean;
+}) {
   return (
     <div>
       <p className="label">Ruoli (cumulabili)</p>
       <div className="grid gap-1.5 sm:grid-cols-2">
-        {RUOLI.map((r) => (
-          <label
-            key={r}
-            className="flex items-start gap-2 rounded-md border border-line bg-surface2 px-3 py-2"
-          >
-            <input
-              type="checkbox"
-              name="roles"
-              value={r}
-              defaultChecked={attuali.includes(r)}
-              className="mt-0.5 h-4 w-4 shrink-0 accent-[color:var(--nvg)]"
-            />
-            <span className="min-w-0">
-              <span className="block text-sm">{etichettaRuolo[r]}</span>
-              <span className="block text-[11px] text-muted">{DESCRIZIONE[r]}</span>
-            </span>
-          </label>
-        ))}
+        {ruoli.map((r) => {
+          const bloccato = r.chiave === 'ADMIN' && !puoDareAdmin;
+          return (
+            <label
+              key={r.id}
+              className="flex items-start gap-2 rounded-md border border-line bg-surface2 px-3 py-2"
+            >
+              <input
+                type="checkbox"
+                name="ruoli"
+                value={r.id}
+                defaultChecked={attuali.includes(r.id)}
+                disabled={bloccato}
+                className="mt-0.5 h-4 w-4 shrink-0 accent-[color:var(--nvg)]"
+              />
+              {/* una casella ferma non si invia: il ruolo che c'era resta */}
+              {bloccato && attuali.includes(r.id) && (
+                <input type="hidden" name="ruoli" value={r.id} />
+              )}
+              <span className="min-w-0">
+                <span className="block text-sm">{r.nome}</span>
+                {r.descrizione && (
+                  <span className="block text-[11px] text-muted">{r.descrizione}</span>
+                )}
+              </span>
+            </label>
+          );
+        })}
       </div>
     </div>
   );
@@ -116,8 +127,13 @@ export function BottoneCreaOperatore({
   contatto,
   etichetta = 'Crea operatore',
   className,
+  ruoli,
+  puoDareAdmin = false,
 }: {
   stato?: StatoOperatore;
+  /** I ruoli che si possono scegliere: senza, chi entra in squadra nasce atleta. */
+  ruoli?: { id: string; chiave: string | null; nome: string; descrizione: string | null }[];
+  puoDareAdmin?: boolean;
   /**
    * Il contatto da cui nasce questo nuovo: il modulo arriva compilato con
    * quello che si sa, e salvando il contatto esce dall'elenco da chiamare.
@@ -229,7 +245,15 @@ export function BottoneCreaOperatore({
 
         {/* un contatto diventa un nuovo, senza incarichi: quelli arrivano
             quando entra in squadra */}
-        {!contatto && <SceltaRuoli attuali={stato === 'SQUADRA' ? ['ATLETA'] : []} />}
+        {!contatto && ruoli && (
+          <SceltaRuoli
+            ruoli={ruoli}
+            puoDareAdmin={puoDareAdmin}
+            attuali={
+              stato === 'SQUADRA' ? ruoli.filter((r) => r.chiave === 'ATLETA').map((r) => r.id) : []
+            }
+          />
+        )}
 
         <Invia icona="aggiungi">{contatto ? 'Crea l’accesso' : 'Crea operatore'}</Invia>
         {!contatto && (

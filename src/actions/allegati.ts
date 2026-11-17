@@ -1,6 +1,5 @@
 'use server';
 
-import type { Role } from '@prisma/client';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
@@ -36,7 +35,7 @@ async function aggiorna(eventId: string) {
 }
 
 /** L'attività con i suoi referenti, e il permesso di toccarne gli allegati. */
-async function attivitaSeGestibile(eventId: string, me: { id: string; roles: Role[] }) {
+async function attivitaSeGestibile(eventId: string, me: { id: string; permessi: readonly string[] }) {
   const evento = await prisma.event.findUnique({
     where: { id: eventId },
     select: { id: true, referenti: { select: { userId: true } } },

@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import type { Role } from '@prisma/client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Logo } from './Logo';
 import { Icona, type NomeIcona } from './Icona';
@@ -63,7 +62,7 @@ type Props = {
     iniziali: string;
     /** Ha una foto del profilo: senza, l'avatar mostra le iniziali. */
     foto: boolean;
-    roles: Role[];
+    ruoli: { id: string; nome: string; tono: string }[];
   };
   esci: () => Promise<void>;
   /** Si è nell'ambiente di test: sopra l'intestazione compare la fascia gialla. */

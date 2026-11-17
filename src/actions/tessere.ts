@@ -1,9 +1,9 @@
 'use server';
 
+import { puo } from '@/lib/permessi';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { puoAmministrare } from '@/lib/domain';
 import { stagioneAttiva, tariffa } from '@/lib/stagioni';
 import { data, enumVal, num, str, strOpt, type StatoForm } from '@/lib/form';
 
@@ -30,7 +30,7 @@ async function risolviStagione(id: string | null) {
 
 export async function salvaTessera(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoAmministrare(me.roles)) return { errore: 'Non hai i permessi per gestire le tessere.' };
+  if (!puo(me, 'tessere.gestisci')) return { errore: 'Non hai i permessi per gestire le tessere.' };
 
   const id = str(fd, 'id');
   const codice = strOpt(fd, 'codice');
@@ -82,7 +82,7 @@ export async function salvaTessera(_prev: StatoForm, fd: FormData): Promise<Stat
 
 export async function eliminaTessera(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoAmministrare(me.roles)) return { errore: 'Non hai i permessi.' };
+  if (!puo(me, 'tessere.gestisci')) return { errore: 'Non hai i permessi.' };
 
   await prisma.figtCard.delete({ where: { id: str(fd, 'id') } });
   aggiorna();
@@ -92,7 +92,7 @@ export async function eliminaTessera(_prev: StatoForm, fd: FormData): Promise<St
 /** Predispone le righe "da recuperare" per tutta la squadra in una volta. */
 export async function predisponiTessere(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoAmministrare(me.roles)) return { errore: 'Non hai i permessi.' };
+  if (!puo(me, 'tessere.gestisci')) return { errore: 'Non hai i permessi.' };
 
   const stagione = await risolviStagione(strOpt(fd, 'stagioneId'));
 

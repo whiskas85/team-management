@@ -1,7 +1,6 @@
 import { prisma } from './db';
-import { isAdmin } from './domain';
+import { puo } from './permessi';
 import { nomeCompleto } from './format';
-import type { Role } from '@prisma/client';
 
 /**
  * Le macchinate, lato lettura: chi è chi in una macchina, e cosa può vedere.
@@ -57,7 +56,7 @@ export type MacchinaCompleta = NonNullable<Awaited<ReturnType<typeof caricaMacch
 /** Chi sono io in questa macchina. Nullo: non c'entro, e non la vedo. */
 export function ruoloIn(
   m: Pick<MacchinaCompleta, 'autistaId' | 'passeggeri' | 'pubblica'>,
-  me: { id: string; roles: Role[] },
+  me: { id: string; permessi: readonly string[] },
 ): RuoloMacchina | null {
   if (m.autistaId === me.id) return 'autista';
   const io = m.passeggeri.find((p) => p.userId === me.id);
@@ -65,7 +64,7 @@ export function ruoloIn(
   if (io?.stato === 'INVITATO') return 'invitato';
   if (io?.stato === 'RICHIESTO') return 'richiesto';
   // una macchina privata non la vede nemmeno l'admin: è un affare di chi ci sale
-  if (m.pubblica && isAdmin(me.roles)) return 'admin';
+  if (m.pubblica && puo(me, 'calendario.gestisci')) return 'admin';
   return null;
 }
 

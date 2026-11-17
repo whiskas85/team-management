@@ -1,3 +1,4 @@
+import { puo } from '@/lib/permessi';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
@@ -12,7 +13,6 @@ import {
   risultato,
 } from '@/lib/sondaggi';
 import { Badge, Intestazione } from '@/components/ui';
-import { isAdmin } from '@/lib/domain';
 import { ContoAllaRovescia } from '@/components/ContoAllaRovescia';
 import { VotoSondaggio, BadgeSegreto } from '@/components/VotoSondaggio';
 import { AzioneBottone } from '@/components/AzioneBottone';
@@ -66,11 +66,11 @@ export default async function SondaggioPage({ params }: { params: Promise<{ id: 
 
   if (!s) notFound();
 
-  const gestisce = puoFareSondaggi(me.roles);
+  const gestisce = puoFareSondaggi(me);
   // modificarlo, chiuderlo, riaprirlo ed eliminarlo tocca a chi l'ha aperto,
   // e all'admin anche su quelli degli altri
   const autore = s.creatoDaId === me.id;
-  const governa = autore || isAdmin(me.roles);
+  const governa = autore || puo(me, 'sondaggi.gestisci');
   // chi non è fra i destinatari non deve nemmeno sapere che esiste — tranne
   // chi governa i sondaggi, che li deve poter rileggere tutti
   if (!loRiguarda(s.destinatari, me.stato) && !gestisce && s.creatoDaId !== me.id) notFound();

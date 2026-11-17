@@ -1,10 +1,10 @@
 'use server';
 
+import { puo } from '@/lib/permessi';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { isAdmin } from '@/lib/domain';
 import { str, type StatoForm } from '@/lib/form';
 import { creaCodice, nuovoClientId, nuovoSegreto, redirectValido } from '@/lib/oidc';
 import { controllaRichiesta, ritorno } from '@/lib/oidc-richiesta';
@@ -79,7 +79,7 @@ const indirizzi = (grezzo: string) => [
 /** Una nuova app collegata: l'identificativo, e il segreto mostrato una volta sola. */
 export async function creaApp(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin.' };
+  if (!puo(me, 'sistema.app')) return { errore: 'Solo l’admin.' };
   const nome = str(fd, 'nome');
   if (!nome) return { errore: 'Dai un nome all’app (es. «Torneo»).' };
   const uris = indirizzi(str(fd, 'redirectUris'));
@@ -112,7 +112,7 @@ export async function creaApp(_prev: StatoForm, fd: FormData): Promise<StatoForm
 
 export async function salvaApp(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin.' };
+  if (!puo(me, 'sistema.app')) return { errore: 'Solo l’admin.' };
   const uris = indirizzi(str(fd, 'redirectUris'));
   if (uris.length === 0) return { errore: 'Scrivi almeno un indirizzo di ritorno.' };
   const sbagliato = uris.find((u) => !redirectValido(u));
@@ -133,7 +133,7 @@ export async function salvaApp(_prev: StatoForm, fd: FormData): Promise<StatoFor
 /** Un segreto nuovo: quello vecchio smette subito di valere. */
 export async function nuovoSegretoApp(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin.' };
+  if (!puo(me, 'sistema.app')) return { errore: 'Solo l’admin.' };
   const s = await nuovoSegreto();
   await prisma.appCollegata.update({ where: { id: str(fd, 'id') }, data: { segretoHash: s.hash } });
   revalidatePath('/admin/app');
@@ -144,7 +144,7 @@ export async function nuovoSegretoApp(_prev: StatoForm, fd: FormData): Promise<S
 
 export async function eliminaApp(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin.' };
+  if (!puo(me, 'sistema.app')) return { errore: 'Solo l’admin.' };
   await prisma.appCollegata.delete({ where: { id: str(fd, 'id') } }).catch(() => null);
   revalidatePath('/admin/app');
   return { ok: 'App eliminata: chi entrava con lei non entra più.' };

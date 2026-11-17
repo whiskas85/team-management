@@ -1,3 +1,4 @@
+import { RUOLI_PER_PERMESSI } from '@/lib/ruoli';
 import { createHash, randomBytes, timingSafeEqual } from 'crypto';
 import { SignJWT, exportJWK, generateKeyPair, importPKCS8, type JWK } from 'jose';
 import { prisma } from './db';
@@ -174,7 +175,7 @@ export async function datiPersona(userId: string, ambiti: string[]) {
       telefono: true,
       fotoPath: true,
       stato: true,
-      roles: true,
+      ruoli: { select: { chiave: true, nome: true } },
       updatedAt: true,
     },
   });
@@ -208,7 +209,8 @@ export async function datiPersona(userId: string, ambiti: string[]) {
     Object.assign(dati, {
       squadra: { nome: m.nome, gestionale: m.nomeGestionale, indirizzo: emittente() },
       stato: u.stato,
-      ruoli: u.roles,
+      // i ruoli di fabbrica con la loro chiave (ADMIN, TL…), gli altri col nome
+      ruoli: u.ruoli.map((r) => r.chiave ?? r.nome),
     });
   }
   return dati;

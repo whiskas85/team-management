@@ -1,5 +1,6 @@
-import type { DestinatariSondaggio, Role, StatoOperatore } from '@prisma/client';
-import { inSquadra, isAdmin, puoSchierare } from './domain';
+import type { DestinatariSondaggio, StatoOperatore } from '@prisma/client';
+import { puo } from './permessi';
+import { inSquadra } from './domain';
 import { prisma } from './db';
 
 /**
@@ -18,7 +19,7 @@ import { prisma } from './db';
  * un sondaggio quasi sempre è il passo prima. Aprirlo a tutti vorrebbe dire
  * una bacheca di domande, e la bacheca è un'altra cosa.
  */
-export const puoFareSondaggi = (roles: Role[]) => isAdmin(roles) || puoSchierare(roles);
+export const puoFareSondaggi = (me: { permessi: readonly string[] }) => puo(me, 'sondaggi.crea');
 
 /**
  * Se questo sondaggio riguarda questa persona.

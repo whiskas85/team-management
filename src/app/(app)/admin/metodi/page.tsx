@@ -1,6 +1,5 @@
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { isAdmin } from '@/lib/domain';
 import { Badge, Campo, Intestazione, Vuoto } from '@/components/ui';
 import { AllegatoObbligatorioCampi } from '@/components/AllegatoObbligatorioCampi';
 import { FormAzione } from '@/components/Form';
@@ -24,7 +23,7 @@ type Metodo = {
 };
 
 export default async function MetodiPage() {
-  await requirePermesso(isAdmin);
+  await requirePermesso('metodi.club');
 
   // solo quelli del club: i metodi delle altre casse stanno con la loro cassa
   const metodi = await prisma.metodoPagamento.findMany({

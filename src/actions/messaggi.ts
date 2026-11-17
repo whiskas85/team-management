@@ -1,10 +1,10 @@
 'use server';
 
+import { puo } from '@/lib/permessi';
 import { revalidatePath } from 'next/cache';
 import type { ScatenanteMessaggio } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { isAdmin } from '@/lib/domain';
 import { bozzeDiOggi, bozzeSuRichiesta, segnaUsato, spezzaTesti, type Bozza } from '@/lib/messaggi';
 import {
   aggiornaRubricaPonte,
@@ -55,7 +55,7 @@ async function mioCollegamento(userId: string) {
  */
 export async function rivendicaWhatsapp(_prev: StatoForm, _fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin collega WhatsApp.' };
+  if (!puo(me, 'messaggi.whatsapp')) return { errore: 'Solo l’admin collega WhatsApp.' };
 
   const stato = await statoPonte();
   if (!stato.collegato) {
@@ -88,7 +88,7 @@ export async function rivendicaWhatsapp(_prev: StatoForm, _fd: FormData): Promis
 
 export async function scollegaWhatsapp(_prev: StatoForm, _fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin gestisce il collegamento.' };
+  if (!puo(me, 'messaggi.whatsapp')) return { errore: 'Solo l’admin gestisce il collegamento.' };
   if (!(await mioCollegamento(me.id))) {
     return { errore: 'Il collegamento non è tuo: può toglierlo solo chi l’ha fatto.' };
   }
@@ -112,7 +112,7 @@ export async function scollegaWhatsapp(_prev: StatoForm, _fd: FormData): Promise
  */
 export async function ricominciaWhatsapp(_prev: StatoForm, _fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin gestisce il collegamento.' };
+  if (!puo(me, 'messaggi.whatsapp')) return { errore: 'Solo l’admin gestisce il collegamento.' };
 
   await scollegaPonte();
   // la rivendicazione non vale più: quel numero non è più collegato
@@ -140,7 +140,7 @@ export async function mandaAccessoWhatsapp(
   benvenuto?: { nome: string; password: string },
 ): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin manda le credenziali.' };
+  if (!puo(me, 'messaggi.whatsapp')) return { errore: 'Solo l’admin manda le credenziali.' };
 
   if (!(await mioCollegamento(me.id))) {
     return {
@@ -221,7 +221,7 @@ export async function scegliGruppo(_prev: StatoForm, fd: FormData): Promise<Stat
  */
 export async function salvaModello(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin scrive i modelli.' };
+  if (!puo(me, 'messaggi.whatsapp')) return { errore: 'Solo l’admin scrive i modelli.' };
 
   const titolo = str(fd, 'titolo');
   if (!titolo) return { errore: 'Dài un titolo al modello: serve a ritrovarlo.' };
@@ -249,7 +249,7 @@ export async function salvaModello(_prev: StatoForm, fd: FormData): Promise<Stat
 
 export async function eliminaModello(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin gestisce i modelli.' };
+  if (!puo(me, 'messaggi.whatsapp')) return { errore: 'Solo l’admin gestisce i modelli.' };
 
   await prisma.modelloMessaggio.delete({ where: { id: str(fd, 'id') } });
   aggiorna();
@@ -267,7 +267,7 @@ export async function eliminaModello(_prev: StatoForm, fd: FormData): Promise<St
  */
 export async function aggiungiTesti(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin scrive i testi.' };
+  if (!puo(me, 'messaggi.whatsapp')) return { errore: 'Solo l’admin scrive i testi.' };
 
   const modelloId = str(fd, 'modelloId');
   const testi = spezzaTesti(str(fd, 'testo'));
@@ -291,7 +291,7 @@ export async function aggiungiTesti(_prev: StatoForm, fd: FormData): Promise<Sta
 
 export async function salvaTesto(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin scrive i testi.' };
+  if (!puo(me, 'messaggi.whatsapp')) return { errore: 'Solo l’admin scrive i testi.' };
 
   const testo = str(fd, 'testo');
   if (!testo) return { errore: 'Il testo è vuoto.' };
@@ -308,7 +308,7 @@ export async function salvaTesto(_prev: StatoForm, fd: FormData): Promise<StatoF
 /** Accende o spegne un testo senza aprire niente: è il gesto che si fa di più. */
 export async function accendiTesto(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin gestisce i testi.' };
+  if (!puo(me, 'messaggi.whatsapp')) return { errore: 'Solo l’admin gestisce i testi.' };
 
   const id = str(fd, 'id');
   const attuale = await prisma.testoModello.findUnique({
@@ -324,7 +324,7 @@ export async function accendiTesto(_prev: StatoForm, fd: FormData): Promise<Stat
 
 export async function eliminaTesto(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin gestisce i testi.' };
+  if (!puo(me, 'messaggi.whatsapp')) return { errore: 'Solo l’admin gestisce i testi.' };
 
   await prisma.testoModello.delete({ where: { id: str(fd, 'id') } });
   aggiorna();
@@ -374,7 +374,7 @@ const quanti = (n: number) => (n === 1 ? '1 messaggio' : `${n} messaggi`);
  */
 export async function preparaMessaggiDiOggi(_prev: StatoForm, _fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin prepara gli invii.' };
+  if (!puo(me, 'messaggi.whatsapp')) return { errore: 'Solo l’admin prepara gli invii.' };
 
   const { nuove, gia } = await registra(await bozzeDiOggi());
   aggiorna();
@@ -391,7 +391,7 @@ export async function preparaMessaggiDiOggi(_prev: StatoForm, _fd: FormData): Pr
 
 export async function preparaSollecito(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin prepara gli invii.' };
+  if (!puo(me, 'messaggi.whatsapp')) return { errore: 'Solo l’admin prepara gli invii.' };
 
   const quale = str(fd, 'scatenante');
   if (quale !== 'QUOTA_APERTA' && quale !== 'CERTIFICATO_IN_SCADENZA') {
@@ -407,7 +407,7 @@ export async function preparaSollecito(_prev: StatoForm, fd: FormData): Promise<
 
 export async function eliminaBozza(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin gestisce gli invii.' };
+  if (!puo(me, 'messaggi.whatsapp')) return { errore: 'Solo l’admin gestisce gli invii.' };
 
   await prisma.messaggioInviato.deleteMany({
     where: { id: str(fd, 'id'), stato: 'DA_MANDARE' },
@@ -425,7 +425,7 @@ export async function eliminaBozza(_prev: StatoForm, fd: FormData): Promise<Stat
  */
 export async function inviaMessaggiPronti(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin manda i messaggi.' };
+  if (!puo(me, 'messaggi.whatsapp')) return { errore: 'Solo l’admin manda i messaggi.' };
 
   if (!(await mioCollegamento(me.id))) {
     return {
@@ -481,7 +481,7 @@ export async function inviaMessaggiPronti(_prev: StatoForm, fd: FormData): Promi
  */
 export async function aggiornaRubricaWhatsapp(_prev: StatoForm, _fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin gestisce il collegamento.' };
+  if (!puo(me, 'messaggi.whatsapp')) return { errore: 'Solo l’admin gestisce il collegamento.' };
 
   const r = await aggiornaRubricaPonte();
   if (!r.ok) return { errore: `Rubrica non aggiornata: ${r.errore}` };

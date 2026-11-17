@@ -19,7 +19,7 @@ export const dynamic = 'force-dynamic';
 export default async function RegolamentiPage() {
   const me = await requireUser();
   const documenti = await elencoDocumenti('REGOLAMENTO');
-  const scrive = puoScrivere(me.roles);
+  const scrive = puoScrivere(me);
 
   return (
     <>

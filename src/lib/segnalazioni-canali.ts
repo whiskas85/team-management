@@ -1,13 +1,14 @@
+import { puo } from './permessi';
+import { chiPuo } from './ruoli';
 import type {
   DestinatariSondaggio,
   FirmaSegnalazione,
   Prisma,
-  Role,
   StatoOperatore,
   StatoSegnalazioneCanale,
 } from '@prisma/client';
 import { prisma } from './db';
-import { puoModerareChat, inSquadra, type Tono } from './domain';
+import { inSquadra, type Tono } from './domain';
 import { nomeCompleto } from './format';
 import { maniglia } from './note';
 import { paginaPersona } from './pagina-persona';
@@ -28,7 +29,8 @@ import type { VoceSegnalazione } from '@/components/ElencoSegnalazioni';
  */
 
 /** Chi gestisce le segnalazioni: l'admin e chi modera. */
-export const gestisceSegnalazioni = (roles: Role[]) => puoModerareChat(roles);
+export const gestisceSegnalazioni = (me: { permessi: readonly string[] }) =>
+  puo(me, 'segnalazioni.gestisci');
 
 /** I pubblici di cui fa parte chi ha questo stato. */
 export const pubbliciPer = (stato: StatoOperatore): DestinatariSondaggio[] =>
@@ -40,25 +42,24 @@ export const pubbliciPer = (stato: StatoOperatore): DestinatariSondaggio[] =>
  */
 export function filtroCanali(u: {
   stato: StatoOperatore;
-  roles: Role[];
+  permessi: readonly string[];
 }): Prisma.CanaleSegnalazioniWhereInput {
-  if (u.roles.includes('ADMIN')) return {};
-  if (gestisceSegnalazioni(u.roles)) return { attivo: true };
+  if (puo(u, 'segnalazioni.canali')) return {};
+  if (gestisceSegnalazioni(u)) return { attivo: true };
   return { attivo: true, pubblico: { in: pubbliciPer(u.stato) } };
 }
 
 /** Si può segnalare in questo canale. */
 export const puoSegnalareIn = (
   c: { attivo: boolean; pubblico: DestinatariSondaggio },
-  u: { stato: StatoOperatore; roles: Role[] },
-) =>
-  c.attivo && (pubbliciPer(u.stato).includes(c.pubblico) || gestisceSegnalazioni(u.roles));
+  u: { stato: StatoOperatore; permessi: readonly string[] },
+) => c.attivo && (pubbliciPer(u.stato).includes(c.pubblico) || gestisceSegnalazioni(u));
 
 /** Chi può aprire una segnalazione: chi l'ha scritta e chi gestisce. */
 export const vedeSegnalazione = (
   s: { autoreId: string },
-  u: { id: string; roles: Role[] },
-) => s.autoreId === u.id || gestisceSegnalazioni(u.roles);
+  u: { id: string; permessi: readonly string[] },
+) => s.autoreId === u.id || gestisceSegnalazioni(u);
 
 export const etichettaStatoSegnalazione: Record<StatoSegnalazioneCanale, string> = {
   APERTA: 'Aperta',
@@ -103,7 +104,7 @@ export const indirizzoAllegatoSegnalazione = (id: string) => `/api/segnalazioni/
 export async function personeCitabili(me: {
   id: string;
   stato: StatoOperatore;
-  roles: Role[];
+  permessi: readonly string[];
 }): Promise<{
   persone: { id: string; maniglia: string; nome: string }[];
   menzioni: Menzioni;
@@ -134,7 +135,7 @@ export async function gestoriDa(tranne: string): Promise<string[]> {
     where: {
       id: { not: tranne },
       stato: { notIn: ['DISABILITATO', 'RIFIUTATO', 'REGISTRATO'] },
-      roles: { hasSome: ['ADMIN', 'MODERATORE'] },
+      ...chiPuo('segnalazioni.gestisci'),
     },
     select: { id: true },
   });

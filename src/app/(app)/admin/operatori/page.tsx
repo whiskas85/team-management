@@ -1,16 +1,9 @@
+import { puo } from '@/lib/permessi';
+import { RUOLI_PER_PERMESSI, SELEZIONE_RUOLI } from '@/lib/ruoli';
 import Link from 'next/link';
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import {
-  certificatoInScadenza,
-  isAdmin,
-  inRegola,
-  puoVedereOperatori,
-  statoEffettivo,
-  devePortareCertificato,
-  eAtleta,
-  soloAtleti,
-} from '@/lib/domain';
+import { certificatoInScadenza, inRegola, statoEffettivo, devePortareCertificato, eAtleta, soloAtleti } from '@/lib/domain';
 import { fmtDate, fmtDateTime, iniziali, nomeCompleto } from '@/lib/format';
 import { stagioneAttiva } from '@/lib/stagioni';
 import { VERSIONE } from '@/lib/versione';
@@ -44,12 +37,18 @@ export default async function OperatoriPage({
 }: {
   searchParams: Promise<{ vista?: string }>;
 }) {
-  const me = await requirePermesso(puoVedereOperatori);
+  const me = await requirePermesso('persone.vedi');
   const { vista } = await searchParams;
-  if (!isAdmin(me.roles)) return <Regolarita />;
+  if (!puo(me, 'persone.tabella')) return <Regolarita />;
   if (vista === 'notifiche') return <Notifiche />;
   if (vista === 'compleanni') return <Compleanni />;
-  return <Gestione tutti={vista === 'tutti'} />;
+  return (
+    <Gestione
+      tutti={vista === 'tutti'}
+      puoEliminare={puo(me, 'persone.elimina')}
+      puoAssegnareRuoli={puo(me, 'persone.ruoli')}
+    />
+  );
 }
 
 /**
@@ -362,7 +361,15 @@ async function Notifiche() {
  * ruolo, ci si azzera una password, ci si guarda una quota aperta. Non sono
  * nascoste, sono in un'altra pagina.
  */
-async function Gestione({ tutti }: { tutti: boolean }) {
+async function Gestione({
+  tutti,
+  puoEliminare,
+  puoAssegnareRuoli,
+}: {
+  tutti: boolean;
+  puoEliminare: boolean;
+  puoAssegnareRuoli: boolean;
+}) {
 
   // Chi è da riconfermare va tenuto dentro: aprendo una stagione tutta la rosa
   // passa in quello stato, e finché non compariva qui restava invisibile —
@@ -378,6 +385,7 @@ async function Gestione({ tutti }: { tutti: boolean }) {
         { stato: { in: ['SQUADRA', 'SOSPESO', 'DA_RICONFERMARE'] }, ...soloAtleti },
     orderBy: [{ cognome: 'asc' }, { nome: 'asc' }],
     include: {
+      ruoli: SELEZIONE_RUOLI,
       certificates: { select: { status: true, scadeIl: true }, orderBy: { createdAt: 'desc' } },
       // la tessera di questa stagione: quella dell'anno scorso era valida allora
       figtCards: {
@@ -392,6 +400,10 @@ async function Gestione({ tutti }: { tutti: boolean }) {
     },
   });
 
+  const ruoliDisponibili = await prisma.ruolo.findMany({
+    orderBy: [{ ordine: 'asc' }, { nome: 'asc' }],
+    select: { id: true, nome: true },
+  });
   const righe: RigaOperatore[] = operatori.map((o) => {
     const cert = o.certificates[0];
     return {
@@ -401,7 +413,7 @@ async function Gestione({ tutti }: { tutti: boolean }) {
       callsign: o.callsign,
       email: o.email,
       telefono: o.telefono,
-      roles: o.roles,
+      ruoli: o.ruoli,
       stato: o.stato,
       adesioni: o.rsvps.filter((r) => r.status === 'PRESENTE').length,
       presenze: o.rsvps.filter((r) => r.presente === true).length,
@@ -436,10 +448,10 @@ async function Gestione({ tutti }: { tutti: boolean }) {
   const daRiconfermare = righe.filter((r) => r.stato === 'DA_RICONFERMARE').length;
   // solo chi deve portarlo: a chi non è atleta il certificato non si chiede
   const senzaCertificato = righe.filter(
-    (r) => devePortareCertificato(r.roles) && r.certStato !== 'VALIDO',
+    (r) => devePortareCertificato(r) && r.certStato !== 'VALIDO',
   ).length;
   const conDebito = righe.filter((r) => r.daSaldare > 0).length;
-  const teamLeader = righe.filter((r) => r.roles.includes('TL')).length;
+  const teamLeader = righe.filter((r) => r.ruoli.some((x) => x.chiave === 'TL')).length;
 
   /*
    * Quanti scendono in campo, adesso.
@@ -449,7 +461,7 @@ async function Gestione({ tutti }: { tutti: boolean }) {
    * conti e la domenica non c'è. Si contano quelli in forza: un sospeso o un
    * disabilitato è nel libro ma quella domenica non si schiera.
    */
-  const atletiInForza = righe.filter((r) => eAtleta(r.roles) && r.stato === 'SQUADRA').length;
+  const atletiInForza = righe.filter((r) => eAtleta(r) && r.stato === 'SQUADRA').length;
 
   return (
     <>
@@ -506,8 +518,9 @@ async function Gestione({ tutti }: { tutti: boolean }) {
         <ElencoOperatori
           righe={righe}
           statiFiltrabili={['SQUADRA', 'SOSPESO', 'DA_RICONFERMARE', 'DISABILITATO']}
-          puoEliminare
-          puoAssegnareRuoli
+          puoEliminare={puoEliminare}
+          puoAssegnareRuoli={puoAssegnareRuoli}
+          ruoliDisponibili={ruoliDisponibili}
         />
       ) : (
         // Il libro si legge, non si amministra: niente spunte, ruoli, stato
@@ -554,6 +567,7 @@ async function Regolarita() {
     where: { stato: { in: ['SQUADRA', 'SOSPESO', 'DA_RICONFERMARE'] } },
     orderBy: [{ cognome: 'asc' }, { nome: 'asc' }],
     include: {
+      ruoli: RUOLI_PER_PERMESSI,
       certificates: { select: { status: true, scadeIl: true, tipo: true } },
       // iscrizione e tessera si guardano nella stagione in corso: quella
       // dell'anno scorso era valida allora, e mostrarla direbbe che è a posto
@@ -584,7 +598,7 @@ async function Regolarita() {
 
     const iscrizione = o.memberships[0]?.status ?? null;
     // a chi non è atleta il certificato non si chiede: senza, è a posto lo stesso
-    const serveCertificato = devePortareCertificato(o.roles);
+    const serveCertificato = devePortareCertificato(o);
 
     return {
       id: o.id,
@@ -608,7 +622,7 @@ async function Regolarita() {
   const daSistemare = righe.filter((r) => !r.aPosto).length;
   // Quanti di quelli in rosa scendono in campo: «in rosa 17, atleti 16» dice
   // in due numeri una cosa che altrimenti si scopre contando a mano.
-  const atleti = operatori.filter((o) => eAtleta(o.roles)).length;
+  const atleti = operatori.filter((o) => eAtleta(o)).length;
   const senzaCertificato = righe.filter(
     (r) => r.serveCertificato && r.certStato !== 'VALIDO',
   ).length;

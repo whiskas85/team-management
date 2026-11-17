@@ -23,7 +23,7 @@ export default async function RegolamentoPage({
   // l'indirizzo: quello ha una pagina sua, con le sue regole di lettura
   if (!documento || documento.tipo !== 'REGOLAMENTO') notFound();
 
-  const scrive = puoScrivere(me.roles);
+  const scrive = puoScrivere(me);
 
   return (
     <>

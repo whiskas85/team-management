@@ -1,8 +1,10 @@
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { SignJWT, jwtVerify } from 'jose';
 import bcrypt from 'bcryptjs';
-import type { Role, StatoOperatore } from '@prisma/client';
+import type { StatoOperatore } from '@prisma/client';
+import { puo, type ChiavePermesso } from './permessi';
+import { SELEZIONE_RUOLI, permessiDi, type RuoloBreve } from './ruoli';
 import { prisma } from './db';
 import { identitaCorrente } from './identita';
 import { VERSIONE } from './versione';
@@ -110,7 +112,10 @@ export type SessionUser = {
   cognome: string;
   callsign: string | null;
   deveCambiarePassword: boolean;
-  roles: Role[];
+  /** I suoi ruoli, con i permessi di ognuno. */
+  ruoli: RuoloBreve[];
+  /** Cosa può fare: l'unione dei permessi dei suoi ruoli (lib/permessi). */
+  permessi: string[];
   stato: StatoOperatore;
   ultimaAttivita: Date | null;
   /** Quando ha visto il giro guidato: nullo, parte da solo. */
@@ -121,7 +126,78 @@ export type SessionUser = {
   testoGrandeMobile?: boolean;
   /** Notte o giorno scelto con la levetta, se diverso da quello della squadra. */
   modo?: string | null;
+  /**
+   * «Vedi come»: chi sta guardando l'app con gli occhi di questa persona. Le
+   * pagine sono le sue, le azioni no: quelle le fa chi guarda (vedi
+   * `getCurrentUser`).
+   */
+  vistoDa?: { id: string; nome: string };
 };
+
+const SELEZIONE_SESSIONE = {
+  id: true,
+  email: true,
+  nome: true,
+  cognome: true,
+  callsign: true,
+  deveCambiarePassword: true,
+  ruoli: SELEZIONE_RUOLI,
+  stato: true,
+  ultimaAttivita: true,
+  giroVistoIl: true,
+  tema: true,
+  testoGrande: true,
+  testoGrandeMobile: true,
+  modo: true,
+} as const;
+
+/** Una persona letta per la sessione, con i permessi calcolati. */
+export async function utenteSessione(id: string): Promise<SessionUser | null> {
+  const user = await prisma.user.findUnique({ where: { id }, select: SELEZIONE_SESSIONE });
+  if (!user) return null;
+  return { ...user, permessi: permessiDi(user) };
+}
+
+const COOKIE_VEDI_COME = 'zd_vedi_come';
+
+/** Comincia a guardare l'app come un'altra persona (il controllo del permesso lo fa l'azione). */
+export async function apriVediCome(userId: string) {
+  (await cookies()).set(COOKIE_VEDI_COME, userId, {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.COOKIE_SECURE === '1',
+    path: '/',
+  });
+}
+
+/**
+ * Si sta guardando come un altro? Vale anche dentro le azioni (dove
+ * getCurrentUser restituisce chi preme): serve a non segnare «letto» o «visto»
+ * quello che si è aperto solo per guardare.
+ */
+export async function staGuardando(): Promise<boolean> {
+  return !!(await cookies()).get(COOKIE_VEDI_COME)?.value;
+}
+
+export async function chiudiVediCome() {
+  (await cookies()).delete(COOKIE_VEDI_COME);
+}
+
+/**
+ * Si sta solo guardando? Le pagine chiedono la persona guardata; le azioni (un
+ * modulo, un pulsante, una chiamata che scrive) sono di chi guarda. Lo dice il
+ * metodo della richiesta, che il middleware mette in un'intestazione: le
+ * azioni del server sono POST, le pagine GET.
+ */
+async function soloLettura() {
+  const h = await headers();
+  return h.get('x-zd-metodo') === 'GET' && !h.get('next-action');
+}
+
+/** Chi guarda, se si sta guardando come un altro e non per un'azione. */
+export async function vediComeAttivo(): Promise<boolean> {
+  return !!(await getCurrentUser())?.vistoDa;
+}
 
 export async function getCurrentUser(): Promise<SessionUser | null> {
   // Un assistente collegato via MCP lavora per conto di una persona: la chiave
@@ -138,26 +214,21 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
     const { payload } = await jwtVerify(token, secret());
     const id = payload.sub;
     if (typeof id !== 'string') return null;
-    const user = await prisma.user.findUnique({
-      where: { id },
-      select: {
-        id: true,
-        email: true,
-        nome: true,
-        cognome: true,
-        callsign: true,
-        deveCambiarePassword: true,
-        roles: true,
-        stato: true,
-        ultimaAttivita: true,
-        giroVistoIl: true,
-        tema: true,
-        testoGrande: true,
-        testoGrandeMobile: true,
-        modo: true,
-      },
-    });
+    const user = await utenteSessione(id);
     if (!user || user.stato === 'DISABILITATO') return null;
+
+    // «Vedi come»: chi ha il permesso guarda le pagine come le vede un altro.
+    // Solo in lettura: per ogni azione torna sé stesso.
+    const comeChi = store.get(COOKIE_VEDI_COME)?.value;
+    if (comeChi && comeChi !== user.id && puo(user, 'sistema.vedi_come') && (await soloLettura())) {
+      const visto = await utenteSessione(comeChi);
+      if (visto) {
+        return {
+          ...visto,
+          vistoDa: { id: user.id, nome: user.callsign || `${user.nome} ${user.cognome}` },
+        };
+      }
+    }
     return user;
   } catch {
     return null;
@@ -171,12 +242,16 @@ export async function requireUser(): Promise<SessionUser> {
   return user;
 }
 
-/** Richiede che il permesso indicato sia soddisfatto dai ruoli dell'utente. */
+/**
+ * Richiede un permesso del catalogo (lib/permessi). Si passa la chiave
+ * (`'pagamenti.gestisci'`) o, per i casi composti, una funzione.
+ */
 export async function requirePermesso(
-  test: (roles: Role[]) => boolean,
+  test: ChiavePermesso | ((u: SessionUser) => boolean),
 ): Promise<SessionUser> {
   const user = await requireUser();
-  if (!test(user.roles)) redirect('/dashboard?errore=permessi');
+  const ok = typeof test === 'string' ? puo(user, test) : test(user);
+  if (!ok) redirect('/dashboard?errore=permessi');
   return user;
 }
 

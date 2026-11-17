@@ -2,7 +2,6 @@ import Link from 'next/link';
 import { Icona } from '@/components/Icona';
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { isAdmin } from '@/lib/domain';
 import { leggiMiaSquadra, marchio, PARTENZA } from '@/lib/mia-squadra';
 import { Badge, Campo, Intestazione } from '@/components/ui';
 import { FormAzione } from '@/components/Form';
@@ -38,7 +37,7 @@ const TIPI_CAMPO: Record<string, string> = {
  * di mostrare fuori.
  */
 export default async function MiaSquadraPage() {
-  await requirePermesso(isAdmin);
+  await requirePermesso('squadra.configura');
   const [s, m, tema, figt, collegate, richieste, whatsapp, referenti, persone, campi] = await Promise.all([
     leggiMiaSquadra(),
     marchio(),

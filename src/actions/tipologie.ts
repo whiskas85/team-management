@@ -1,9 +1,10 @@
 'use server';
 
+import { puo } from '@/lib/permessi';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { COLORI_TIPOLOGIA, isAdmin } from '@/lib/domain';
+import { COLORI_TIPOLOGIA, } from '@/lib/domain';
 import { bool, enumVal, intOpt, num, str, strOpt, type StatoForm } from '@/lib/form';
 import { fmtEuro } from '@/lib/format';
 import { riallineaQuoteTipologie } from './eventi';
@@ -28,7 +29,7 @@ function aggiorna() {
 
 export async function salvaTipologia(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin gestisce i dati di base.' };
+  if (!puo(me, 'squadra.tipologie')) return { errore: 'Solo l’admin gestisce i dati di base.' };
 
   const id = str(fd, 'id');
   const nome = str(fd, 'nome');
@@ -88,7 +89,7 @@ export async function salvaTipologia(_prev: StatoForm, fd: FormData): Promise<St
  */
 export async function riordinaTipologie(ids: string[]): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin gestisce i dati di base.' };
+  if (!puo(me, 'squadra.tipologie')) return { errore: 'Solo l’admin gestisce i dati di base.' };
   if (ids.length === 0) return { errore: 'Non c’è niente da riordinare.' };
 
   // le posizioni si riscrivono tutte insieme: a metà strada l'elenco avrebbe
@@ -105,7 +106,7 @@ export async function riordinaTipologie(ids: string[]): Promise<StatoForm> {
 
 export async function eliminaTipologia(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin gestisce i dati di base.' };
+  if (!puo(me, 'squadra.tipologie')) return { errore: 'Solo l’admin gestisce i dati di base.' };
 
   const id = str(fd, 'id');
   const usata = await prisma.event.count({ where: { tipoId: id } });
@@ -130,7 +131,7 @@ export async function eliminaTipologia(_prev: StatoForm, fd: FormData): Promise<
  */
 export async function impostaPolizzaRipiego(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin gestisce i dati di base.' };
+  if (!puo(me, 'squadra.tipologie')) return { errore: 'Solo l’admin gestisce i dati di base.' };
 
   const tariffaId = strOpt(fd, 'tariffaId');
   const tariffa = tariffaId

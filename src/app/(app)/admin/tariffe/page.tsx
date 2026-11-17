@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { isAdmin } from '@/lib/domain';
 import { fmtEuro } from '@/lib/format';
 import { ETICHETTA_VOCE, NOMI_SUGGERITI, SPIEGA_VOCE } from '@/lib/stagioni';
 import { Badge, Campo, Elenco, Intestazione, Statistica, Vuoto } from '@/components/ui';
@@ -30,7 +29,7 @@ type RigaTariffa = {
 };
 
 export default async function TariffePage() {
-  await requirePermesso(isAdmin);
+  await requirePermesso('squadra.stagioni');
 
   const [stagioni, tariffe, casse] = await Promise.all([
     prisma.stagione.findMany({ orderBy: { inizio: 'desc' }, select: { id: true, nome: true } }),

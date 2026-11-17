@@ -2,7 +2,6 @@ import Link from 'next/link';
 import type { Prisma } from '@prisma/client';
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { puoModerareChat } from '@/lib/domain';
 import { comeChiamare, fmtDateTime, nomeCompleto } from '@/lib/format';
 import { stradaAnnuncio } from '@/lib/mercatino';
 import { Badge, Intestazione, Statistica, Vuoto } from '@/components/ui';
@@ -38,7 +37,7 @@ export default async function SegnalazioniPage({
 }: {
   searchParams: Promise<{ stato?: string }>;
 }) {
-  await requirePermesso(puoModerareChat);
+  await requirePermesso('chat.modera');
   const { stato = 'APERTA' } = await searchParams;
 
   const dove: Prisma.SegnalazioneWhereInput =

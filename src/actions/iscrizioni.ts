@@ -1,9 +1,10 @@
 'use server';
 
+import { RUOLI_PER_PERMESSI } from '@/lib/ruoli';
+import { puo } from '@/lib/permessi';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { puoAmministrare } from '@/lib/domain';
 import { stagioneAttiva, tariffa } from '@/lib/stagioni';
 import { componiQuota } from '@/lib/quote';
 import { CALLSIGN_PRESO, callsignOccupato } from '@/lib/callsign';
@@ -40,7 +41,7 @@ async function risolviStagione(id: string | null) {
  */
 export async function inviaRichiesta(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoAmministrare(me.roles)) return { errore: 'Non hai i permessi per inviare inviti.' };
+  if (!puo(me, 'nuovi.iscrizioni')) return { errore: 'Non hai i permessi per inviare inviti.' };
 
   const userId = str(fd, 'userId');
   const stagione = await risolviStagione(strOpt(fd, 'stagioneId'));
@@ -89,7 +90,7 @@ export async function inviaRichiesteMultiple(
   fd: FormData,
 ): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoAmministrare(me.roles)) return { errore: 'Non hai i permessi per inviare inviti.' };
+  if (!puo(me, 'nuovi.iscrizioni')) return { errore: 'Non hai i permessi per inviare inviti.' };
 
   const ids = fd.getAll('userIds').map((v) => v.toString());
   if (ids.length === 0) return { errore: 'Seleziona almeno un operatore.' };
@@ -216,7 +217,7 @@ export async function compilaRichiesta(_prev: StatoForm, fd: FormData): Promise<
  */
 export async function approvaIscrizione(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoAmministrare(me.roles)) return { errore: 'Non hai i permessi per approvare.' };
+  if (!puo(me, 'nuovi.iscrizioni')) return { errore: 'Non hai i permessi per approvare.' };
 
   const id = str(fd, 'id');
   const quotaForm = num(fd, 'quota');
@@ -225,7 +226,7 @@ export async function approvaIscrizione(_prev: StatoForm, fd: FormData): Promise
   const iscrizione = await prisma.membership.findUnique({
     where: { id },
     include: {
-      user: { select: { id: true, nome: true, roles: true } },
+      user: { select: { id: true, nome: true, ruoli: RUOLI_PER_PERMESSI } },
       stagione: { select: { nome: true } },
     },
   });
@@ -250,7 +251,10 @@ export async function approvaIscrizione(_prev: StatoForm, fd: FormData): Promise
       where: { id: iscrizione.userId },
       data: {
         stato: 'SQUADRA',
-        roles: iscrizione.user.roles.length === 0 ? ['ATLETA'] : iscrizione.user.roles,
+        // senza ruoli, entrando in squadra si è atleti
+        ...(iscrizione.user.ruoli.length === 0
+          ? { ruoli: { connect: { chiave: 'ATLETA' } } }
+          : {}),
       },
     });
 
@@ -294,7 +298,7 @@ export async function approvaIscrizione(_prev: StatoForm, fd: FormData): Promise
 
 export async function rifiutaIscrizione(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoAmministrare(me.roles)) return { errore: 'Non hai i permessi per rifiutare.' };
+  if (!puo(me, 'nuovi.iscrizioni')) return { errore: 'Non hai i permessi per rifiutare.' };
 
   const id = str(fd, 'id');
   const note = str(fd, 'note');
@@ -320,7 +324,7 @@ export async function rifiutaIscrizione(_prev: StatoForm, fd: FormData): Promise
  */
 export async function cancellaIscrizione(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoAmministrare(me.roles)) return { errore: 'Non hai i permessi per cancellare.' };
+  if (!puo(me, 'nuovi.iscrizioni')) return { errore: 'Non hai i permessi per cancellare.' };
 
   const id = str(fd, 'id');
   const iscrizione = await prisma.membership.findUnique({
@@ -360,7 +364,7 @@ export async function cancellaIscrizione(_prev: StatoForm, fd: FormData): Promis
 /** Modifica di un'iscrizione già registrata. */
 export async function salvaIscrizione(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoAmministrare(me.roles)) return { errore: 'Non hai i permessi.' };
+  if (!puo(me, 'nuovi.iscrizioni')) return { errore: 'Non hai i permessi.' };
 
   await prisma.membership.update({
     where: { id: str(fd, 'id') },

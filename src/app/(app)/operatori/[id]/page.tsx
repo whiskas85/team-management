@@ -1,15 +1,11 @@
+import { BadgeRuolo } from '@/components/BadgeRuolo';
+import { conPermessi } from '@/lib/ruoli';
+import { puo } from '@/lib/permessi';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import {
-  etichettaRuolo,
-  etichettaStato,
-  inSquadra,
-  puoVedereOperatori,
-  tonoRuolo,
-  tonoStato,
-} from '@/lib/domain';
+import { etichettaStato, inSquadra, tonoStato } from '@/lib/domain';
 import { fmtDate, iniziali, nomeCompleto, umanizza } from '@/lib/format';
 import { Avatar, Badge, Intestazione, Statistica, Vuoto } from '@/components/ui';
 import { StatistichePersona } from '@/components/StatistichePersona';
@@ -33,7 +29,7 @@ export default async function SchedaCompagnoPage({
 
   if (id === me.id) redirect('/profilo');
   // chi ha un incarico vede la scheda completa, non questa
-  if (puoVedereOperatori(me.roles)) redirect(`/admin/operatori/${id}`);
+  if (puo(me, 'persone.vedi')) redirect(`/admin/operatori/${id}`);
   if (!inSquadra(me.stato)) redirect('/dashboard?errore=permessi');
 
   const utente = await prisma.user.findUnique({
@@ -48,7 +44,7 @@ export default async function SchedaCompagnoPage({
       // la faccia e il motto: è la scheda di un compagno, non un tabulato
       fotoPath: true,
       frase: true,
-      roles: true,
+      ruoli: { select: { chiave: true, permessi: true, nome: true, tono: true } },
       stato: true,
       createdAt: true,
       rsvps: {
@@ -77,7 +73,7 @@ export default async function SchedaCompagnoPage({
 
   // gli stessi numeri della home, contati dallo stesso posto: due conti
   // diversi sulla stessa persona finiscono sempre per divergere
-  const quadro = await quadroPersona(utente.id, utente.stato, utente.roles);
+  const quadro = await quadroPersona(utente.id, utente.stato, conPermessi(utente).permessi);
 
   // le annullate non sono storia di nessuno: non ci è stato nessuno, e
   // lasciarle in scheda racconta una partecipazione che non è avvenuta
@@ -124,10 +120,8 @@ export default async function SchedaCompagnoPage({
             )}
             <div className="mt-2 flex flex-wrap gap-2">
               <Badge tono={tonoStato[utente.stato]}>{etichettaStato[utente.stato]}</Badge>
-              {utente.roles.map((r) => (
-                <Badge key={r} tono={tonoRuolo[r]}>
-                  {etichettaRuolo[r]}
-                </Badge>
+              {utente.ruoli.map((r) => (
+                <BadgeRuolo key={r.nome} ruolo={r} />
               ))}
             </div>
             <p className="mt-2 text-xs text-muted num">

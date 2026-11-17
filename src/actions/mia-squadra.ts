@@ -1,12 +1,12 @@
 'use server';
 
+import { puo } from '@/lib/permessi';
 import { randomUUID } from 'crypto';
 import { mkdir, writeFile } from 'fs/promises';
 import path from 'path';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { isAdmin } from '@/lib/domain';
 import { UPLOAD_DIR, eliminaAllegato } from '@/lib/storage';
 import { strOpt, type StatoForm } from '@/lib/form';
 import { diffondiProfilo } from '@/lib/federazione-coda';
@@ -24,7 +24,7 @@ async function aggiorna() {
 
 async function soloAdmin() {
   const me = await requireUser();
-  return isAdmin(me.roles) ? me : null;
+  return puo(me, 'squadra.configura') ? me : null;
 }
 
 /** Il profilo della squadra: nome, motto, recapiti. Un campo vuoto torna al valore di partenza. */

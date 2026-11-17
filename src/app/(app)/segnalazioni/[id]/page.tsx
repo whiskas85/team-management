@@ -54,7 +54,7 @@ export default async function SegnalazionePage({ params }: { params: Promise<{ i
   if (!s || !vedeSegnalazione(s, me)) notFound();
 
   const mia = s.autoreId === me.id;
-  const gestisce = gestisceSegnalazioni(me.roles) && !mia;
+  const gestisce = gestisceSegnalazioni(me) && !mia;
   const chiusa = s.stato === 'CHIUSA';
   const { persone, menzioni } = await personeCitabili(me);
 
@@ -73,7 +73,7 @@ export default async function SegnalazionePage({ params }: { params: Promise<{ i
         azioni={
           gestisce ? (
             <>
-              {puoFareSondaggi(me.roles) && (
+              {puoFareSondaggi(me) && (
                 <BottoneModale
                   etichetta="Crea sondaggio"
                   icona="avvisi"

@@ -69,7 +69,7 @@ export default async function BachecaPage({ params }: { params: Promise<{ id: st
 
   const scrive = scriveInBacheca(b, me);
   const modera = moderaBacheca(b, me);
-  const configura = puoCreareBacheche(me.roles);
+  const configura = puoCreareBacheche(me);
 
   const messaggi = await prisma.messaggioBacheca.findMany({
     where: {

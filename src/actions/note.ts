@@ -1,9 +1,9 @@
 'use server';
 
+import { puo } from '@/lib/permessi';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { haIncarichi } from '@/lib/domain';
 import { citabili, citatiIn } from '@/lib/note';
 import { str, strOpt, type StatoForm } from '@/lib/form';
 
@@ -28,7 +28,7 @@ function aggiorna(nota?: { userId: string | null; eventId: string | null }) {
 
 export async function salvaNota(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!haIncarichi(me.roles)) return { errore: 'Le note le scrive chi ha un incarico.' };
+  if (!puo(me, 'persone.note')) return { errore: 'Le note le scrive chi ha un incarico.' };
 
   const titolo = str(fd, 'titolo');
   const testo = str(fd, 'testo');

@@ -1,5 +1,4 @@
 import { requirePermesso } from '@/lib/auth';
-import { isAdmin } from '@/lib/domain';
 import { Badge, Intestazione, Vuoto } from '@/components/ui';
 import { Markdown } from '@/components/Markdown';
 import { leggiNovita } from '@/lib/novita';
@@ -16,7 +15,7 @@ const APERTE = 5;
  * le ultime aperte, le precedenti ripiegate, quella che gira evidenziata.
  */
 export default async function NovitaPage() {
-  await requirePermesso(isAdmin);
+  await requirePermesso('novita.gestisci');
   const versioni = await leggiNovita();
   return (
     <>

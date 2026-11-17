@@ -77,9 +77,12 @@ async function creaSeNonEsiste(dati) {
   const esistente = await prisma.user.findUnique({ where: { email: dati.email } });
   if (esistente) return false;
 
+  // i ruoli per chiave (ADMIN, ATLETA…): quelli di fabbrica li crea la migrazione
+  const { roles = [], ...resto } = dati;
   await prisma.user.create({
     data: {
-      ...dati,
+      ...resto,
+      ruoli: { connect: roles.map((chiave) => ({ chiave })) },
       passwordHash: await bcrypt.hash(PASSWORD, 10),
       privacyAccettataIl: new Date(),
       privacyVersione: '2026-09-01',
@@ -184,14 +187,14 @@ async function main() {
   // nessuno, non quando manca quella certa email: un account cancellato apposta
   // non deve ricomparire a ogni riavvio.
   const veri = await prisma.user.count({
-    where: { roles: { has: 'ADMIN' }, creatoDalSeed: false },
+    where: { ruoli: { some: { chiave: 'ADMIN' } }, creatoDalSeed: false },
   });
 
   if (veri > 0) {
     // c'è un amministratore vero: quello di partenza ha finito il suo lavoro e
     // se ne va, altrimenti resterebbe lì per sempre con la password di default
     const iniziali = await prisma.user.deleteMany({
-      where: { creatoDalSeed: true, roles: { has: 'ADMIN' } },
+      where: { creatoDalSeed: true, ruoli: { some: { chiave: 'ADMIN' } } },
     });
     console.log(
       iniziali.count > 0

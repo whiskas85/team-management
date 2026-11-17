@@ -1,7 +1,7 @@
+import { soloAtleti } from '@/lib/ruoli';
 import Link from 'next/link';
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { isAdmin } from '@/lib/domain';
 import { elencoOperatori } from '@/lib/query';
 import { fmtDate, inputDate } from '@/lib/format';
 import { Badge, Campo, Elenco, Intestazione, Statistica, Vuoto } from '@/components/ui';
@@ -38,7 +38,7 @@ function statoStagione(s: Stagione, ora: Date) {
 }
 
 export default async function StagioniPage() {
-  await requirePermesso(isAdmin);
+  await requirePermesso('squadra.stagioni');
   const ora = new Date();
 
   const [stagioni, operatori, atleti, daRiconfermare] = await Promise.all([
@@ -57,7 +57,7 @@ export default async function StagioniPage() {
     }),
     elencoOperatori(false),
     // gli atleti della squadra: lo staff che non gioca non si conta
-    prisma.user.count({ where: { stato: 'SQUADRA', roles: { has: 'ATLETA' }, disabledAt: null } }),
+    prisma.user.count({ where: { stato: 'SQUADRA', ...soloAtleti, disabledAt: null } }),
     prisma.user.count({ where: { stato: 'DA_RICONFERMARE' } }),
   ]);
 

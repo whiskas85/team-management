@@ -1,18 +1,19 @@
+import { RUOLI_PER_PERMESSI } from '@/lib/ruoli';
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { stagioneAttiva } from '@/lib/stagioni';
-import { eAtleta, isAdmin, statoEffettivo } from '@/lib/domain';
+import { eAtleta, statoEffettivo } from '@/lib/domain';
 import { impegni } from '@/lib/impegni';
 import { fmtEuro, umanizza } from '@/lib/format';
 import { Intestazione, Statistica, Vuoto } from '@/components/ui';
 import { Anello, Barre, BarreOrizzontali, mesiRecenti } from '@/components/Grafico';
 
 export default async function StatistichePage() {
-  await requirePermesso(isAdmin);
+  await requirePermesso('squadra.statistiche');
 
   const [utenti, eventi, rsvps, pagamenti, certificati] = await Promise.all([
     prisma.user.findMany({
-      select: { id: true, nome: true, cognome: true, callsign: true, roles: true, stato: true },
+      select: { id: true, nome: true, cognome: true, callsign: true, ruoli: RUOLI_PER_PERMESSI, stato: true },
     }),
     prisma.event.findMany({
       // gli inviti di altre squadre non ancora accettati non sono attività nostre
@@ -62,7 +63,7 @@ export default async function StatistichePage() {
    * schierare: se qui contassimo in un altro modo, la pagina delle statistiche
    * e quella degli operatori direbbero due numeri diversi sulla stessa rosa.
    */
-  const squadra = utenti.filter((u) => u.stato === 'SQUADRA' && eAtleta(u.roles));
+  const squadra = utenti.filter((u) => u.stato === 'SQUADRA' && eAtleta(u));
   const svolti = eventi.filter((e) => new Date(e.inizio) < new Date());
   // i kit a noleggio dati, sulle attività che contano (non annullate)
   const idEventi = new Set(eventi.map((e) => e.id));

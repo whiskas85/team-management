@@ -1,9 +1,9 @@
 'use server';
 
+import { puo } from '@/lib/permessi';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { isAdmin } from '@/lib/domain';
 import { data, enumVal, num, str, strOpt, type StatoForm } from '@/lib/form';
 
 function aggiorna() {
@@ -15,7 +15,7 @@ function aggiorna() {
 
 export async function salvaStagione(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin gestisce le stagioni.' };
+  if (!puo(me, 'squadra.stagioni')) return { errore: 'Solo l’admin gestisce le stagioni.' };
 
   const id = str(fd, 'id');
   const nome = str(fd, 'nome');
@@ -51,7 +51,7 @@ export async function salvaStagione(_prev: StatoForm, fd: FormData): Promise<Sta
  */
 export async function apriStagione(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin può aprire una stagione.' };
+  if (!puo(me, 'squadra.stagioni')) return { errore: 'Solo l’admin può aprire una stagione.' };
 
   const id = str(fd, 'id');
   const stagione = await prisma.stagione.findUnique({ where: { id } });
@@ -85,7 +85,7 @@ export async function apriStagione(_prev: StatoForm, fd: FormData): Promise<Stat
  */
 export async function chiudiStagione(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin gestisce le stagioni.' };
+  if (!puo(me, 'squadra.stagioni')) return { errore: 'Solo l’admin gestisce le stagioni.' };
 
   const id = str(fd, 'id');
   const stagione = await prisma.stagione.findUnique({ where: { id } });
@@ -108,7 +108,7 @@ export async function chiudiStagione(_prev: StatoForm, fd: FormData): Promise<St
  */
 export async function registraRosaStorica(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin ricostruisce lo storico.' };
+  if (!puo(me, 'squadra.stagioni')) return { errore: 'Solo l’admin ricostruisce lo storico.' };
 
   const stagioneId = str(fd, 'stagioneId');
   const stagione = await prisma.stagione.findUnique({ where: { id: stagioneId } });
@@ -155,7 +155,7 @@ export async function registraRosaStorica(_prev: StatoForm, fd: FormData): Promi
 
 export async function eliminaStagione(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin gestisce le stagioni.' };
+  if (!puo(me, 'squadra.stagioni')) return { errore: 'Solo l’admin gestisce le stagioni.' };
 
   const id = str(fd, 'id');
   const stagione = await prisma.stagione.findUnique({
@@ -190,7 +190,7 @@ const USI = [
 
 export async function salvaTariffa(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin gestisce il tariffario.' };
+  if (!puo(me, 'squadra.stagioni')) return { errore: 'Solo l’admin gestisce il tariffario.' };
 
   const id = str(fd, 'id');
   const nome = str(fd, 'nome');
@@ -254,7 +254,7 @@ export async function salvaTariffa(_prev: StatoForm, fd: FormData): Promise<Stat
 
 export async function eliminaTariffa(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin gestisce il tariffario.' };
+  if (!puo(me, 'squadra.stagioni')) return { errore: 'Solo l’admin gestisce il tariffario.' };
 
   await prisma.tariffa.delete({ where: { id: str(fd, 'id') } });
   revalidatePath('/admin/stagioni');

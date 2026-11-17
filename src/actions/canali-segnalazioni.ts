@@ -1,10 +1,11 @@
 'use server';
 
+import { staGuardando } from '@/lib/auth';
+import { puo } from '@/lib/permessi';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { isAdmin } from '@/lib/domain';
 import { avvisa } from '@/lib/push';
 import { iconaBacheca } from '@/lib/icone-bacheca';
 import { eliminaAllegato as cancellaDalDisco, salvaAllegato } from '@/lib/storage';
@@ -12,7 +13,6 @@ import { bool, enumVal, str, strOpt, type StatoForm } from '@/lib/form';
 import {
   MAX_ALLEGATI_BYTES,
   REGOLE_ALLEGATO_SEGNALAZIONE,
-  gestisceSegnalazioni,
   gestoriDa,
   puoSegnalareIn,
   vedeSegnalazione,
@@ -42,7 +42,7 @@ function aggiorna(segnalazioneId?: string, canaleId?: string) {
 /** Crea o configura un canale: lo fa l'admin. */
 export async function salvaCanale(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'I canali di segnalazione li crea l’admin.' };
+  if (!puo(me, 'segnalazioni.canali')) return { errore: 'I canali di segnalazione li crea l’admin.' };
 
   const id = strOpt(fd, 'id');
   const titolo = str(fd, 'titolo');
@@ -74,7 +74,7 @@ export async function salvaCanale(_prev: StatoForm, fd: FormData): Promise<Stato
  */
 export async function eliminaCanale(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'I canali li toglie l’admin.' };
+  if (!puo(me, 'segnalazioni.canali')) return { errore: 'I canali li toglie l’admin.' };
 
   const id = str(fd, 'id');
   const quante = await prisma.segnalazioneCanale.count({ where: { canaleId: id } });
@@ -210,7 +210,7 @@ export async function rispondiSegnalazione(_prev: StatoForm, fd: FormData): Prom
 /** Chiude o riapre una segnalazione: lo fa chi gestisce. */
 export async function chiudiSegnalazione(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!gestisceSegnalazioni(me.roles)) return { errore: 'Le segnalazioni le chiude chi le gestisce.' };
+  if (!puo(me, 'segnalazioni.gestisci')) return { errore: 'Le segnalazioni le chiude chi le gestisce.' };
 
   const s = await prisma.segnalazioneCanale.findUnique({
     where: { id: str(fd, 'id') },
@@ -248,6 +248,8 @@ export async function chiudiSegnalazione(_prev: StatoForm, fd: FormData): Promis
  * componente quando la pagina è davvero sullo schermo, non il render.
  */
 export async function segnaSegnalazioneVista(id: string): Promise<void> {
+  // guardando l'app come un altro non si segna niente: né a lui né a sé
+  if (await staGuardando()) return;
   const me = await requireUser();
   const s = await prisma.segnalazioneCanale.findUnique({ where: { id } });
   if (!s || !vedeSegnalazione(s, me)) return;

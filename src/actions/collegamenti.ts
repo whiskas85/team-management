@@ -1,5 +1,6 @@
 'use server';
 
+import { puo } from '@/lib/permessi';
 import { diffondiInvitiInAttesa } from '@/lib/reinviti';
 import { randomBytes } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
@@ -7,7 +8,6 @@ import { redirect } from 'next/navigation';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { isAdmin } from '@/lib/domain';
 import { str, type StatoForm } from '@/lib/form';
 import {
   chiediIdentita,
@@ -25,7 +25,7 @@ const GIORNI_LINK = 7;
 
 async function soloAdmin() {
   const me = await requireUser();
-  return isAdmin(me.roles) ? me : null;
+  return puo(me, 'squadra.collegamenti') ? me : null;
 }
 
 function aggiorna() {

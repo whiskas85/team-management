@@ -3,10 +3,9 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { SelettoreChiaroScuro } from './SelettoreChiaroScuro';
-import type { Role } from '@prisma/client';
 import { Avatar, Badge } from './ui';
 import { Icona } from './Icona';
-import { etichettaRuolo, tonoRuolo } from '@/lib/domain';
+import { BadgeRuolo } from './BadgeRuolo';
 import { avviaGiroGuidato } from './GiroGuidato';
 
 /** Quanto è largo il chip una volta aperto. */
@@ -51,7 +50,7 @@ export function MenuUtente({
     iniziali: string;
     /** Ha una foto del profilo: senza, l'avatar mostra le iniziali. */
     foto: boolean;
-    roles: Role[];
+    ruoli: { id: string; nome: string; tono: string }[];
   };
   esci: () => Promise<void>;
   /** Adesso è notte (tema scuro) o giorno (chiaro). */
@@ -172,12 +171,8 @@ export function MenuUtente({
                 {/* Gli incarichi: sono la risposta a «perché non vedo quella
                     pagina?», ed è per quello che stanno qui e non altrove. */}
                 <div className="mt-2 flex flex-wrap gap-1.5">
-                  {utente.roles.length > 0 ? (
-                    utente.roles.map((r) => (
-                      <Badge key={r} tono={tonoRuolo[r]}>
-                        {etichettaRuolo[r]}
-                      </Badge>
-                    ))
+                  {utente.ruoli.length > 0 ? (
+                    utente.ruoli.map((r) => <BadgeRuolo key={r.id} ruolo={r} />)
                   ) : (
                     <Badge tono="neutro">Nuovo</Badge>
                   )}

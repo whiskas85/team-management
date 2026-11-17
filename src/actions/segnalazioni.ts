@@ -1,9 +1,9 @@
 'use server';
 
+import { puo } from '@/lib/permessi';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { puoModerareChat } from '@/lib/domain';
 import { comeChiamare } from '@/lib/format';
 import { enumVal, str, strOpt, type StatoForm } from '@/lib/form';
 
@@ -80,7 +80,7 @@ export async function segnalaCommento(_prev: StatoForm, fd: FormData): Promise<S
  */
 export async function gestisciSegnalazione(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoModerareChat(me.roles)) {
+  if (!puo(me, 'chat.modera')) {
     return { errore: 'Le segnalazioni le guardano i moderatori e l’admin.' };
   }
 

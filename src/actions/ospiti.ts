@@ -1,10 +1,10 @@
 'use server';
 
+import { puo } from '@/lib/permessi';
 import { randomBytes } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { isAdmin, puoSchierare } from '@/lib/domain';
 import { intOpt, str, strOpt, type StatoForm } from '@/lib/form';
 import { diffondiEvento, ritiraEvento } from '@/lib/eventi-condivisi';
 import { accoda } from '@/lib/federazione-coda';
@@ -24,12 +24,11 @@ function aggiorna(eventId: string) {
 }
 
 /** Chi organizza l'attività: l'admin e chi schiera la squadra. */
-const puoInvitare = (roles: Parameters<typeof isAdmin>[0]) =>
-  isAdmin(roles) || puoSchierare(roles);
+const puoInvitare = (me: { permessi: readonly string[] }) => puo(me, 'calendario.ospiti');
 
 export async function aggiungiSquadraOspite(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoInvitare(me.roles)) return { errore: 'Non puoi invitare squadre a questa attività.' };
+  if (!puoInvitare(me)) return { errore: 'Non puoi invitare squadre a questa attività.' };
 
   const eventId = str(fd, 'eventId');
 
@@ -86,7 +85,7 @@ export async function aggiungiSquadraOspite(_prev: StatoForm, fd: FormData): Pro
 
 export async function togliSquadraOspite(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoInvitare(me.roles)) return { errore: 'Non puoi togliere le squadre ospiti.' };
+  if (!puoInvitare(me)) return { errore: 'Non puoi togliere le squadre ospiti.' };
 
   const id = str(fd, 'id');
   const ospite = await prisma.squadraOspite.findUnique({ where: { id } });
@@ -110,7 +109,7 @@ export async function togliSquadraOspite(_prev: StatoForm, fd: FormData): Promis
  */
 export async function segnaOperatoriOspite(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoInvitare(me.roles)) return { errore: 'Non puoi toccare i numeri degli ospiti.' };
+  if (!puoInvitare(me)) return { errore: 'Non puoi toccare i numeri degli ospiti.' };
 
   const id = str(fd, 'id');
   const operatori = intOpt(fd, 'operatori');
@@ -246,7 +245,7 @@ export async function confermaIncassoOspite(_prev: StatoForm, fd: FormData): Pro
  */
 export async function cambiaPermessiOspite(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoInvitare(me.roles)) return { errore: 'Non puoi cambiare i permessi delle squadre ospiti.' };
+  if (!puoInvitare(me)) return { errore: 'Non puoi cambiare i permessi delle squadre ospiti.' };
   const ospite = await prisma.squadraOspite.findUnique({ where: { id: str(fd, 'id') } });
   if (!ospite?.collegamentoId) return { errore: 'Invito non trovato.' };
   await prisma.squadraOspite.update({

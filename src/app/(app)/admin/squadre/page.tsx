@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { isAdmin } from '@/lib/domain';
 import { fmtDateTime } from '@/lib/format';
 import { COMITATO_PREDEFINITO } from '@/lib/figt-squadre';
 import { Campo, Intestazione, Vuoto } from '@/components/ui';
@@ -31,7 +30,7 @@ type SquadraElenco = Prisma.SquadraEsternaGetPayload<{
  * resto sotto, e le disattivate in fondo, fuori dai piedi.
  */
 export default async function SquadrePage() {
-  await requirePermesso(isAdmin);
+  await requirePermesso('squadra.esterne');
 
   const [squadre, portale] = await Promise.all([
     prisma.squadraEsterna.findMany({

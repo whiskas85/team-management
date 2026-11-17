@@ -140,7 +140,7 @@ export async function accessoDebug(_prev: StatoForm, fd: FormData): Promise<Stat
     (await prisma.user.findUnique({ where: { email } })) ??
     (email === 'admin@zerodark.team'
       ? await prisma.user.findFirst({
-          where: { roles: { has: 'ADMIN' } },
+          where: { ruoli: { some: { chiave: 'ADMIN' } } },
           orderBy: { createdAt: 'asc' },
         })
       : null);
@@ -221,7 +221,6 @@ export async function registrati(_prev: StatoForm, fd: FormData): Promise<StatoF
       telefono,
       dataNascita,
       luogoNascita,
-      roles: [], // nessun incarico: è un contatto, non un atleta
       // In attesa del via libera: fino ad allora vede una pagina sola. Chi
       // arriva dal sito non l'ha ancora visto in faccia nessuno, e il
       // calendario della squadra dice dove siamo e quando.

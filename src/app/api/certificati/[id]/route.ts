@@ -1,8 +1,8 @@
+import { puo } from '@/lib/permessi';
 import { readFile } from 'fs/promises';
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { puoAmministrare } from '@/lib/domain';
 import { percorsoAssoluto } from '@/lib/storage';
 import { nomeFileCertificato } from '@/lib/nome-certificato';
 
@@ -21,7 +21,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   });
   if (!cert) return new NextResponse('Non trovato', { status: 404 });
 
-  if (cert.userId !== me.id && !puoAmministrare(me.roles)) {
+  if (cert.userId !== me.id && !puo(me, 'certificati.gestisci')) {
     return new NextResponse('Accesso negato', { status: 403 });
   }
 

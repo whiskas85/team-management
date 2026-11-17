@@ -1,14 +1,10 @@
+import { puo } from '../permessi';
 import { prisma } from '../db';
 import type { SessionUser } from '../auth';
 import {
   certificatoInScadenza,
   etichettaRisposta,
   isContatto,
-  puoAmministrare,
-  puoGestireEventi,
-  puoGestirePagamenti,
-  puoVedereNuovi,
-  puoVedereOperatori,
   statoEffettivo,
   vedeAttivitaSquadra,
 } from '../domain';
@@ -102,14 +98,9 @@ const chiSono: Strumento = {
       nome: nomeCompleto(me),
       callsign: me.callsign,
       stato: me.stato,
-      ruoli: me.roles,
-      puo: {
-        gestireCalendario: puoGestireEventi(me.roles),
-        gestirePagamenti: puoGestirePagamenti(me.roles),
-        vedereOperatori: puoVedereOperatori(me.roles),
-        vedereContattiNuovi: puoVedereNuovi(me.roles),
-        amministrare: puoAmministrare(me.roles),
-      },
+      ruoli: me.ruoli.map((r) => r.nome),
+      // le azioni del catalogo (lib/permessi) che questa persona può fare
+      puo: me.permessi,
     };
   },
 };
@@ -132,7 +123,7 @@ const attivitaInProgramma: Strumento = {
     const eventi = await prisma.event.findMany({
       where: {
         AND: [
-          filtroVisibilita(me.stato, puoGestireEventi(me.roles), me.id),
+          filtroVisibilita(me.stato, puo(me, 'calendario.bozze'), me.id),
           { inizio: { gte: new Date(), lte: fino } },
         ],
       },
@@ -172,7 +163,7 @@ const attivitaDettaglio: Strumento = {
     const evento = await prisma.event.findFirst({
       where: {
         AND: [
-          filtroVisibilita(me.stato, puoGestireEventi(me.roles), me.id),
+          filtroVisibilita(me.stato, puo(me, 'calendario.bozze'), me.id),
           { id: testo(arg, 'attivitaId') },
         ],
       },
@@ -188,7 +179,7 @@ const attivitaDettaglio: Strumento = {
     });
     if (!evento) throw new Error('Attività non trovata, oppure non visibile a questa persona.');
 
-    const incarico = puoVedereNuovi(me.roles);
+    const incarico = puo(me, 'nuovi.vedi');
 
     return {
       id: evento.id,
@@ -297,14 +288,14 @@ const squadra: Strumento = {
   nome: 'squadra',
   descrizione:
     'Chi c’è in squadra, con callsign e recapiti. È l’elenco che questa persona vede già nel gestionale: chi ha un incarico vede anche stato e ruoli.',
-  permesso: (me) => vedeAttivitaSquadra(me.stato) || puoVedereOperatori(me.roles),
+  permesso: (me) => vedeAttivitaSquadra(me.stato) || puo(me, 'persone.vedi'),
   parametri: {
     type: 'object',
     properties: { cerca: { type: 'string', description: 'Filtra per nome, cognome o callsign.' } },
   },
   async esegui(me, arg) {
     const cerca = testo(arg, 'cerca');
-    const incarico = puoVedereOperatori(me.roles);
+    const incarico = puo(me, 'persone.vedi');
 
     const persone = await prisma.user.findMany({
       where: {
@@ -327,20 +318,20 @@ const squadra: Strumento = {
         callsign: true,
         telefono: true,
         stato: true,
-        roles: true,
+        ruoli: { select: { nome: true } },
       },
     });
 
     return persone
-      .filter((p) => !isContatto(p.stato) || puoVedereNuovi(me.roles))
+      .filter((p) => !isContatto(p.stato) || puo(me, 'nuovi.vedi'))
       .map((p) => ({
         id: incarico ? p.id : undefined,
-        chi: comeChiamare(p, { incarico: puoVedereNuovi(me.roles), diSquadra: !isContatto(p.stato) })
+        chi: comeChiamare(p, { incarico: puo(me, 'nuovi.vedi'), diSquadra: !isContatto(p.stato) })
           .nome,
         callsign: p.callsign,
         telefono: p.telefono,
         stato: incarico ? p.stato : undefined,
-        ruoli: incarico ? p.roles : undefined,
+        ruoli: incarico ? p.ruoli.map((r) => r.nome) : undefined,
       }));
   },
 };
@@ -392,7 +383,7 @@ const documentiSquadra: Strumento = {
 const contattiNuovi: Strumento = {
   nome: 'contatti_nuovi',
   descrizione: 'I contatti non ancora in squadra, con nome per intero e a che punto sono dell’iter di ingresso.',
-  permesso: (me) => puoVedereNuovi(me.roles),
+  permesso: (me) => puo(me, 'nuovi.vedi'),
   parametri: { type: 'object', properties: {} },
   async esegui() {
     const nuovi = await prisma.user.findMany({
@@ -427,7 +418,7 @@ const contattiNuovi: Strumento = {
 const quoteAperte: Strumento = {
   nome: 'quote_aperte',
   descrizione: 'Le quote non ancora saldate, per persona, con quanto resta da incassare.',
-  permesso: (me) => puoGestirePagamenti(me.roles),
+  permesso: (me) => puo(me, 'pagamenti.gestisci'),
   parametri: { type: 'object', properties: {} },
   async esegui() {
     const pagamenti = await prisma.payment.findMany({
@@ -451,7 +442,7 @@ const quoteAperte: Strumento = {
 const cassaRiepilogo: Strumento = {
   nome: 'cassa_riepilogo',
   descrizione: 'Il saldo di cassa e come ci si è arrivati: quote incassate, rimborsi erogati, entrate e uscite a mano.',
-  permesso: (me) => puoGestirePagamenti(me.roles),
+  permesso: (me) => puo(me, 'pagamenti.gestisci'),
   parametri: { type: 'object', properties: {} },
   async esegui() {
     const [pagamenti, movimenti] = await Promise.all([
@@ -501,7 +492,7 @@ const certificatiInScadenza: Strumento = {
   nome: 'certificati_in_scadenza',
   descrizione:
     'Chi ha il certificato medico scaduto o in scadenza, e chi non ne ha nessuno valido: è la lista di chi non potrebbe scendere in campo.',
-  permesso: (me) => puoAmministrare(me.roles),
+  permesso: (me) => puo(me, 'certificati.gestisci'),
   parametri: {
     type: 'object',
     properties: { giorni: { type: 'number', description: 'Preavviso in giorni. Predefinito 30.' } },
@@ -700,7 +691,7 @@ const creaAttivita: Strumento = {
   nome: 'crea_attivita',
   descrizione:
     'Crea una nuova attività in bozza. Nasce sempre non rilasciata: renderla visibile alla squadra resta un gesto da fare nel gestionale.',
-  permesso: (me) => puoGestireEventi(me.roles),
+  permesso: (me) => puo(me, 'calendario.gestisci'),
   scrive: true,
   parametri: {
     type: 'object',
@@ -740,7 +731,7 @@ const registraIncasso: Strumento = {
   nome: 'registra_incasso',
   descrizione:
     'Segna incassata una quota. Se l’importo è inferiore al dovuto resta un acconto. Serve l’id del pagamento, che dà quote_aperte.',
-  permesso: (me) => puoGestirePagamenti(me.roles),
+  permesso: (me) => puo(me, 'pagamenti.gestisci'),
   scrive: true,
   parametri: {
     type: 'object',
@@ -766,7 +757,7 @@ const modelliMessaggi: Strumento = {
   nome: 'modelli_messaggi',
   descrizione:
     'I modelli di messaggio automatico e i testi che contengono già. Serve prima di aggiungi_testi: dice il titolo con cui chiamare il modello, i segnaposto che accetta, e cosa c’è scritto dentro — così i testi nuovi non ripetono quelli vecchi.',
-  permesso: (me) => puoAmministrare(me.roles),
+  permesso: (me) => puo(me, 'certificati.gestisci'),
   parametri: {
     type: 'object',
     properties: {
@@ -796,7 +787,7 @@ const proponiTesti: Strumento = {
   nome: 'aggiungi_testi',
   descrizione:
     'Aggiunge modi nuovi di dire lo stesso messaggio dentro un modello che esiste già. I testi entrano SPENTI: nessuno parte finché una persona non li ha letti e accesi nel gestionale. Usa i segnaposto che dà modelli_messaggi, e guarda prima cosa c’è dentro per non ripeterlo.',
-  permesso: (me) => puoAmministrare(me.roles),
+  permesso: (me) => puo(me, 'certificati.gestisci'),
   scrive: true,
   parametri: {
     type: 'object',
@@ -836,7 +827,7 @@ const datiDiBase: Strumento = {
   nome: 'tipologie_e_campi',
   descrizione:
     'Gli id di tipologie di attività e campi, da usare con crea_attivita. Dice anche quali tipologie pretendono il certificato medico.',
-  permesso: (me) => puoGestireEventi(me.roles),
+  permesso: (me) => puo(me, 'calendario.gestisci'),
   parametri: { type: 'object', properties: {} },
   async esegui() {
     const [tipi, campi] = await Promise.all([

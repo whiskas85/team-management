@@ -1,7 +1,7 @@
+import { puo } from '@/lib/permessi';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import type { SessionUser } from '@/lib/auth';
-import { puoVedereNuovi } from '@/lib/domain';
 import { filtroBacheca, puoFareUfficiale, puoVendere } from '@/lib/mercatino';
 import { Campo, Intestazione, Vuoto } from '@/components/ui';
 import { FormAzione } from '@/components/Form';
@@ -67,7 +67,7 @@ export async function Bacheca({
     }),
     // il catalogo del team lo apre solo l'admin: quel bollino decide che i
     // soldi finiscono in cassa, quindi non può metterselo chi vuole
-    ufficiale ? puoFareUfficiale(me.roles) : puoVendere(me),
+    ufficiale ? puoFareUfficiale(me) : puoVendere(me),
   ]);
 
   const bozze = annunci.filter((a) => a.stato === 'BOZZA').length;
@@ -173,7 +173,7 @@ export async function Bacheca({
       ) : (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-4">
           {(annunci as AnnuncioInBacheca[]).map((a) => (
-            <CardAnnuncio key={a.id} annuncio={a} incarico={puoVedereNuovi(me.roles)} />
+            <CardAnnuncio key={a.id} annuncio={a} incarico={puo(me, 'nuovi.vedi')} />
           ))}
         </div>
       )}

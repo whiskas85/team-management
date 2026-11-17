@@ -5,7 +5,6 @@ import { prisma } from '@/lib/db';
 import {
   etichettaEvento,
   etichettaStato,
-  isAdmin,
   tonoEvento,
   tonoFigt,
   tonoIscrizione,
@@ -37,7 +36,7 @@ export default async function SchedaStagionePage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requirePermesso(isAdmin);
+  await requirePermesso('squadra.stagioni');
   const { id } = await params;
   const ora = new Date();
 

@@ -1,6 +1,7 @@
+import { puo } from '@/lib/permessi';
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { STATI_CONTATTO, isAdmin, puoAmministrare, puoVedereNuovi } from '@/lib/domain';
+import { STATI_CONTATTO } from '@/lib/domain';
 import { fmtDate, fmtDateTime, giorniA } from '@/lib/format';
 import { stagioneAttiva } from '@/lib/stagioni';
 import { Intestazione, Statistica } from '@/components/ui';
@@ -19,7 +20,7 @@ const GIORNI_INATTIVITA = 90;
 export default async function NuoviPage() {
   // i contatti li seguono comando, amministrazione e segreteria: sono gli unici
   // a vederne nome e cognome per intero e ad aprirne la scheda
-  const me = await requirePermesso(puoVedereNuovi);
+  const me = await requirePermesso('nuovi.vedi');
 
   // stesse fonti dell'invio massivo: stagioni dall'anagrafica e listino della
   // stagione in corso, con le voci generiche che valgono sempre
@@ -183,7 +184,7 @@ export default async function NuoviPage() {
       <Intestazione
         titolo="Nuovi"
         sottotitolo="Chi si sta approcciando al team: monitora chi torna e chi no, poi invita o elimina"
-        azioni={isAdmin(me.roles) ? <BottoneCreaOperatore stato="NUOVO" /> : undefined}
+        azioni={puo(me, 'persone.crea') ? <BottoneCreaOperatore stato="NUOVO" /> : undefined}
       />
 
       <RegistrazioniInAttesa righe={daApprovare} />
@@ -211,8 +212,8 @@ export default async function NuoviPage() {
         stagioneId={stagione.id}
         listino={listino}
         // le azioni restano a chi le può eseguire: la segreteria guarda e basta
-        puoInvitare={puoAmministrare(me.roles)}
-        puoEliminare={isAdmin(me.roles)}
+        puoInvitare={puo(me, 'nuovi.iscrizioni')}
+        puoEliminare={puo(me, 'persone.elimina')}
       />
     </>
   );

@@ -1,8 +1,8 @@
 'use server';
 
+import { puo } from '@/lib/permessi';
 import { revalidatePath } from 'next/cache';
 import { requireUser } from '@/lib/auth';
-import { isAdmin } from '@/lib/domain';
 import type { StatoForm } from '@/lib/form';
 import { alleggerisciEsistenti, registraMisura } from '@/lib/sistema';
 
@@ -15,7 +15,7 @@ const mb = (b: number) =>
  */
 export async function alleggerisciFile(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin.' };
+  if (!puo(me, 'sistema.stato')) return { errore: 'Solo l’admin.' };
   const a = Number(fd.get('anno'));
   const esito = await alleggerisciEsistenti({
     anno: Number.isInteger(a) && a > 2000 ? a : undefined,
@@ -35,7 +35,7 @@ export async function alleggerisciFile(_prev: StatoForm, fd: FormData): Promise<
 /** Rifà la misura dello spazio adesso. */
 export async function misuraAdesso(_prev: StatoForm, _fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin.' };
+  if (!puo(me, 'sistema.stato')) return { errore: 'Solo l’admin.' };
   await registraMisura();
   revalidatePath('/admin/sistema');
   return { ok: 'Misurato.' };

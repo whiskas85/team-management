@@ -1,11 +1,12 @@
 'use server';
 
+import { puo } from '@/lib/permessi';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import type { NaturaVoce, StatoVoce } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { isAdmin } from '@/lib/domain';
+
 import { eMio, manigliaUnica, puoFareUfficiale, puoVendere } from '@/lib/mercatino';
 import { eliminaAllegato, salvaAllegato } from '@/lib/storage';
 import { bool, enumVal, num, str, strOpt, type StatoForm } from '@/lib/form';
@@ -58,7 +59,7 @@ export async function creaAnnuncio(_prev: StatoForm, fd: FormData): Promise<Stat
 
   // il bollino di ufficiale decide dove finiscono i soldi, quindi non basta
   // che arrivi dal modulo: si controlla qui chi lo sta mettendo
-  const ufficiale = bool(fd, 'ufficiale') && puoFareUfficiale(me.roles);
+  const ufficiale = bool(fd, 'ufficiale') && puoFareUfficiale(me);
 
   const annuncio = await prisma.annuncio.create({
     data: {
@@ -87,7 +88,7 @@ export async function salvaAnnuncio(_prev: StatoForm, fd: FormData): Promise<Sta
       titolo,
       descrizione: strOpt(fd, 'descrizione'),
       // il bollino resta quello che era se chi modifica non può cambiarlo
-      ufficiale: puoFareUfficiale(me.roles) ? bool(fd, 'ufficiale') : annuncio.ufficiale,
+      ufficiale: puoFareUfficiale(me) ? bool(fd, 'ufficiale') : annuncio.ufficiale,
     },
   });
 
@@ -115,7 +116,7 @@ export async function cambiaStatoAnnuncio(_prev: StatoForm, fd: FormData): Promi
 
   // l'admin può ritirare un annuncio altrui, ma non pubblicarlo né riscriverlo
   const mio = eMio(annuncio, me.id);
-  if (!mio && !(verso === 'RITIRATO' && isAdmin(me.roles))) {
+  if (!mio && !(verso === 'RITIRATO' && puo(me, 'annunci.ritira'))) {
     return { errore: 'Puoi cambiare stato solo ai tuoi annunci.' };
   }
 
@@ -443,7 +444,7 @@ export async function eliminaFoto(_prev: StatoForm, fd: FormData): Promise<Stato
 
 export async function chiPuoVendere(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin cambia questa impostazione.' };
+  if (!puo(me, 'mercatino.ufficiale')) return { errore: 'Non puoi cambiare questa impostazione.' };
 
   const acceso = bool(fd, 'nuoviPossonoVendere');
   await prisma.impostazioni.upsert({

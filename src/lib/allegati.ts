@@ -1,4 +1,3 @@
-import type { Role } from '@prisma/client';
 import { tieneInMano } from './domain';
 import type { RegoleFile } from './storage';
 
@@ -73,9 +72,9 @@ export const etichettaGenere: Record<GenereAllegato, string> = {
  * può niente di più degli altri.
  */
 export const puoGestireAllegati = (
-  me: { id: string; roles: Role[] },
+  me: { id: string; permessi: readonly string[] },
   referenti: { userId: string }[],
-) => tieneInMano(me, referenti);
+) => tieneInMano(me, referenti, 'calendario.allegati');
 
 /** «1,4 MB»: a chi guarda serve sapere se è un foglio o una cartella intera. */
 export function peso(bytes: number) {

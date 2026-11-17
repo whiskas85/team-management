@@ -1,6 +1,5 @@
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { isAdmin } from '@/lib/domain';
 import {
   controlli,
   daAlleggerire,
@@ -50,7 +49,7 @@ const STATO: Record<
  * tenerlo basso: l'alleggerimento dei file e l'archivio degli anni passati.
  */
 export default async function SistemaPage() {
-  await requirePermesso(isAdmin);
+  await requirePermesso('sistema.stato');
 
   const [d, file, db, stato] = await Promise.all([
     disco(),

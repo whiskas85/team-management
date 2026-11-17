@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { elencoOperatori } from '@/lib/query';
-import { URL_ASNWG, puoAmministrare, tonoFigt, vedeAreaTesseramento } from '@/lib/domain';
+import { URL_ASNWG, tonoFigt, vedeAreaTesseramento } from '@/lib/domain';
 import { fmtDate, giorniA, nomeCompleto, umanizza } from '@/lib/format';
 import { stagioneAttiva } from '@/lib/stagioni';
 import { dividiNominativo } from '@/lib/figt';
@@ -23,7 +23,7 @@ import { GiacenzaPolizze } from '@/components/GiacenzaPolizze';
 import { BottoneElimina, CardRiga } from '@/components/CardRiga';
 
 export default async function TesserePage() {
-  await requirePermesso(puoAmministrare);
+  await requirePermesso('tessere.gestisci');
   const stagione = await stagioneAttiva();
   const annoCorrente = new Date().getFullYear();
 

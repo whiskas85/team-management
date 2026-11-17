@@ -1,7 +1,8 @@
+import { puo } from '@/lib/permessi';
 import { notFound } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { isAdmin } from '@/lib/domain';
+
 import { nomeCompleto } from '@/lib/format';
 import { etichettaDestinatari } from '@/lib/sondaggi';
 import { iconaBacheca } from '@/lib/icone-bacheca';
@@ -45,8 +46,8 @@ export default async function CanalePage({
   });
   if (!canale) notFound();
 
-  const gestisce = gestisceSegnalazioni(me.roles);
-  const admin = isAdmin(me.roles);
+  const gestisce = gestisceSegnalazioni(me);
+  const admin = puo(me, 'segnalazioni.canali');
   const [segnalazioni, citabili, io] = await Promise.all([
     prisma.segnalazioneCanale.findMany({
       where: {

@@ -1,8 +1,9 @@
+import { puo } from '@/lib/permessi';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { isAdmin, URL_ASNWG } from '@/lib/domain';
+import { URL_ASNWG } from '@/lib/domain';
 import { mancanze, qualcosaManca } from '@/lib/consensi';
 import { leggiMiaSquadra, marchio, PARTENZA } from '@/lib/mia-squadra';
 import { temaSquadra } from '@/lib/tema-server';
@@ -56,7 +57,7 @@ export default async function ConfiguraPage({
 }) {
   const me = await requireUser();
   if (me.deveCambiarePassword) redirect('/cambia-password');
-  if (!isAdmin(me.roles)) redirect('/dashboard');
+  if (!puo(me, 'squadra.configura')) redirect('/dashboard');
   if (qualcosaManca(await mancanze(me.id))) redirect('/consensi');
 
   const { passo: chiesto } = await searchParams;

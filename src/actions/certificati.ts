@@ -1,9 +1,10 @@
 'use server';
 
+import { puo } from '@/lib/permessi';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { puoAmministrare, scadenzaCertificato } from '@/lib/domain';
+import { scadenzaCertificato } from '@/lib/domain';
 import { eliminaAllegato, salvaAllegato } from '@/lib/storage';
 import { REGOLE_CERTIFICATO } from '@/lib/certificato';
 import { data, str, strOpt, enumVal, type StatoForm } from '@/lib/form';
@@ -23,7 +24,7 @@ export async function caricaCertificato(_prev: StatoForm, fd: FormData): Promise
   const me = await requireUser();
 
   const perUtente = str(fd, 'userId');
-  const userId = perUtente && puoAmministrare(me.roles) ? perUtente : me.id;
+  const userId = perUtente && puo(me, 'certificati.gestisci') ? perUtente : me.id;
 
   const file = fd.get('file');
   if (!(file instanceof File) || file.size === 0) {
@@ -65,7 +66,7 @@ export async function caricaCertificato(_prev: StatoForm, fd: FormData): Promise
 /** Approvazione da parte dello staff: le date possono essere corrette in questa fase. */
 export async function approvaCertificato(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoAmministrare(me.roles)) return { errore: 'Non hai i permessi per approvare i certificati.' };
+  if (!puo(me, 'certificati.gestisci')) return { errore: 'Non hai i permessi per approvare i certificati.' };
 
   const id = str(fd, 'id');
   const rilasciatoIl = data(fd, 'rilasciatoIl');
@@ -102,7 +103,7 @@ export async function approvaCertificato(_prev: StatoForm, fd: FormData): Promis
 
 export async function rifiutaCertificato(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoAmministrare(me.roles)) return { errore: 'Non hai i permessi per rifiutare i certificati.' };
+  if (!puo(me, 'certificati.gestisci')) return { errore: 'Non hai i permessi per rifiutare i certificati.' };
 
   const id = str(fd, 'id');
   const motivo = str(fd, 'motivoRifiuto');
@@ -149,7 +150,7 @@ export async function eliminaCertificato(_prev: StatoForm, fd: FormData): Promis
   // guardato non protegge nessuno — chi lo cancella resta senza copertura, e
   // il danno se lo fa da solo.
   const mio = cert.userId === me.id;
-  if (!mio && !puoAmministrare(me.roles)) {
+  if (!mio && !puo(me, 'certificati.gestisci')) {
     return { errore: 'Puoi eliminare solo i tuoi certificati.' };
   }
 

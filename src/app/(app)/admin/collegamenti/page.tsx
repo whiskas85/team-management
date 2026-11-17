@@ -2,7 +2,6 @@ import Link from 'next/link';
 import QRCode from 'qrcode';
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { isAdmin } from '@/lib/domain';
 import { fmtDate, fmtDateTime } from '@/lib/format';
 import { identita, profiloDi } from '@/lib/federazione';
 import { Intestazione, Vuoto } from '@/components/ui';
@@ -35,7 +34,7 @@ export default async function CollegamentiPage({
 }: {
   searchParams: Promise<{ inviata?: string }>;
 }) {
-  await requirePermesso(isAdmin);
+  await requirePermesso('squadra.collegamenti');
   const { inviata } = await searchParams;
   const io = await identita();
   const adesso = new Date();

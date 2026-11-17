@@ -52,7 +52,7 @@ export default async function BachechePage() {
     for (const m of messaggi) perBacheca.set(m.bachecaId, (perBacheca.get(m.bachecaId) ?? 0) + 1);
   }
 
-  const crea = puoCreareBacheche(me.roles);
+  const crea = puoCreareBacheche(me);
 
   return (
     <>

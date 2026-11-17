@@ -1,9 +1,10 @@
+import { puo } from '@/lib/permessi';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { filtroVisibilita } from '@/lib/query';
-import { isAdmin, puoModerareChat, puoSchierare, vedeDebriefing } from '@/lib/domain';
+
 import { comeChiamare, fmtDate, nomeCompleto } from '@/lib/format';
 import { Badge, Intestazione, Vuoto } from '@/components/ui';
 import { Markdown } from '@/components/Markdown';
@@ -33,15 +34,15 @@ export default async function DebriefingPage() {
   const me = await requireUser();
   // la voce di menu non compare a chi non gioca, ma la pagina non si fida del
   // menu: un indirizzo si indovina
-  if (!vedeDebriefing(me.roles)) redirect('/dashboard');
-  const scrive = puoSchierare(me.roles);
+  if (!puo(me, 'debriefing.vedi')) redirect('/dashboard');
+  const scrive = puo(me, 'debriefing.scrivi');
 
   const debriefing = await prisma.debriefing.findMany({
     where: {
       AND: [
         // in bozza li vede solo chi li scrive
         scrive ? {} : { pubblicato: true },
-        { evento: filtroVisibilita(me.stato, isAdmin(me.roles), me.id) },
+        { evento: filtroVisibilita(me.stato, puo(me, 'calendario.bozze'), me.id) },
       ],
     },
     orderBy: { evento: { inizio: 'desc' } },
@@ -170,7 +171,7 @@ export default async function DebriefingPage() {
                     mioMiPiace={d.evento.miPiace.some((m) => m.userId === me.id)}
                     ioSono={me.id}
                     chiSono={chiSono}
-                    puoModerare={isAdmin(me.roles) || puoModerareChat(me.roles)}
+                    puoModerare={puo(me, 'chat.modera')}
                   />
                 </div>
               </article>

@@ -1,9 +1,9 @@
 'use server';
 
+import { puo } from '@/lib/permessi';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { puoGestirePagamenti } from '@/lib/domain';
 import { data, intOpt, num, str, strOpt, type StatoForm } from '@/lib/form';
 
 /**
@@ -40,7 +40,7 @@ async function articolo(id: string) {
 
 export async function registraCarico(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoGestirePagamenti(me.roles)) {
+  if (!puo(me, 'magazzino.gestisci')) {
     return { errore: 'Il magazzino lo tengono admin e segreteria.' };
   }
 
@@ -90,7 +90,7 @@ export async function registraCarico(_prev: StatoForm, fd: FormData): Promise<St
  */
 export async function eliminaCarico(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoGestirePagamenti(me.roles)) {
+  if (!puo(me, 'magazzino.gestisci')) {
     return { errore: 'Il magazzino lo tengono admin e segreteria.' };
   }
 

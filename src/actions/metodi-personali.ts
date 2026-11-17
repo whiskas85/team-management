@@ -1,17 +1,17 @@
 'use server';
 
+import { puo } from '@/lib/permessi';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { isAdmin } from '@/lib/domain';
 import { str, strOpt, type StatoForm } from '@/lib/form';
 
 /**
  * I metodi con cui una persona si fa pagare. Li scrive lei dal suo profilo;
  * l'admin può correggerli per lei. Nessun altro: è il suo conto.
  */
-async function puoToccare(me: { id: string; roles: Parameters<typeof isAdmin>[0] }, userId: string) {
-  return me.id === userId || isAdmin(me.roles);
+async function puoToccare(me: { id: string; permessi: readonly string[] }, userId: string) {
+  return me.id === userId || puo(me, 'persone.metodi_altrui');
 }
 
 function aggiorna() {

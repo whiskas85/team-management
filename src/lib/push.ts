@@ -1,3 +1,4 @@
+import { chiPuo } from './ruoli';
 import webpush from 'web-push';
 import { prisma } from './db';
 
@@ -264,7 +265,7 @@ export async function chiSegueINuovi(): Promise<string[]> {
   const utenti = await prisma.user.findMany({
     where: {
       stato: { notIn: ['DISABILITATO', 'RIFIUTATO', 'REGISTRATO'] },
-      roles: { hasSome: ['ADMIN', 'AMMINISTRAZIONE', 'SEGRETERIA'] },
+      ...chiPuo('nuovi.vedi'),
     },
     select: { id: true },
   });

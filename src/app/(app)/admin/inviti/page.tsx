@@ -1,6 +1,5 @@
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { puoAmministrare } from '@/lib/domain';
 import { stagioneAttiva } from '@/lib/stagioni';
 import { Intestazione, Statistica } from '@/components/ui';
 import { InvioRichieste, type Candidato } from '@/components/InvioRichieste';
@@ -16,7 +15,7 @@ function stagionePrecedente(nome: string): string | null {
 }
 
 export default async function InvitiPage() {
-  await requirePermesso(puoAmministrare);
+  await requirePermesso('nuovi.iscrizioni');
 
   // la stagione in corso viene dall'anagrafica, non più calcolata dal calendario
   const stagione = await stagioneAttiva();

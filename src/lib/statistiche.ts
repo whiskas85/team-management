@@ -1,8 +1,8 @@
 import { prisma } from './db';
 import { filtroVisibilita } from './query';
 import { impegni } from './impegni';
-import { isAdmin } from './domain';
-import type { Role, StatoOperatore } from '@prisma/client';
+import { puo } from './permessi';
+import type { StatoOperatore } from '@prisma/client';
 import type { RigaPartecipazione } from '@/components/StatistichePersona';
 
 /**
@@ -85,7 +85,7 @@ const inRiga = (r: RispostaGrezza): RigaPartecipazione => ({
 export async function quadroPersona(
   userId: string,
   stato: StatoOperatore,
-  roles: Role[],
+  permessi: readonly string[],
 ): Promise<QuadroPersona> {
   const stagione = await prisma.stagione.findFirst({
     where: { corrente: true },
@@ -116,7 +116,7 @@ export async function quadroPersona(
     prisma.event.findMany({
       where: {
         AND: [
-          filtroVisibilita(stato, isAdmin(roles), userId),
+          filtroVisibilita(stato, puo({ permessi }, 'calendario.bozze'), userId),
           { status: { not: 'ANNULLATA' } },
           { inizio: { lt: new Date() } },
           ...(stagione ? [{ stagioneId: stagione.id }] : []),

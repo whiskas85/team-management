@@ -1,3 +1,5 @@
+import { puo } from '@/lib/permessi';
+import { RUOLI_PER_PERMESSI } from '@/lib/ruoli';
 import { AvvisoCambioOra } from '@/components/CambioOra';
 import Link from 'next/link';
 import { profiloDi as profiloCollegamento } from '@/lib/federazione';
@@ -7,37 +9,7 @@ import type { StatoOperatore } from '@prisma/client';
 import { requireUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { elencoOperatori } from '@/lib/query';
-import {
-  NOTA_AGGIUNTO_STAFF,
-  etichettaEvento,
-  etichettaRisposta,
-  eAtleta,
-  etichettaVisibilita,
-  inRegola,
-  idoneoAl,
-  idoneoPer,
-  inRipiego,
-  finoA,
-  scadeCertificatoValido,
-  inSquadra,
-  isAdmin,
-  puoGestireEventi,
-  etichettaAssegnazione,
-  occupaPosto,
-  puoAmministrare,
-  puoGestirePagamenti,
-  puoModerareChat,
-  schierato,
-  puoSchierare,
-  isContatto,
-  puoVedereNuovi,
-  serveCertificato,
-  soloAtleti,
-  tonoAssegnazione,
-  tonoEvento,
-  tonoRsvp,
-  vedeAttivitaSquadra,
-} from '@/lib/domain';
+import { NOTA_AGGIUNTO_STAFF, etichettaEvento, etichettaRisposta, eAtleta, etichettaVisibilita, inRegola, idoneoAl, idoneoPer, inRipiego, finoA, scadeCertificatoValido, inSquadra, etichettaAssegnazione, occupaPosto, schierato, isContatto, serveCertificato, soloAtleti, tonoAssegnazione, tonoEvento, tonoRsvp, vedeAttivitaSquadra } from '@/lib/domain';
 import { comeChiamare, fmtDate, fmtDateTime, fmtEuro, fmtTime, nomeCompleto, umanizza } from '@/lib/format';
 import { listinoAttivo, quotaPer } from '@/lib/quote';
 import { stagioniAperte } from '@/lib/stagioni';
@@ -111,7 +83,7 @@ import { Debriefing } from '@/components/Debriefing';
 import { SegnaDebriefingLetti } from '@/components/SegnaDebriefingLetti';
 import { BloccoNote, FormNota, type NotaLetta } from '@/components/Note';
 import { citabili } from '@/lib/note';
-import { haIncarichi } from '@/lib/domain';
+
 import { Icona } from '@/components/Icona';
 import { faseAttivita, finestraAttivita } from '@/lib/giorni';
 import { quotaChiusa } from '@/lib/casse';
@@ -238,8 +210,11 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
 
   if (!evento) notFound();
 
-  const admin = isAdmin(me.roles);
-  if ((evento.status === 'CREATA' || evento.status === 'INVITATA') && !admin) notFound();
+  // cosa può fare chi guarda, su questa pagina
+  const vedeBozze = puo(me, 'calendario.bozze');
+  const gestisce = puo(me, 'calendario.gestisci');
+  const admin = gestisce;
+  if ((evento.status === 'CREATA' || evento.status === 'INVITATA') && !vedeBozze) notFound();
   // un invito di un'altra squadra non ancora accettato si guarda come una
   // bozza: niente adesioni, niente ospiti, niente commenti
   const bozza = evento.status === 'CREATA' || evento.status === 'INVITATA';
@@ -253,8 +228,10 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
   const aperta =
     evento.visibilita === 'TUTTI' ||
     (evento.visibilita === 'TEAM' && vedeAttivitaSquadra(me.stato));
-  if (!admin && !partecipo && !aperta) notFound();
-  const tl = puoSchierare(me.roles);
+  if (!vedeBozze && !partecipo && !aperta) notFound();
+  const tl = puo(me, 'calendario.schiera');
+  // chi può sistemare l'attività (tutta o solo luoghi e titolo)
+  const modifica = gestisce || puo(me, 'calendario.logistica');
   // le casse a cui un'attività può chiedere una quota: le sceglie l'admin
   const casseAttive = admin
     ? await prisma.cassa.findMany({
@@ -292,7 +269,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
    * punti della pagina, e due copie divergono.
    */
   const profiloDi = (u: { id: string; stato: StatoOperatore }) => {
-    if (isContatto(u.stato)) return puoVedereNuovi(me.roles) ? `/admin/operatori/${u.id}` : null;
+    if (isContatto(u.stato)) return puo(me, 'nuovi.vedi') ? `/admin/operatori/${u.id}` : null;
     // fra membri della squadra: la pagina manda da sola alla scheda completa
     // chi ha un incarico, quindi l'indirizzo è uno solo
     return inSquadra(me.stato) && inSquadra(u.stato) ? `/operatori/${u.id}` : null;
@@ -313,7 +290,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
         ? { testo: 'c’era', tono: 'ok' as const }
         : { testo: 'non c’era', tono: 'danger' as const };
 
-  const scrivoNote = haIncarichi(me.roles);
+  const scrivoNote = puo(me, 'persone.note');
 
   // Le mie note su chi partecipa, prese in una query sola e poi divise per
   // persona: una per partecipante sarebbero venti query per una pagina.
@@ -365,11 +342,10 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
         citabili(),
       ])
     : [[], []];
-  const gestisce = puoGestireEventi(me.roles);
 
   // chi si è segnato appare col callsign se ce l'ha; l'anagrafica intera resta
   // a chi segue i contatti, e senza callsign un nuovo è "Mario R."
-  const vedeNuovi = puoVedereNuovi(me.roles);
+  const vedeNuovi = puo(me, 'nuovi.vedi');
   type Chiunque = { nome: string; cognome: string; callsign: string | null; stato: StatoOperatore };
   const chiamato = (u: Chiunque) =>
     comeChiamare(u, { incarico: vedeNuovi, diSquadra: vedeAttivitaSquadra(u.stato) });
@@ -480,11 +456,11 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
           ? 'border-danger/50 bg-danger/15 text-danger'
           : 'border-line bg-surface2 text-muted';
 
-  const [campi, tipologie, operatoriGrezzi, listino, stagioni] = tl
+  const [campi, tipologie, operatoriGrezzi, listino, stagioni] = tl || modifica
     ? await Promise.all([
         // teniamo anche la voce già collegata, se nel frattempo è stata
         // archiviata: modificando l'attività non deve sparire
-        admin
+        modifica
           ? prisma.field.findMany({
               where: { OR: [{ attivo: true }, { id: evento.fieldId ?? '' }] },
               orderBy: { nome: 'asc' },
@@ -511,7 +487,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
             cognome: true,
             callsign: true,
             stato: true,
-            roles: true,
+            ruoli: RUOLI_PER_PERMESSI,
             certificates: { select: { status: true, scadeIl: true } },
           },
         }),
@@ -542,7 +518,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
   const ripiego = polizzaRipiego?.importo ?? null;
   const candidati: Candidato[] = operatoriGrezzi
     .filter((o) => !gia.has(o.id))
-    .filter((o) => !vedeAttivitaSquadra(o.stato) || eAtleta(o.roles))
+    .filter((o) => !vedeAttivitaSquadra(o.stato) || eAtleta(o))
     .map((o) => {
       const serve = inSquadra(o.stato) && serveCertificato(evento.tipo);
       // senza certificato, ma con la polizza di ripiego: si aggiunge lo stesso
@@ -577,12 +553,12 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
   // Lo stato di pagamento degli altri è di chi tiene la cassa, e basta. Il
   // team leader schiera e fa l'appello: chi ha pagato e chi no non è affar
   // suo, e vederlo scritto sotto ogni nome della squadra non andava bene.
-  const vedeQuoteAltrui = puoGestirePagamenti(me.roles);
+  const vedeQuoteAltrui = puo(me, 'calendario.quote');
   // Lo stesso per le polizze: la copertura di ognuno — «non assicurato» —
   // e il pulsante che la attiva sono di chi amministra le tessere. Prima lo
   // stato si vedeva da chiunque aprisse l'attività, e il pulsante lo aveva
   // anche il team leader.
-  const vedeCoperture = puoAmministrare(me.roles);
+  const vedeCoperture = puo(me, 'calendario.coperture');
   // i rimborsi sono movimenti a sé: la quota di un operatore è quella dovuta,
   // altrimenti si finirebbe per chiedere il rimborso di un rimborso
   // (quella del club: è la sola che si rimborsa da qui)
@@ -714,7 +690,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
    * Chi è già fra i partecipanti li vede lo stesso: se qualcuno ce l'ha messo
    * apposta, deve poter dire se viene o no.
    */
-  const fuoriDalLibro = vedeAttivitaSquadra(me.stato) && !eAtleta(me.roles) && !mio;
+  const fuoriDalLibro = vedeAttivitaSquadra(me.stato) && !eAtleta(me) && !mio;
   // titolari e riserve hanno senso solo dove la tipologia li prevede
   // Si schiera dove la tipologia lo prevede, **e anche dove i posti sono
   // contati**: se un'attività ha un limite ma nessuno può essere messo in
@@ -752,7 +728,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
   // volta, né a chi il campo non lo vede.
   const rosa = tl
     ? await prisma.user.findMany({
-        where: { stato: { in: ['SQUADRA', 'SOSPESO'] }, roles: { has: 'ATLETA' } },
+        where: { stato: { in: ['SQUADRA', 'SOSPESO'] }, ...soloAtleti },
         orderBy: [{ callsign: 'asc' }, { cognome: 'asc' }],
         select: { id: true, nome: true, cognome: true, callsign: true },
       })
@@ -817,7 +793,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
   const organizzatore = organizzatoreDi(evento.origineCollegamento);
   // le nostre squadre collegate da proporre, se chi organizza ce lo lascia fare
   const collegateProponibili =
-    organizzatore && evento.origineInvitaAltri && admin
+    organizzatore && evento.origineInvitaAltri && puo(me, 'calendario.inviti')
       ? (
           await prisma.collegamentoSquadra.findMany({
             where: { stato: 'ATTIVO', id: { not: evento.origineCollegamentoId ?? undefined } },
@@ -850,7 +826,9 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
   // di questa**. Il book lo scrive chi ci va, e spesso lo finisce la sera
   // prima; il link di una squadra ospite lo rimanda chi si sente dire che non
   // è arrivato. Farglielo chiedere a qualcun altro è un giro che fa solo tardi.
-  const inMano = tieneInMano(me, evento.referenti);
+  const inMano = tieneInMano(me, evento.referenti, 'calendario.condividi');
+  const faAppello = tieneInMano(me, evento.referenti, 'calendario.appello');
+  const gestisceAllegati = tieneInMano(me, evento.referenti, 'calendario.allegati');
   const allegati = evento.allegati.map((a) => ({
     id: a.id,
     titolo: a.titolo,
@@ -873,7 +851,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
 
   // Le tipologie segnate come riunione: se non ce n'è nessuna il pulsante non
   // compare, invece di aprire un modulo che non può funzionare.
-  const tipiRiunione = tl
+  const tipiRiunione = puo(me, 'calendario.riunioni')
     ? await prisma.tipoAttivita.findMany({
         where: { riunione: true, attivo: true },
         orderBy: { ordine: 'asc' },
@@ -1297,7 +1275,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                 </span>
               </Badge>
             ) : (
-              inMano && iniziata && <Badge tono="warn">Appello da fare</Badge>
+              faAppello && iniziata && <Badge tono="warn">Appello da fare</Badge>
             )}
 
             {/* quanto manca per decidere: una data costringe a fare il conto a
@@ -1315,7 +1293,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                 calendario: lì si decide, non si corregge. */}
             {/* di un'altra squadra, titolo e luoghi li decide lei: al team
                 leader qui non resta niente da sistemare */}
-            {(admin || (tl && !organizzatore)) && (
+            {(gestisce || (puo(me, 'calendario.logistica') && !organizzatore)) && (
               <BottoneModale
                 etichetta={admin ? 'Modifica' : 'Luoghi e titolo'}
                 icona="modifica"
@@ -1350,7 +1328,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                     fondo alla sua modifica: fra i cambi di stato stava accanto
                     a gesti di tutti i giorni, e non è un passo indietro ma una
                     cancellazione. Solo l'admin, e con conferma. */}
-                {admin && (
+                {puo(me, 'calendario.elimina') && (
                   <div className="mt-6 flex items-center justify-between gap-3 border-t border-line pt-4">
                     <p className="text-xs text-muted">
                       Cancella l’attività con tutte le adesioni raccolte. Non si torna indietro.
@@ -1368,7 +1346,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
             {/* Da una gara si decide di vedersi per prepararla: è così che
                 succede, e il titolo arriva già scritto perché è quello che uno
                 scriverebbe comunque. */}
-            {tl && tipiRiunione.length > 0 && (
+            {puo(me, 'calendario.riunioni') && tipiRiunione.length > 0 && (
               <BottoneModale
                 etichetta="Organizza una riunione"
                 icona="calendario"
@@ -1432,7 +1410,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
           aggiornataIl={evento.origineAggiornataIl}
           collegata={evento.origineCollegamento?.stato === 'ATTIVO'}
           invitata={evento.status === 'INVITATA'}
-          admin={admin}
+          admin={puo(me, 'calendario.inviti')}
           tipologie={tipologie.filter((t) => t.attivo !== false)}
           listino={listino}
           stagioneId={evento.stagioneId}
@@ -1460,7 +1438,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
             {evento.fine
               ? `Fino ${piuGiorni ? 'a ' + fmtDateTime(finestra.a) : 'alle ' + fmtTime(finestra.a)}.`
               : 'Fino a fine giornata.'}
-            {inMano && ' L’appello resta aperto finché non lo chiudi.'}
+            {faAppello && ' L’appello resta aperto finché non lo chiudi.'}
           </span>
         </div>
       )}
@@ -1488,16 +1466,18 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                   {daAppello.filter((r) => r.presente).length}/{daAppello.length}
                 </span>{' '}
                 presenti):{' '}
-                {admin ? 'concludi l’attività.' : 'manca solo che un admin concluda l’attività.'}
+                {puo(me, 'calendario.stato')
+                  ? 'concludi l’attività.'
+                  : 'manca solo che qualcuno la concluda.'}
               </>
-            ) : inMano ? (
+            ) : faAppello ? (
               'La giornata è finita: fai l’appello per chiuderla.'
             ) : (
               'La giornata è finita: manca solo che venga chiusa.'
             )}
           </span>
           {/* il gesto che manca, dentro al messaggio che lo chiede */}
-          {admin && evento.status === 'RILASCIATA' && (
+          {puo(me, 'calendario.stato') && evento.status === 'RILASCIATA' && (
             <ConcludiEvento
               id={evento.id}
               titolo={evento.titolo}
@@ -1533,7 +1513,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
           {/* Il rilascio sta dentro al messaggio che dice che è una bozza: è
               la prima cosa che si legge aprendola, ed è lì che viene da farlo.
               In fondo alla pagina, dove stava, non c'è più. */}
-          {admin && evento.status === 'CREATA' && (
+          {puo(me, 'calendario.rilascia') && evento.status === 'CREATA' && (
             <div className="ml-auto">
               <AzioniEvento
                 id={evento.id}
@@ -1919,7 +1899,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                       — rilasciarla, concluderla, annullarla — e prima stavano
                       nelle card dell'elenco, dove si premevano di sfuggita
                       passando. Qui si arriva dopo averla letta. */}
-                  {admin && evento.status !== 'INVITATA' && (
+                  {puo(me, 'calendario.stato') && evento.status !== 'INVITATA' && (
                     <AzioniEvento
                       id={evento.id}
                       titolo={evento.titolo}
@@ -1950,7 +1930,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
           {!bozza && (
             <ViaggiEvento
               evento={evento}
-              me={{ id: me.id, admin }}
+              me={{ id: me.id, admin: gestisce }}
               miaRisposta={mio?.status ?? null}
             />
           )}
@@ -1970,7 +1950,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                 nome: c.nome,
                 collegata: c.collegamento?.stato === 'ATTIVO',
               }))}
-              puoGestire={tl}
+              puoGestire={puo(me, 'calendario.ospiti')}
               puoCondividere={inMano}
             />
           )}
@@ -1982,7 +1962,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
           <AllegatiEvento
             eventId={evento.id}
             allegati={allegati}
-            puoGestire={inMano}
+            puoGestire={gestisceAllegati}
             conOspiti={evento.ospiti.length > 0}
           />
 
@@ -2000,7 +1980,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
               apre se serve. Agli altri resta com'è. */}
           {!bozza && (
           <Ripiegabile
-            chiuso={inMano && terminata && iniziata}
+            chiuso={faAppello && terminata && iniziata}
             titolo={`Risposte, quote e assicurazioni · ${evento.rsvps.length}`}
           >
           <div id="partecipanti" className="scroll-mt-24">
@@ -2103,7 +2083,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                                 {/* il certificato: chi organizza lo vede su tutti,
                                     ognuno sul suo. Solo per chi ha detto «ci sono» o
                                     «forse»: chi non viene non deve niente */}
-                                {(tl || admin || r.userId === me.id) &&
+                                {(puo(me, 'calendario.coperture') || tl || r.userId === me.id) &&
                                   r.status !== 'ASSENTE' &&
                                   (() => {
                                     const c = certificatoPer(r);
@@ -2122,7 +2102,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                                       <Badge tono="danger">senza certificato · non partecipa</Badge>
                                     );
                                   })()}
-                                {(tl || admin || r.userId === me.id) &&
+                                {(puo(me, 'calendario.coperture') || tl || r.userId === me.id) &&
                                   r.noleggio &&
                                   (r.noleggio === 'CONFERMATO' ? (
                                     <Badge tono="info">kit a noleggio</Badge>
@@ -2422,7 +2402,6 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                                   )}
 
 
-
                                 {(['TITOLARE', 'TOC', 'RISERVA', 'NON_ASSEGNATO'] as const).map((a) => (
 
                                   <AzioneBottone
@@ -2497,7 +2476,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
           <Debriefing
             eventId={evento.id}
             debriefing={evento.debriefing}
-            scrive={tl}
+            scrive={puo(me, 'debriefing.scrivi')}
             // prima che cominci non c'è niente da raccontare
             passata={evento.inizio <= new Date()}
           />
@@ -2516,7 +2495,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
             mioMiPiace={mioMiPiace != null}
             ioSono={me.id}
             chiSono={comeChiamare(me, { incarico: false, diSquadra: true }).nome}
-            puoModerare={admin || puoModerareChat(me.roles)}
+            puoModerare={puo(me, 'chat.modera')}
           />
           )}
 
@@ -2545,7 +2524,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
               persone su schede che nessuno chiude più. E anche in corso
               restano chiusi, da aprire con la freccia: si guardano quando
               servono, non a chiunque passi sopra il telefono del TL. */}
-          {tl && inCorso && daAppello.length > 0 && (
+          {puo(me, 'calendario.ice') && inCorso && daAppello.length > 0 && (
             <details className="card group">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-2 marker:content-none [&::-webkit-details-marker]:hidden">
                 <span className="titolo-sezione">ICE · chi c’è · {daAppello.length}</span>
@@ -2583,7 +2562,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
             </details>
           )}
 
-          {(tl || admin) && evento.kitNoleggio !== null && (
+          {puo(me, 'calendario.noleggi') && evento.kitNoleggio !== null && (
             <PannelloNoleggi
               kit={evento.kitNoleggio}
               prezzo={prezzoKit}
@@ -2776,7 +2755,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
           {/* l'appello si fa dal ritrovo in poi, e resta finché non lo si
               chiude: prima non c'è ancora nessuno da spuntare. Lo fa chi
               tiene in mano l'attività: admin, team leader e i suoi referenti */}
-          {inMano && iniziata && (
+          {faAppello && iniziata && (
             <>
               <div className="card">
                 <div className="mb-3 flex items-center justify-between gap-2">
@@ -2965,15 +2944,14 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                         {evento.appelloIl ? 'Aggiorna l’appello' : 'Salva l’appello'}
                       </Invia>
                       <p className="text-[11px] text-muted">
-                        {admin
+                        {puo(me, 'calendario.stato')
                           ? 'L’attività la chiudi tu, in fondo alla pagina, quando la giornata è finita davvero.'
-                          : 'L’attività la chiude un admin, quando la giornata è finita davvero.'}
+                          : 'L’attività la chiude chi gestisce il calendario, quando la giornata è finita davvero.'}
                       </p>
                     </>
                   )}
                 </FormAzione>
               </div>
-
 
             </>
           )}

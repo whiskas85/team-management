@@ -10,13 +10,35 @@ datasource db {
 // ---------------------------------------------------------------- ruoli e stati
 
 /// Un operatore può avere più ruoli contemporaneamente (es. ATLETA + TL).
-enum Role {
-  ADMIN // gestisce tutto
-  AMMINISTRAZIONE // iscrizioni, certificati medici, tessere FIGT
-  SEGRETERIA // pagamenti e quote
-  TL // team leader: schiera titolari e riserve negli eventi
-  MODERATORE // tiene pulite le conversazioni: legge le segnalazioni e cancella
-  ATLETA // membro effettivo della squadra
+/// Un ruolo: un nome e l'elenco delle azioni che permette (src/lib/permessi.ts).
+/// Quelli di fabbrica hanno una `chiave` (ADMIN, SEGRETERIA…) e si possono
+/// riportare alle impostazioni di partenza; l'Admin può sempre tutto.
+model Ruolo {
+  id           String          @id @default(cuid())
+  chiave       String?         @unique
+  nome         String          @unique
+  descrizione  String?
+  tono         String          @default("neutro")
+  permessi     String[]        @default([])
+  ordine       Int             @default(100)
+  creatoIl     DateTime        @default(now())
+  aggiornatoIl DateTime        @updatedAt
+  persone      User[]          @relation("RuoliPersona")
+  modifiche    ModificaRuolo[]
+}
+
+/// Il registro delle modifiche ai ruoli: chi, quando, cosa.
+model ModificaRuolo {
+  id        String   @id @default(cuid())
+  ruoloId   String?
+  ruolo     Ruolo?   @relation(fields: [ruoloId], references: [id], onDelete: SetNull)
+  nomeRuolo String
+  chiId     String?
+  chi       User?    @relation("ModificheRuoli", fields: [chiId], references: [id], onDelete: SetNull)
+  quando    DateTime @default(now())
+  cosa      String
+
+  @@index([quando])
 }
 
 /// Percorso di un operatore, dal primo contatto all'ingresso in squadra.
@@ -193,7 +215,8 @@ model User {
   /// Come essere pagati: IBAN, PayPal, Satispay… Senza cassa: sono della persona.
   metodiPersonali      MetodoPersonale[]
   movimentiRicevuti    MovimentoCassa[]  @relation("BeneficiarioMovimento")
-  roles                Role[]         @default([])
+  ruoli                Ruolo[]        @relation("RuoliPersona")
+  modificheRuoli       ModificaRuolo[] @relation("ModificheRuoli")
   stato                StatoOperatore @default(NUOVO)
   createdAt            DateTime       @default(now())
   updatedAt            DateTime       @updatedAt

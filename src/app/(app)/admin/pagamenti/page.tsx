@@ -1,3 +1,4 @@
+import { puo } from '@/lib/permessi';
 import Link from 'next/link';
 import { AnnullaSegnalazione } from '@/components/AnnullaSegnalazione';
 import { AnnullaIncasso } from '@/components/AnnullaIncasso';
@@ -8,7 +9,7 @@ import type { Prisma } from '@prisma/client';
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { elencoOperatori } from '@/lib/query';
-import { isAdmin, puoGestirePagamenti, tonoPagamento } from '@/lib/domain';
+import { tonoPagamento } from '@/lib/domain';
 import { fmtDate, fmtEuro, inputDate, nomeCompleto, umanizza } from '@/lib/format';
 import { Badge, Campo, Elenco, Intestazione, Statistica, Vuoto } from '@/components/ui';
 import { Conferma, Fisarmonica, FormAzione } from '@/components/Form';
@@ -59,7 +60,7 @@ export default async function AdminPagamentiPage({
 }: {
   searchParams: Promise<{ filtro?: string; tipo?: string }>;
 }) {
-  const utente = await requirePermesso(puoGestirePagamenti);
+  const utente = await requirePermesso('pagamenti.gestisci');
   const sp = await searchParams;
 
   // senza un filtro scelto si apre su ciò che va gestito, se c'è qualcosa:
@@ -279,7 +280,7 @@ export default async function AdminPagamentiPage({
 
       <OspitiInCassa cassaId={null} />
       {/* quanto paghiamo alle altre squadre: prezzo d'acquisto, solo l'admin */}
-      {isAdmin(utente.roles) && <PagamentiAdAltreSquadre />}
+      {puo(utente, 'pagamenti.squadre') && <PagamentiAdAltreSquadre />}
       <CreditiCassa cassaId={null} persone={operatori} metodi={metodi} />
 
       {daConfermare > 0 && filtro !== 'dagestire' && (

@@ -1,6 +1,7 @@
+import { puo } from '@/lib/permessi';
 import Link from 'next/link';
 import { requireUser } from '@/lib/auth';
-import { isAdmin } from '@/lib/domain';
+
 import { prisma } from '@/lib/db';
 import { fmtDateTime } from '@/lib/format';
 import {
@@ -60,7 +61,7 @@ export default async function SondaggiPage({
   // I sondaggi rivolti a me, e quelli che ho aperto io per altri: chi fa una
   // domanda ai nuovi non è un nuovo, ma il suo sondaggio lo deve ritrovare.
   // L'admin li vede tutti, anche quelli per altri aperti da altri.
-  const admin = isAdmin(me.roles);
+  const admin = puo(me, 'sondaggi.gestisci');
   const perMe = (s: (typeof tutti)[number]) => loRiguarda(s.destinatari, me.stato);
   const miei = tutti.filter((s) => perMe(s) || s.creatoDaId === me.id || admin);
   const elenco = miei.filter((s) => (storico ? !eAperto(s) : eAperto(s)));
@@ -160,7 +161,7 @@ export default async function SondaggiPage({
         azioni={
           <>
             <ScegliVista viste={VISTE} attuale={storico ? 'storico' : 'correnti'} />
-            {puoFareSondaggi(me.roles) && (
+            {puoFareSondaggi(me) && (
               <BottoneModale
                 etichetta="Nuovo sondaggio"
                 icona="aggiungi"

@@ -1,10 +1,9 @@
 'use server';
 
+import { puo } from '@/lib/permessi';
 import { revalidatePath } from 'next/cache';
-import type { Role } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { isAdmin, puoGestirePagamenti } from '@/lib/domain';
 import { puoGestireCassa } from '@/lib/casse';
 import { bool, data, str, strOpt, type StatoForm } from '@/lib/form';
 import { eliminaAllegato, salvaAllegato } from '@/lib/storage';
@@ -19,9 +18,9 @@ import { avvisaPagamentoSegnalato } from '@/lib/avviso-pagamento';
  * arrivano i soldi del corso è di Mario, e deve poterlo cambiare lui senza
  * chiederlo a nessuno. Solo della sua, però: le casse degli altri no.
  */
-async function puoGestireMetodi(me: { id: string; roles: Role[] }, cassaId: string | null) {
-  if (!cassaId) return isAdmin(me.roles);
-  return puoGestirePagamenti(me.roles) || (await puoGestireCassa(me, cassaId));
+async function puoGestireMetodi(me: { id: string; permessi: readonly string[] }, cassaId: string | null) {
+  if (!cassaId) return puo(me, 'metodi.club');
+  return puo(me, 'casse.metodi') || (await puoGestireCassa(me, cassaId));
 }
 
 function aggiorna() {

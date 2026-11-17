@@ -5,6 +5,40 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.68.0 — 17 novembre 2026
+
+### Nuovo
+
+- **Ruoli configurabili, azione per azione.** Sistema → Ruoli non è più una
+  tabella da leggere: ogni ruolo è un elenco di azioni prese da un albero che
+  segue le pagine del gestionale (Calendario e attività, Persone, Certificati,
+  Pagamenti e casse, Comunicazione, Squadra, Sistema), con una casella per
+  azione — più di 80.
+  - Alcune azioni hanno tre livelli: **No**, **Solo le sue** (per esempio
+    l'appello delle attività di cui si è referenti) e **Su tutto**.
+  - **Nuovo ruolo**, da zero o come copia di un altro; i ruoli creati si
+    eliminano.
+  - I **ruoli di fabbrica** (Amministrazione, Segreteria, Team Leader,
+    Moderatore, Atleta) si modificano e si riportano com'erano con
+    «Ripristina le impostazioni di fabbrica»; non si eliminano.
+  - **Admin** può sempre tutto: non si modifica, e resta sempre almeno un Admin.
+  - **Chi può cosa**: le azioni contro i ruoli in una tabella. **Registro**:
+    ogni modifica, con chi e quando.
+  - Un ruolo che dà più poteri di quelli che si hanno lo assegna solo un Admin.
+- **Vedi come.** Dalla scheda di una persona, «Vedi come …» mostra l'app come
+  la vede lei: menu, pagine, pulsanti. Una fascia in cima lo ricorda; quello
+  che si fa resta a nome proprio, e guardando non si segna niente come letto a
+  nome suo. «Torna a te» la chiude.
+
+### Cambiato
+
+- I sei ruoli di prima diventano i ruoli di fabbrica, con esattamente gli
+  stessi permessi: per nessuno cambia niente finché non si modifica un ruolo
+  (verificato pagina per pagina, ruolo per ruolo).
+- Gli assistenti (MCP) ricevono l'elenco delle azioni permesse; le app
+  collegate continuano a ricevere i ruoli di fabbrica con la loro chiave
+  (ADMIN, TL, ATLETA…) e quelli nuovi col nome.
+
 ## 3.67.0 — 6 novembre 2026
 
 ### Corretto

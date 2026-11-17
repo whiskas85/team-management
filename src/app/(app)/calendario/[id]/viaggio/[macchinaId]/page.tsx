@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { isAdmin } from '@/lib/domain';
+
 import { fmtDateTime, fmtEuro, fmtTime, inputDateTime, nomeCompleto } from '@/lib/format';
 import {
   arrivoSuggerito,

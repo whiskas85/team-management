@@ -19,7 +19,7 @@ export default async function StatutoPage() {
   if (!puoLeggere('STATUTO', me.stato)) redirect('/dashboard?errore=permessi');
 
   const documento = (await documentoDa('statuto')) as DocumentoLetto | null;
-  const scrive = puoScrivere(me.roles);
+  const scrive = puoScrivere(me);
 
   if (!documento) {
     return (

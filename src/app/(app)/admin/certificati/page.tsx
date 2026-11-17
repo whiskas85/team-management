@@ -1,15 +1,11 @@
+import { puo } from '@/lib/permessi';
+import { soloAtleti } from '@/lib/ruoli';
 import Link from 'next/link';
 import type { StatoOperatore } from '@prisma/client';
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { elencoOperatori } from '@/lib/query';
-import {
-  GIORNI_PREAVVISO_SCADENZA,
-  isAdmin,
-  puoAmministrare,
-  statoEffettivo,
-  tonoCertificato,
-} from '@/lib/domain';
+import { GIORNI_PREAVVISO_SCADENZA, statoEffettivo, tonoCertificato } from '@/lib/domain';
 import { fmtDate, giorniA, inputDate, nomeCompleto, umanizza } from '@/lib/format';
 import { Badge, Campo, Elenco, Intestazione, Vuoto } from '@/components/ui';
 import { FormAzione } from '@/components/Form';
@@ -83,7 +79,7 @@ export default async function CertificatiPage({
 }: {
   searchParams: Promise<{ filtro?: string; scheda?: string; canale?: string; q?: string }>;
 }) {
-  const me = await requirePermesso(puoAmministrare);
+  const me = await requirePermesso('certificati.gestisci');
   const sp = await searchParams;
 
   // tre schede: i certificati, le email automatiche, i messaggi WhatsApp
@@ -91,7 +87,7 @@ export default async function CertificatiPage({
   const schede = [
     { chiave: 'certificati', titolo: 'Certificati' },
     { chiave: 'mail', titolo: 'Mail' },
-    ...(isAdmin(me.roles) ? [{ chiave: 'whatsapp', titolo: 'WhatsApp' }] : []),
+    ...(puo(me, 'certificati.whatsapp') ? [{ chiave: 'whatsapp', titolo: 'WhatsApp' }] : []),
     { chiave: 'log', titolo: 'Log' },
   ];
   const scheda = schede.some((x) => x.chiave === sp.scheda) ? sp.scheda! : 'certificati';
@@ -134,7 +130,7 @@ export default async function CertificatiPage({
   // saltare ogni volta (è la regola di `devePortareCertificato`).
   const senzaCertificato = {
     stato: { in: ['SQUADRA', 'SOSPESO'] as StatoOperatore[] },
-    roles: { has: 'ATLETA' as const },
+    ...soloAtleti,
     certificates: { none: {} },
   };
 

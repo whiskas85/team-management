@@ -1,6 +1,7 @@
-import type { Role, StatoOperatore, TipoDocumento } from '@prisma/client';
+import type { StatoOperatore, TipoDocumento } from '@prisma/client';
+import { puo } from './permessi';
 import { prisma } from './db';
-import { puoScrivereDocumenti, vedeAttivitaSquadra } from './domain';
+import { vedeAttivitaSquadra } from './domain';
 import { SLUG_REGOLAMENTO } from './mercatino';
 
 /**
@@ -38,7 +39,7 @@ export const puoLeggere = (tipo: TipoDocumento, stato: StatoOperatore) =>
   tipo === 'REGOLAMENTO' || vedeAttivitaSquadra(stato);
 
 /** Chi può scriverla: comando, amministrazione, segreteria — per entrambe. */
-export const puoScrivere = (roles: Role[]) => puoScrivereDocumenti(roles);
+export const puoScrivere = (me: { permessi: readonly string[] }) => puo(me, 'documenti.scrivi');
 
 export const elencoDocumenti = (tipo: TipoDocumento) =>
   prisma.documento.findMany({

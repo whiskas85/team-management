@@ -1,5 +1,4 @@
 import { requirePermesso } from '@/lib/auth';
-import { isAdmin } from '@/lib/domain';
 import { prisma } from '@/lib/db';
 import { Intestazione } from '@/components/ui';
 import { FormAzione } from '@/components/Form';
@@ -16,7 +15,7 @@ export const dynamic = 'force-dynamic';
  * in sola lettura. Svuotato, torna il testo di serie.
  */
 export default async function InfoPolizzaPage() {
-  await requirePermesso(isAdmin);
+  await requirePermesso('assicurazioni.info');
   const imp = await prisma.impostazioni.findUnique({
     where: { id: 'app' },
     select: { infoPolizzaProva: true },

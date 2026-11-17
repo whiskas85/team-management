@@ -2,7 +2,6 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { isAdmin } from '@/lib/domain';
 import { fmtDateTime } from '@/lib/format';
 import { Intestazione } from '@/components/ui';
 import { Mappa } from '@/components/Mappa';
@@ -14,7 +13,7 @@ import { eliminaCampo, salvaCampo } from '@/actions/campi';
 import { BottoneElimina } from '@/components/CardRiga';
 
 export default async function CampoPage({ params }: { params: Promise<{ id: string }> }) {
-  await requirePermesso(isAdmin);
+  await requirePermesso('squadra.campi');
   const { id } = await params;
 
   // oltre alle attive teniamo quella già collegata, anche se disattivata:

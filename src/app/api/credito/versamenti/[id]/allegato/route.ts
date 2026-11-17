@@ -1,8 +1,8 @@
+import { puo } from '@/lib/permessi';
 import { readFile } from 'fs/promises';
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { puoGestirePagamenti } from '@/lib/domain';
 import { puoGestireCassa } from '@/lib/casse';
 import { percorsoAssoluto } from '@/lib/storage';
 
@@ -22,10 +22,10 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     select: { userId: true, cassaId: true, allegatoPath: true, allegatoNome: true, allegatoTipo: true },
   });
   if (!p?.allegatoPath) return new NextResponse('Nessun allegato', { status: 404 });
-  const puo =
+  const permesso =
     p.userId === me.id ||
-    (p.cassaId ? await puoGestireCassa(me, p.cassaId) : puoGestirePagamenti(me.roles));
-  if (!puo) return new NextResponse('Non autorizzato', { status: 403 });
+    (p.cassaId ? await puoGestireCassa(me, p.cassaId) : puo(me, 'pagamenti.gestisci'));
+  if (!permesso) return new NextResponse('Non autorizzato', { status: 403 });
   try {
     const dati = await readFile(percorsoAssoluto(p.allegatoPath));
     return new NextResponse(new Uint8Array(dati), {

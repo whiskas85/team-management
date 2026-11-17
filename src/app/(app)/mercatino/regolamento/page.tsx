@@ -21,7 +21,7 @@ const SLUG = 'mercatino';
 export default async function RegolamentoMercatinoPage() {
   const me = await requireUser();
   const documento = (await documentoDa(SLUG)) as (DocumentoLetto & { tipo: string }) | null;
-  const scrive = puoScrivere(me.roles);
+  const scrive = puoScrivere(me);
 
   if (!documento) {
     return (

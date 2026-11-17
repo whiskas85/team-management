@@ -1,10 +1,10 @@
 'use server';
 
+import { puo } from '@/lib/permessi';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { isAdmin } from '@/lib/domain';
 import type { StatoForm } from '@/lib/form';
 import { salvaMiaSquadra, salvaTemaSquadra } from './mia-squadra';
 import { salvaCampo } from './campi';
@@ -42,7 +42,7 @@ export async function passoCampo(prev: StatoForm, fd: FormData): Promise<StatoFo
  */
 export async function concludiConfigurazione(): Promise<void> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) redirect('/dashboard');
+  if (!puo(me, 'squadra.configura')) redirect('/dashboard');
   await prisma.miaSquadra.upsert({
     where: { id: 'mia' },
     create: { id: 'mia', configurataIl: new Date() },

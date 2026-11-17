@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { requirePermesso } from '@/lib/auth';
-import { puoAmministrare } from '@/lib/domain';
 import { fmtDate, fmtDateTime } from '@/lib/format';
 import { Badge, Intestazione, Statistica, Vuoto } from '@/components/ui';
 import { elencoAssicurazioni } from '@/lib/elenco-assicurazioni';
@@ -16,7 +15,7 @@ export const dynamic = 'force-dynamic';
  * quando. Le polizze da fare stanno in «Polizze giornaliere»; qui quelle fatte.
  */
 export default async function AssicurazioniPage() {
-  await requirePermesso(puoAmministrare);
+  await requirePermesso('assicurazioni.gestisci');
   const [tutte, info] = await Promise.all([elencoAssicurazioni({}, true, 500), infoPolizza()]);
   const valide = tutte.filter((a) => a.valida).length;
   return (

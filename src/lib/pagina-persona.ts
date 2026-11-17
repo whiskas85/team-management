@@ -1,5 +1,6 @@
-import type { Role, StatoOperatore } from '@prisma/client';
-import { inSquadra, isContatto, puoVedereNuovi } from './domain';
+import { puo } from '@/lib/permessi';
+import type { StatoOperatore } from '@prisma/client';
+import { inSquadra, isContatto } from './domain';
 
 /**
  * La pagina di una persona, se chi guarda la può aprire.
@@ -9,12 +10,12 @@ import { inSquadra, isContatto, puoVedereNuovi } from './domain';
  * resta un nome.
  */
 export function paginaPersona(
-  me: { id: string; stato: StatoOperatore; roles: Role[] },
+  me: { id: string; stato: StatoOperatore; permessi: readonly string[] },
   p: { id: string; stato: StatoOperatore },
 ): string | undefined {
   if (p.id === me.id) return '/profilo';
   if (isContatto(p.stato)) {
-    return puoVedereNuovi(me.roles) ? `/admin/operatori/${p.id}` : undefined;
+    return puo(me, 'nuovi.vedi') ? `/admin/operatori/${p.id}` : undefined;
   }
   return inSquadra(me.stato) && inSquadra(p.stato) ? `/operatori/${p.id}` : undefined;
 }

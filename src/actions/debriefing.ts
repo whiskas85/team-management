@@ -1,9 +1,9 @@
 'use server';
 
+import { puo } from '@/lib/permessi';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { puoSchierare } from '@/lib/domain';
 import { bool, str, strOpt, type StatoForm } from '@/lib/form';
 
 /**
@@ -37,7 +37,7 @@ export async function salvaDebriefing(_prev: StatoForm, fd: FormData): Promise<S
     where: { eventId },
     select: { autoreId: true },
   });
-  if (!puoSchierare(me.roles) && gia?.autoreId !== me.id) {
+  if (!puo(me, 'debriefing.scrivi') && gia?.autoreId !== me.id) {
     return { errore: 'Il debriefing lo scrive chi porta la squadra in campo.' };
   }
 
@@ -69,7 +69,7 @@ export async function eliminaDebriefing(_prev: StatoForm, fd: FormData): Promise
     where: { eventId },
     select: { autoreId: true },
   });
-  if (!puoSchierare(me.roles) && gia?.autoreId !== me.id) {
+  if (!puo(me, 'debriefing.scrivi') && gia?.autoreId !== me.id) {
     return { errore: 'Non è roba tua.' };
   }
   await prisma.debriefing.delete({ where: { eventId } }).catch(() => null);

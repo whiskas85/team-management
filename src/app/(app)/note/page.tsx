@@ -1,7 +1,7 @@
+import { puo } from '@/lib/permessi';
 import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { haIncarichi } from '@/lib/domain';
 import { citabili } from '@/lib/note';
 import { Intestazione, Statistica, Vuoto } from '@/components/ui';
 import { BottoneModale } from '@/components/Modale';
@@ -23,7 +23,7 @@ export default async function NotePage({
   searchParams: Promise<{ q?: string }>;
 }) {
   const me = await requireUser();
-  if (!haIncarichi(me.roles)) redirect('/dashboard?errore=permessi');
+  if (!puo(me, 'persone.note')) redirect('/dashboard?errore=permessi');
 
   const { q } = await searchParams;
   const cerca = (q ?? '').trim();

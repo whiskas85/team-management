@@ -3,7 +3,6 @@ import type { ScatenanteMessaggio } from '@prisma/client';
 import { CodaWhatsapp, ModelliWhatsapp } from '@/components/ModelliWhatsapp';
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { isAdmin } from '@/lib/domain';
 import { fmtDateTime } from '@/lib/format';
 import { SCATENANTI } from '@/lib/messaggi';
 import { gruppiWhatsapp, statoPonte, statoRubrica } from '@/lib/whatsapp';
@@ -44,7 +43,7 @@ const ORDINE: ScatenanteMessaggio[] = ['COMPLEANNO', 'PROMEMORIA_ATTIVITA', 'QUO
  * un messaggio sbagliato non si corregge dopo, è già sul telefono di qualcuno.
  */
 export default async function MessaggiPage() {
-  const me = await requirePermesso(isAdmin);
+  const me = await requirePermesso('messaggi.whatsapp');
 
   const [ponte, collegamento, modelli, coda, ultimi, rubrica] = await Promise.all([
     statoPonte(),

@@ -19,3 +19,8 @@ Indicazioni fisse di chi gestisce il gestionale: valgono per ogni modifica.
   (anteprima e invio). Così riapplicarla non accumula intestazioni.
 - **Gli errori dei moduli si vedono:** `FormAzione` porta l'errore in vista;
   un modulo che «non salva» senza dire perché è un bug.
+- **I permessi si chiedono per azione, mai per ruolo.** Ogni cosa che si può
+  fare o vedere ha una chiave nel catalogo `src/lib/permessi.ts` (area →
+  pagina → azione); il codice controlla `puo(me, 'pagamenti.gestisci')`,
+  `puoSu(...)` per «solo le sue», `chiPuo(...)` nei filtri Prisma. Una
+  funzione nuova porta la sua azione nel catalogo, con i preset di fabbrica.

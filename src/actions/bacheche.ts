@@ -1,5 +1,7 @@
 'use server';
 
+import { staGuardando } from '@/lib/auth';
+import { RUOLI_PER_PERMESSI, conPermessi } from '@/lib/ruoli';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import type { PubblicoBacheca } from '@prisma/client';
@@ -64,10 +66,10 @@ async function citabiliIn(b: NonNullable<Awaited<ReturnType<typeof bachecaPer>>>
     citabili(),
     prisma.user.findMany({
       where: { stato: { not: 'DISABILITATO' } },
-      select: { id: true, stato: true, roles: true },
+      select: { id: true, stato: true, ruoli: RUOLI_PER_PERMESSI },
     }),
   ]);
-  const chiVede = new Set(utenti.filter((u) => vedeBacheca(b, u)).map((u) => u.id));
+  const chiVede = new Set(utenti.map(conPermessi).filter((u) => vedeBacheca(b, u)).map((u) => u.id));
   return persone.filter((p) => chiVede.has(p.id));
 }
 
@@ -86,7 +88,7 @@ const idScelti = (fd: FormData, k: string) => [
  */
 export async function salvaBacheca(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoCreareBacheche(me.roles)) return { errore: 'Le bacheche le crea l’admin.' };
+  if (!puoCreareBacheche(me)) return { errore: 'Le bacheche le crea l’admin.' };
 
   const id = strOpt(fd, 'id');
   const nome = str(fd, 'nome');
@@ -151,7 +153,7 @@ export async function salvaBacheca(_prev: StatoForm, fd: FormData): Promise<Stat
 
 export async function eliminaBacheca(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoCreareBacheche(me.roles)) return { errore: 'Le bacheche le elimina l’admin.' };
+  if (!puoCreareBacheche(me)) return { errore: 'Le bacheche le elimina l’admin.' };
 
   const id = str(fd, 'id');
   const b = await prisma.bacheca.findUnique({
@@ -615,6 +617,8 @@ export async function eliminaAllegatoBacheca(_prev: StatoForm, fd: FormData): Pr
  * niente.
  */
 export async function segnaBachecaLetta(bachecaId: string): Promise<void> {
+  // guardando l'app come un altro non si segna niente: né a lui né a sé
+  if (await staGuardando()) return;
   const me = await requireUser();
   const fatto = await prisma.consegnaBacheca.updateMany({
     where: {

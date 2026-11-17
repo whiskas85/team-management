@@ -1,10 +1,11 @@
+import { puo } from '@/lib/permessi';
 import { readFile } from 'fs/promises';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { genereAllegato } from '@/lib/allegati';
-import { isAdmin, vedeAttivitaSquadra } from '@/lib/domain';
+import { vedeAttivitaSquadra } from '@/lib/domain';
 import { fmtDateTime, nomeCompleto } from '@/lib/format';
 import { percorsoAssoluto } from '@/lib/storage';
 import { Intestazione } from '@/components/ui';
@@ -39,7 +40,7 @@ export default async function PaginaAllegato({
   if (!allegato || allegato.eventId !== id) notFound();
 
   const e = allegato.event;
-  const admin = isAdmin(me.roles);
+  const admin = puo(me, 'calendario.bozze');
   if ((e.status === 'CREATA' || e.status === 'INVITATA') && !admin) notFound();
 
   const partecipo =

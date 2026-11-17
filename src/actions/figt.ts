@@ -1,9 +1,9 @@
 'use server';
 
+import { puo } from '@/lib/permessi';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { hashPassword, requireUser } from '@/lib/auth';
-import { isAdmin, puoAmministrare } from '@/lib/domain';
 import { cifra, decifra } from '@/lib/segreti';
 import {
   abbina,
@@ -37,7 +37,7 @@ function aggiorna() {
  */
 export async function salvaCredenzialiFigt(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin configura il portale federale.' };
+  if (!puo(me, 'tessere.portale')) return { errore: 'Solo l’admin configura il portale federale.' };
 
   const login = str(fd, 'login');
   // riscritta per cambiarla; vuota, resta quella già salvata
@@ -84,7 +84,7 @@ export async function salvaCredenzialiFigt(_prev: StatoForm, fd: FormData): Prom
 /** Rilegge le affiliazioni dal portale, col collegamento salvato. */
 export async function aggiornaAffiliazioniFigt(_prev: StatoForm, _fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin configura il portale federale.' };
+  if (!puo(me, 'tessere.portale')) return { errore: 'Solo l’admin configura il portale federale.' };
   const codice = await rileggiAffiliazioni().catch((e: Error) => e);
   if (codice instanceof Error) return { errore: `Il portale non ha risposto: ${codice.message}` };
   aggiorna();
@@ -93,7 +93,7 @@ export async function aggiornaAffiliazioniFigt(_prev: StatoForm, _fd: FormData):
 
 export async function scollegaFigt(_prev: StatoForm, _fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin configura il portale federale.' };
+  if (!puo(me, 'tessere.portale')) return { errore: 'Solo l’admin configura il portale federale.' };
 
   await prisma.credenzialeFigt.deleteMany({ where: { id: 'figt' } });
   aggiorna();
@@ -127,7 +127,7 @@ async function credenziali(fd: FormData): Promise<CredenzialiFigt | null> {
  */
 export async function importaTessereFigt(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoAmministrare(me.roles)) return { errore: 'Non hai i permessi per gestire le tessere.' };
+  if (!puo(me, 'tessere.gestisci')) return { errore: 'Non hai i permessi per gestire le tessere.' };
 
   const anno = intOpt(fd, 'anno') ?? new Date().getFullYear();
 
@@ -245,7 +245,7 @@ export async function importaTessereFigt(_prev: StatoForm, fd: FormData): Promis
  */
 export async function collegaTessera(numero: string, userId: string): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoAmministrare(me.roles)) return { errore: 'Non hai i permessi per gestire le tessere.' };
+  if (!puo(me, 'tessere.gestisci')) return { errore: 'Non hai i permessi per gestire le tessere.' };
 
   const riga = await prisma.tesseramentoImportato.findUnique({ where: { numero } });
   if (!riga) return { errore: 'Tesseramento non trovato.' };
@@ -289,7 +289,7 @@ export async function collegaTessera(numero: string, userId: string): Promise<St
  */
 export async function proponiAbbinamenti(_prev: StatoForm, _fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoAmministrare(me.roles)) return { errore: 'Non hai i permessi per gestire le tessere.' };
+  if (!puo(me, 'tessere.gestisci')) return { errore: 'Non hai i permessi per gestire le tessere.' };
 
   const [orfane, operatori, stagione] = await Promise.all([
     prisma.tesseramentoImportato.findMany({ where: { userId: null } }),
@@ -372,7 +372,7 @@ export async function proponiAbbinamenti(_prev: StatoForm, _fd: FormData): Promi
  */
 export async function associaTessera(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoAmministrare(me.roles)) return { errore: 'Non hai i permessi per gestire le tessere.' };
+  if (!puo(me, 'tessere.gestisci')) return { errore: 'Non hai i permessi per gestire le tessere.' };
 
   const userId = str(fd, 'userId');
   const codice = str(fd, 'codice');
@@ -427,7 +427,7 @@ export async function associaTessera(_prev: StatoForm, fd: FormData): Promise<St
  */
 export async function importaAnagrafiche(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin può importare le anagrafiche.' };
+  if (!puo(me, 'tessere.portale')) return { errore: 'Solo l’admin può importare le anagrafiche.' };
 
   const cred = await credenziali(fd);
   if (!cred) return { errore: 'Il portale federale non è collegato.' };

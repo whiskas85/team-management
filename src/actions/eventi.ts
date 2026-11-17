@@ -1,5 +1,8 @@
 'use server';
 
+import { puo } from '@/lib/permessi';
+import { RUOLI_PER_PERMESSI, soloAtleti } from '@/lib/ruoli';
+
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { diffondiEvento, ritiraEvento, segnalaNumeri } from '@/lib/eventi-condivisi';
@@ -43,13 +46,10 @@ import {
   idoneoAl,
   idoneoPer,
   inRipiego,
-  puoAmministrare,
   finoA,
   scadeCertificatoValido,
   inSquadra,
-  isAdmin,
   occupaPosto,
-  puoSchierare,
   schierato,
   serveCertificato,
   tieneInMano,
@@ -119,8 +119,8 @@ export async function salvaEvento(_prev: StatoForm, fd: FormData): Promise<Stato
   // dire che l'informazione arriva alla squadra il giorno dopo. Quote, posti e
   // destinatari restano a chi gestisce il calendario: lì si decide, non si
   // corregge.
-  const soloLogistica = !isAdmin(me.roles);
-  if (soloLogistica && !puoSchierare(me.roles)) {
+  const soloLogistica = !puo(me, 'calendario.gestisci');
+  if (soloLogistica && !puo(me, 'calendario.logistica')) {
     return { errore: 'Solo l’admin può gestire il calendario.' };
   }
 
@@ -389,7 +389,7 @@ async function salvaReferenti(eventId: string, fd: FormData) {
           where: {
             id: { in: scelti },
             stato: { in: ['SQUADRA', 'SOSPESO'] },
-            roles: { has: 'ATLETA' },
+            ...soloAtleti,
           },
           select: { id: true },
         })
@@ -439,7 +439,7 @@ function descriviAttivita(e: {
 
 export async function rilasciaEvento(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin può rilasciare le attività.' };
+  if (!puo(me, 'calendario.rilascia')) return { errore: 'Non puoi rilasciare le attività.' };
 
   const id = str(fd, 'id');
   const visibilita = enumOpt(fd, 'visibilita', VISIBILITA);
@@ -501,7 +501,7 @@ export async function rilasciaEvento(_prev: StatoForm, fd: FormData): Promise<St
 /** Cambio di stato dai pulsanti della scheda: bozza, conclusa, annullata. */
 export async function cambiaStatoEvento(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin può cambiare lo stato.' };
+  if (!puo(me, 'calendario.stato')) return { errore: 'Non puoi cambiare lo stato delle attività.' };
 
   const id = str(fd, 'id');
   const status = enumOpt(fd, 'status', STATI);
@@ -560,7 +560,7 @@ export async function cambiaStatoEvento(_prev: StatoForm, fd: FormData): Promise
  */
 export async function bloccaIscrizioni(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin può bloccare le iscrizioni.' };
+  if (!puo(me, 'calendario.iscrizioni')) return { errore: 'Non puoi bloccare le iscrizioni.' };
 
   const id = str(fd, 'id');
   const blocca = str(fd, 'blocca') === '1';
@@ -584,7 +584,7 @@ export async function bloccaIscrizioni(_prev: StatoForm, fd: FormData): Promise<
 
 export async function eliminaEvento(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return { errore: 'Solo l’admin può eliminare gli eventi.' };
+  if (!puo(me, 'calendario.elimina')) return { errore: 'Non puoi eliminare le attività.' };
 
   const id = str(fd, 'id');
   // le squadre collegate invitate la tolgono dal loro calendario
@@ -638,7 +638,7 @@ export async function rispondiEvento(_prev: StatoForm, fd: FormData): Promise<St
      * partecipanti resta fuori da questa regola — se qualcuno ce l'ha messo
      * apposta, deve poter dire se viene.
      */
-    if (vedeAttivitaSquadra(me.stato) && !eAtleta(me.roles)) {
+    if (vedeAttivitaSquadra(me.stato) && !eAtleta(me)) {
       return {
         errore:
           'Non sei nel libro atleti: a questa non si segna chi in campo non ci va. Se è un errore, fattelo dire dall’admin.',
@@ -1073,7 +1073,7 @@ async function allineaQuota(eventId: string, userId: string): Promise<number | n
  */
 export async function riallineaQuoteDi(userId: string): Promise<void> {
   const me = await requireUser();
-  if (me.id !== userId && !puoAmministrare(me.roles)) return;
+  if (me.id !== userId && !puo(me, 'nuovi.iscrizioni')) return;
   const rsvps = await prisma.eventRsvp.findMany({
     where: {
       userId,
@@ -1100,7 +1100,7 @@ export async function riallineaQuoteDi(userId: string): Promise<void> {
  */
 export async function riallineaQuoteTipologie(tipoIds?: string[]): Promise<void> {
   const me = await requireUser();
-  if (!isAdmin(me.roles)) return;
+  if (!puo(me, 'squadra.tipologie')) return;
   const eventi = await prisma.event.findMany({
     where: {
       status: 'RILASCIATA',
@@ -1129,8 +1129,8 @@ async function allineaQuoteEvento(eventId: string) {
 /** Schieramento: il TL decide chi è titolare e chi riserva. */
 export async function schiera(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoSchierare(me.roles)) {
-    return { errore: 'Solo un Team Leader può comporre la squadra.' };
+  if (!puo(me, 'calendario.schiera')) {
+    return { errore: 'Non puoi comporre la squadra.' };
   }
 
   const rsvpId = str(fd, 'rsvpId');
@@ -1212,8 +1212,8 @@ export async function schiera(_prev: StatoForm, fd: FormData): Promise<StatoForm
  */
 export async function scambiaTitolare(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoSchierare(me.roles)) {
-    return { errore: 'Solo un Team Leader può comporre la squadra.' };
+  if (!puo(me, 'calendario.schiera')) {
+    return { errore: 'Non puoi comporre la squadra.' };
   }
 
   const [esce, entra] = await Promise.all([
@@ -1315,7 +1315,7 @@ export async function cediQuota(_prev: StatoForm, fd: FormData): Promise<StatoFo
         cognome: true,
         callsign: true,
         stato: true,
-        roles: true,
+        ruoli: RUOLI_PER_PERMESSI,
         certificates: { select: { status: true, scadeIl: true, tipo: true } },
       },
     }),
@@ -1354,7 +1354,7 @@ export async function cediQuota(_prev: StatoForm, fd: FormData): Promise<StatoFo
 
   // chi entra deve poterci andare, con le regole di chi viene aggiunto a mano
   if (!rsvpA || rsvpA.status !== 'PRESENTE') {
-    if (vedeAttivitaSquadra(a.stato) && !eAtleta(a.roles)) {
+    if (vedeAttivitaSquadra(a.stato) && !eAtleta(a)) {
       return { errore: `${a.nome} non è un atleta: in campo non ci va.` };
     }
     const ripiego = await costoRipiego();
@@ -1514,8 +1514,8 @@ export async function cediQuota(_prev: StatoForm, fd: FormData): Promise<StatoFo
  */
 export async function creaRiunione(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoSchierare(me.roles)) {
-    return { errore: 'Le riunioni le organizzano il team leader e l’admin.' };
+  if (!puo(me, 'calendario.riunioni')) {
+    return { errore: 'Non puoi organizzare riunioni.' };
   }
 
   const titolo = str(fd, 'titolo');
@@ -1614,7 +1614,7 @@ export async function registraPresenze(_prev: StatoForm, fd: FormData): Promise<
   if (!evento) return { errore: 'Attività non trovata.' };
   // l'appello lo fa chi tiene in mano l'attività: admin, team leader e i
   // suoi referenti, anche senza un ruolo
-  if (!tieneInMano(me, evento.referenti)) {
+  if (!tieneInMano(me, evento.referenti, 'calendario.appello')) {
     return { errore: 'L’appello lo fanno admin, team leader e i referenti di questa attività.' };
   }
 
@@ -1706,7 +1706,7 @@ export async function registraPresenze(_prev: StatoForm, fd: FormData): Promise<
  */
 export async function iscriviOperatori(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoSchierare(me.roles)) return { errore: 'Non hai i permessi.' };
+  if (!puo(me, 'calendario.schiera')) return { errore: 'Non hai i permessi.' };
 
   const eventId = str(fd, 'eventId');
   const userIds = fd.getAll('userIds').map((v) => v.toString());
@@ -1721,7 +1721,7 @@ export async function iscriviOperatori(_prev: StatoForm, fd: FormData): Promise<
         nome: true,
         cognome: true,
         stato: true,
-        roles: true,
+        ruoli: RUOLI_PER_PERMESSI,
         certificates: { select: { status: true, scadeIl: true, tipo: true } },
       },
     }),
@@ -1739,7 +1739,7 @@ export async function iscriviOperatori(_prev: StatoForm, fd: FormData): Promise<
    * foglio»: questo è «in campo non ci va», e dirlo con le parole dell'altro
    * manderebbe qualcuno a cercare una visita medica che non serve.
    */
-  const nonAtleti = utenti.filter((u) => vedeAttivitaSquadra(u.stato) && !eAtleta(u.roles));
+  const nonAtleti = utenti.filter((u) => vedeAttivitaSquadra(u.stato) && !eAtleta(u));
   if (nonAtleti.length > 0) {
     return {
       errore: `${nonAtleti
@@ -1797,7 +1797,7 @@ export async function iscriviOperatori(_prev: StatoForm, fd: FormData): Promise<
   let prezzoFissato: number | null = null;
   let prezzoCambiato = false;
   if (nuovi.length > 0 && (daDecidere || toccato)) {
-    if (!isAdmin(me.roles)) {
+    if (!puo(me, 'calendario.gestisci')) {
       if (daDecidere) {
         return {
           errore:
@@ -1954,7 +1954,7 @@ export async function iscriviOperatori(_prev: StatoForm, fd: FormData): Promise<
 
 export async function rimuoviPartecipante(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoSchierare(me.roles)) return { errore: 'Non hai i permessi.' };
+  if (!puo(me, 'calendario.schiera')) return { errore: 'Non hai i permessi.' };
 
   /*
    * Chi è già stato spuntato all'appello non si toglie più.
@@ -1987,7 +1987,7 @@ export async function rimuoviPartecipante(_prev: StatoForm, fd: FormData): Promi
 }
 
 /** Chi decide sui kit a noleggio: chi schiera e chi amministra. */
-const decideNoleggi = (roles: Parameters<typeof puoSchierare>[0]) => puoSchierare(roles) || isAdmin(roles);
+const decideNoleggi = (me: { permessi: readonly string[] }) => puo(me, 'calendario.noleggi');
 
 /**
  * Conferma il kit a noleggio chiesto da un nuovo: il prezzo del Tariffario si
@@ -1996,7 +1996,7 @@ const decideNoleggi = (roles: Parameters<typeof puoSchierare>[0]) => puoSchierar
  */
 export async function confermaNoleggio(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!decideNoleggi(me.roles)) return { errore: 'I noleggi li gestisce chi organizza.' };
+  if (!decideNoleggi(me)) return { errore: 'I noleggi li gestisce chi organizza.' };
   const rsvp = await prisma.eventRsvp.findUnique({
     where: { id: str(fd, 'id') },
     include: {
@@ -2044,7 +2044,7 @@ export async function confermaNoleggio(_prev: StatoForm, fd: FormData): Promise<
  */
 export async function rifiutaNoleggio(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!decideNoleggi(me.roles)) return { errore: 'I noleggi li gestisce chi organizza.' };
+  if (!decideNoleggi(me)) return { errore: 'I noleggi li gestisce chi organizza.' };
   const motivo = strOpt(fd, 'motivo');
   if (!motivo) return { errore: 'Scrivi perché rifiuti: lo legge chi l’aveva chiesto.' };
   const rsvp = await prisma.eventRsvp.findUnique({

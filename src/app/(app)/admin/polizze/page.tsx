@@ -1,7 +1,6 @@
 import { Fragment } from 'react';
 import Link from 'next/link';
 import { requirePermesso } from '@/lib/auth';
-import { puoAmministrare } from '@/lib/domain';
 import { fmtDate, fmtDateTime } from '@/lib/format';
 import {
   ETICHETTA_ASSICURAZIONE,
@@ -36,7 +35,7 @@ export const dynamic = 'force-dynamic';
  * perché è quella a decidere se la polizza si può fare.
  */
 export default async function PolizzePage() {
-  await requirePermesso(puoAmministrare);
+  await requirePermesso('assicurazioni.gestisci');
 
   const attivita = await attivitaDaCoprire();
 

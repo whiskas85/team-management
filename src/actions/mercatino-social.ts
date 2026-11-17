@@ -1,9 +1,9 @@
 'use server';
 
+import { puo } from '@/lib/permessi';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
-import { isAdmin } from '@/lib/domain';
 import { filtroBacheca, puoVedereMerchandising, vociCitate } from '@/lib/mercatino';
 import { str, type StatoForm } from '@/lib/form';
 
@@ -25,7 +25,7 @@ const aggiorna = (annuncioId: string) => {
 };
 
 /** L'annuncio, ma solo se chi chiede lo può davvero vedere. */
-async function annuncioVisibile(id: string, me: { id: string; stato: string; roles: string[] }) {
+async function annuncioVisibile(id: string, me: { id: string; stato: string }) {
   const a = await prisma.annuncio.findFirst({
     where: { AND: [filtroBacheca(me.id), { id }] },
     include: { voci: { select: { id: true, maniglia: true } } },
@@ -78,7 +78,7 @@ export async function eliminaCommentoAnnuncio(_prev: StatoForm, fd: FormData): P
   // l'admin, per le cose fuori posto
   const mio = commento.userId === me.id;
   const eSuo = commento.annuncio.venditoreId === me.id;
-  if (!mio && !eSuo && !isAdmin(me.roles)) {
+  if (!mio && !eSuo && !puo(me, 'annunci.ritira')) {
     return { errore: 'Puoi eliminare solo i tuoi commenti.' };
   }
 

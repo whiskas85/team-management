@@ -1,14 +1,13 @@
 'use server';
 
+import { RUOLI_PER_PERMESSI, conPermessi } from '@/lib/ruoli';
+import { puo } from '@/lib/permessi';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { filtroVisibilita } from '@/lib/query';
 import {
   inSquadra,
-  isAdmin,
   isContatto,
-  puoVedereNuovi,
-  puoVedereOperatori,
 } from '@/lib/domain';
 import { fmtDate, nomeCompleto } from '@/lib/format';
 
@@ -47,7 +46,7 @@ export async function cercaOvunque(q: string): Promise<RisultatoRicerca[]> {
   if (testo.length < 2) return [];
 
   const me = await requireUser();
-  const admin = isAdmin(me.roles);
+  const admin = puo(me, 'calendario.bozze');
   const contiene = { contains: testo, mode: 'insensitive' as const };
 
   const [attivita, persone, documenti] = await Promise.all([
@@ -83,8 +82,8 @@ export async function cercaOvunque(q: string): Promise<RisultatoRicerca[]> {
      * dal gestionale non si pesca l'anagrafica della squadra.
      */
     (async () => {
-      const vedeSquadra = inSquadra(me.stato) || puoVedereOperatori(me.roles);
-      const vedeNuovi = puoVedereNuovi(me.roles);
+      const vedeSquadra = inSquadra(me.stato) || puo(me, 'persone.vedi');
+      const vedeNuovi = puo(me, 'nuovi.vedi');
       if (!vedeSquadra && !vedeNuovi) return [];
 
       const stati = [
@@ -101,7 +100,7 @@ export async function cercaOvunque(q: string): Promise<RisultatoRicerca[]> {
         },
         orderBy: [{ cognome: 'asc' }, { nome: 'asc' }],
         take: PER_GRUPPO,
-        select: { id: true, nome: true, cognome: true, callsign: true, stato: true, roles: true },
+        select: { id: true, nome: true, cognome: true, callsign: true, stato: true, ruoli: RUOLI_PER_PERMESSI },
       });
     })(),
 
@@ -119,12 +118,12 @@ export async function cercaOvunque(q: string): Promise<RisultatoRicerca[]> {
 
   const schedaDi = (u: { id: string; stato: string }) =>
     isContatto(u.stato as never)
-      ? puoVedereNuovi(me.roles)
+      ? puo(me, 'nuovi.vedi')
         ? `/admin/operatori/${u.id}`
         : null
       : inSquadra(me.stato) && inSquadra(u.stato as never)
         ? `/operatori/${u.id}`
-        : puoVedereOperatori(me.roles)
+        : puo(me, 'persone.vedi')
           ? `/admin/operatori/${u.id}`
           : null;
 
