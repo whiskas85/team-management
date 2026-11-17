@@ -5,6 +5,15 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.70.1 — 17 novembre 2026
+
+### Cambiato
+
+- **Il gestionale si presenta agli assistenti con nome e logo.** Collegandosi,
+  Claude riceve il nome del gestionale e il logo della squadra (lo stesso
+  dell'app installata), come prevede la versione recente di MCP: se il client
+  li mostra, il connettore ha la sua icona invece di quella generica.
+
 ## 3.70.0 — 17 novembre 2026
 
 ### Nuovo

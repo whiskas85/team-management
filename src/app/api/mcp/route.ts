@@ -30,8 +30,19 @@ export const dynamic = 'force-dynamic';
 
 /** Versione del protocollo che sappiamo parlare. */
 const PROTOCOLLO = '2025-06-18';
+/**
+ * Le versioni che accettiamo se è il client a chiederle: per una porta senza
+ * stato che offre solo strumenti non cambia niente, e con la più recente il
+ * client legge anche le icone.
+ */
+const PROTOCOLLI = ['2025-11-25', '2025-06-18', '2025-03-26'];
 
-type Richiesta = { jsonrpc?: string; id?: string | number | null; method?: string; params?: unknown };
+type Richiesta = {
+  jsonrpc?: string;
+  id?: string | number | null;
+  method?: string;
+  params?: unknown;
+};
 
 const risposta = (id: string | number | null | undefined, result: unknown) => ({
   jsonrpc: '2.0',
@@ -86,7 +97,7 @@ export async function POST(req: Request) {
   const risposte = await conIdentita(chi.utente, async () => {
     const fatte = [];
     for (const r of richieste) {
-      const esito = await eseguiUna(r, chi);
+      const esito = await eseguiUna(r, chi, indirizzoBase(req));
       if (esito) fatte.push(esito);
     }
     return fatte;
@@ -101,7 +112,7 @@ export async function POST(req: Request) {
   return NextResponse.json(Array.isArray(corpo) ? risposte : risposte[0]);
 }
 
-async function eseguiUna(r: Richiesta, chi: Awaited<ReturnType<typeof chiPresenta>>) {
+async function eseguiUna(r: Richiesta, chi: Awaited<ReturnType<typeof chiPresenta>>, base: string) {
   if (!chi) return null;
   const me = chi.utente;
   const metodo = r.method ?? '';
@@ -110,18 +121,32 @@ async function eseguiUna(r: Richiesta, chi: Awaited<ReturnType<typeof chiPresent
   if (metodo.startsWith('notifications/')) return null;
 
   switch (metodo) {
-    case 'initialize':
+    case 'initialize': {
+      const chiesto = (r.params as { protocolVersion?: string } | undefined)?.protocolVersion;
+      const m = await marchio();
       return risposta(r.id, {
-        protocolVersion: PROTOCOLLO,
+        protocolVersion: chiesto && PROTOCOLLI.includes(chiesto) ? chiesto : PROTOCOLLO,
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: 'gestionale-squadra', version: VERSIONE },
+        // nome e icona con cui il gestionale si presenta nell'elenco dei
+        // connettori: il logo della squadra, lo stesso dell'app installata
+        serverInfo: {
+          name: 'gestionale-squadra',
+          title: m.nomeGestionale,
+          version: VERSIONE,
+          websiteUrl: base,
+          icons: [
+            { src: `${base}/api/icona/512`, mimeType: 'image/png', sizes: ['512x512'] },
+            { src: `${base}/api/icona/192`, mimeType: 'image/png', sizes: ['192x192'] },
+          ],
+        },
         instructions:
-          `Stai lavorando dentro il gestionale della squadra ${(await marchio()).nome}, per conto di ` +
+          `Stai lavorando dentro il gestionale della squadra ${m.nome}, per conto di ` +
           `${me.nome} ${me.cognome}${me.callsign ? ` (${me.callsign})` : ''}. ` +
           `Puoi fare solo ciò che potrebbe fare questa persona con il suo account: ` +
           `gli strumenti che non le competono non compaiono nemmeno. ` +
           `Gli strumenti che cambiano i dati agiscono a suo nome — prima di usarli, chiedile conferma.`,
       });
+    }
 
     case 'ping':
       return risposta(r.id, {});
