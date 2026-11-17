@@ -136,8 +136,8 @@ export default async function AssistentePage() {
           {indirizzo ?? 'https://il-tuo-indirizzo'}/api/mcp
         </code>
         <p className="mt-2 text-[11px] text-muted">
-          Serve che il computer dell’assistente arrivi a questo indirizzo: dentro ZeroTier funziona,
-          da fuori no.
+          L’indirizzo è pubblico: funziona da qualunque computer o servizio, dentro o fuori da
+          ZeroTier.
         </p>
       </div>
 
