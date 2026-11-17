@@ -29,8 +29,8 @@ export async function controllaRichiesta(p: Record<string, string | undefined>) 
     ritorno(redirectUri, { error: errore, error_description: descrizione, state: p.state });
 
   if (p.response_type !== 'code') return { torna: torna('unsupported_response_type') } as const;
-  const ambiti = ambitiDa(p.scope);
-  if (!ambiti.includes('openid'))
+  const ambiti = ambitiDa(p.scope, app.assistente);
+  if (!app.assistente && !ambiti.includes('openid'))
     return { torna: torna('invalid_scope', 'Serve openid.') } as const;
   if (!p.code_challenge || p.code_challenge_method !== 'S256') {
     return { torna: torna('invalid_request', 'PKCE con S256 è obbligatorio.') } as const;

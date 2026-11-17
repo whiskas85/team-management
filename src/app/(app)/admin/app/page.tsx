@@ -18,7 +18,10 @@ export const dynamic = 'force-dynamic';
 export default async function AppCollegatePage() {
   await requirePermesso('sistema.app');
   const [app, base] = await Promise.all([
+    // gli assistenti si registrano da soli e si vedono in Assistente: qui
+    // restano le app che la squadra ha registrato
     prisma.appCollegata.findMany({
+      where: { assistente: false },
       orderBy: { createdAt: 'asc' },
       include: { _count: { select: { consensi: true } } },
     }),

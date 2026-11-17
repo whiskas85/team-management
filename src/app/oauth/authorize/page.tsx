@@ -122,6 +122,47 @@ export default async function AutorizzaPage({
   );
   const dominio = new URL(richiesta.redirectUri).host;
 
+  // Un assistente non «fa entrare»: lavora al tuo posto. Lo si dice con le
+  // parole giuste, perché il sì qui vale molto di più di un nome e una foto.
+  if (app.assistente) {
+    return (
+      <Cornice titolo={`Collega «${app.nome}»`} nome={m.nomeGestionale}>
+        <p className="text-sm">
+          <strong>{app.nome}</strong> vuole lavorare nel gestionale <strong>a nome tuo</strong>,
+          come <strong>{me.callsign || `${me.nome} ${me.cognome}`}</strong>.
+        </p>
+        <ul className="mt-3 space-y-1 text-sm">
+          <li className="flex gap-2">
+            <span className="text-nvg">✓</span>
+            Vedrà quello che vedi tu, e potrà fare solo quello che puoi fare tu.
+          </li>
+          <li className="flex gap-2">
+            <span className="text-nvg">✓</span>
+            Quello che modifica risulta fatto da te: prima di cambiare qualcosa ti chiede conferma.
+          </li>
+        </ul>
+        <p className="mt-3 text-xs text-muted">
+          Non vedrà la tua password. Dopo tornerai su <span className="num">{dominio}</span>. Lo
+          scolleghi quando vuoi da Assistente o dal tuo profilo, in «App collegate».
+        </p>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <form action={consentiApp}>
+            {nascosti}
+            <button type="submit" className="btn-primary">
+              Va bene, collega
+            </button>
+          </form>
+          <form action={rifiutaApp}>
+            {nascosti}
+            <button type="submit" className="btn-ghost">
+              No, grazie
+            </button>
+          </form>
+        </div>
+      </Cornice>
+    );
+  }
+
   return (
     <Cornice titolo={`Accedi a «${app.nome}»`} nome={m.nomeGestionale}>
       <p className="text-sm">

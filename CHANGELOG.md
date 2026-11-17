@@ -5,6 +5,32 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.70.0 — 17 novembre 2026
+
+### Nuovo
+
+- **Claude sul web e sul telefono, senza chiave.** Il gestionale si aggiunge
+  come connettore su claude.ai (Impostazioni → Connettori → Aggiungi connettore
+  personalizzato, indirizzo `…/api/mcp`): Claude ti fa entrare qui, ti chiede
+  il permesso, e da lì lavora a nome tuo, con i tuoi permessi, anche dall'app
+  sul telefono. Le chiavi personali per Claude Code e Claude Desktop restano.
+  - Sotto c'è OAuth, lo stesso del «Accedi con»: registrazione automatica del
+    client (RFC 7591), i due indirizzi di scoperta (`oauth-protected-resource`
+    e `oauth-authorization-server`), PKCE, e un token di rinnovo di un mese,
+    monouso: se uno già usato ricompare, l'assistente si scollega da solo.
+  - **Chi si può registrare da solo:** solo app che tornano a Claude
+    (claude.ai, claude.com) o al computer di chi si collega; fanno solo
+    l'assistente, mai «Accedi con»; quelle che nessuno autorizza si buttano
+    dopo un giorno. Per entrare servono comunque l'accesso (con l'MFA, se
+    attiva) e il tuo «Va bene, collega».
+  - In **Assistente** c'è come collegarlo e l'elenco degli assistenti
+    collegati, ognuno con «Scollega». Anche dal profilo, in «App collegate».
+
+### Corretto
+
+- La pagina Assistente diceva che l'indirizzo funziona solo dentro ZeroTier:
+  non è vero, è pubblico.
+
 ## 3.69.5 — 17 novembre 2026
 
 ### Cambiato

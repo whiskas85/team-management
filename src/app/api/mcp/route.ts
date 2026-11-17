@@ -20,6 +20,12 @@ import { VERSIONE } from '@/lib/versione';
  */
 
 export const runtime = 'nodejs';
+
+/** L'indirizzo pubblico del gestionale, quello che Claude userà per tornare. */
+function indirizzoBase(req: Request) {
+  const pubblico = process.env.INDIRIZZO_PUBBLICO?.replace(/\/+$/, '');
+  return pubblico || new URL(req.url).origin;
+}
 export const dynamic = 'force-dynamic';
 
 /** Versione del protocollo che sappiamo parlare. */
@@ -57,10 +63,14 @@ export async function POST(req: Request) {
   if (!chi) {
     // 401 con l'intestazione: è così che un client capisce che deve chiedere
     // una chiave invece di riprovare all'infinito
-    return NextResponse.json(
-      errore(null, -32001, 'Chiave mancante, revocata o non valida.'),
-      { status: 401, headers: { 'WWW-Authenticate': 'Bearer realm="gestionale"' } },
-    );
+    // e dice dove chiedere il permesso: Claude (web e telefono) parte da qui
+    // per collegarsi con OAuth, invece di chiedere una chiave da incollare
+    return NextResponse.json(errore(null, -32001, 'Chiave mancante, revocata o non valida.'), {
+      status: 401,
+      headers: {
+        'WWW-Authenticate': `Bearer realm="gestionale", resource_metadata="${indirizzoBase(req)}/.well-known/oauth-protected-resource"`,
+      },
+    });
   }
 
   let corpo: unknown;
@@ -161,7 +171,12 @@ async function eseguiUna(r: Richiesta, chi: Awaited<ReturnType<typeof chiPresent
 }
 
 /** Un GET serve solo a capire se si è bussato alla porta giusta. */
-export async function GET() {
+export async function GET(req: Request) {
+  // un client MCP che apre il flusso di eventi: non lo teniamo (la porta non
+  // ha stato), e il protocollo vuole un 405 per dirlo
+  if ((req.headers.get('accept') ?? '').includes('text/event-stream')) {
+    return new NextResponse(null, { status: 405, headers: { Allow: 'POST' } });
+  }
   return NextResponse.json(
     {
       nome: (await marchio()).nomeGestionale,

@@ -2,6 +2,7 @@ import { utenteSessione } from '../auth';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { prisma } from '../db';
 import type { SessionUser } from '../auth';
+import { tokenValido } from '../oidc';
 
 /**
  * Le chiavi con cui un assistente entra nel gestionale.
@@ -34,7 +35,12 @@ export function nuovaChiave() {
   };
 }
 
-export type ChiaveRiconosciuta = { utente: SessionUser; chiaveId: string; nomeChiave: string };
+export type ChiaveRiconosciuta = {
+  utente: SessionUser;
+  /** La chiave personale usata; nullo per chi entra con OAuth (Claude sul web). */
+  chiaveId: string | null;
+  nomeChiave: string;
+};
 
 /**
  * Da un token alla persona per conto di cui si agisce, oppure niente.
@@ -45,6 +51,10 @@ export type ChiaveRiconosciuta = { utente: SessionUser; chiaveId: string; nomeCh
  * sbagliata sia.
  */
 export async function chiPresenta(token: string): Promise<ChiaveRiconosciuta | null> {
+  // non è una chiave personale: forse è il token di un assistente collegato
+  // con OAuth (Claude dal web o dal telefono)
+  if (!token.startsWith(`${SIGLA}_`)) return assistenteCollegato(token);
+
   // Il segreto è base64url e può contenere trattini bassi: spezzare il token
   // sui separatori scarterebbe metà delle chiavi buone. Si legge invece la
   // parte che ha una forma fissa — sigla e id — e il resto è il segreto.
@@ -82,7 +92,21 @@ export async function chiPresenta(token: string): Promise<ChiaveRiconosciuta | n
  * per ognuna. Un minuto di grana è abbastanza fine per accorgersi di una chiave
  * che lavora quando non dovrebbe.
  */
-export async function segnaUso(chiaveId: string) {
+/**
+ * Un assistente collegato con OAuth: il suo token vale quanto la persona che
+ * l'ha autorizzato, con le stesse regole delle chiavi (account disabilitato o
+ * fuori dalla squadra, permesso tolto dal profilo: non entra più).
+ */
+async function assistenteCollegato(token: string): Promise<ChiaveRiconosciuta | null> {
+  const t = await tokenValido(token);
+  if (!t || !t.app.assistente || !t.scope.split(' ').includes('mcp')) return null;
+  const utente = await utenteSessione(t.userId);
+  if (!utente) return null;
+  return { utente, chiaveId: null, nomeChiave: t.app.nome };
+}
+
+export async function segnaUso(chiaveId: string | null) {
+  if (!chiaveId) return;
   const chiave = await prisma.tokenMcp.findUnique({
     where: { id: chiaveId },
     select: { ultimoUsoIl: true },

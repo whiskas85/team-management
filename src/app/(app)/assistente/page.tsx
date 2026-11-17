@@ -9,6 +9,7 @@ import { FormAzione } from '@/components/Form';
 import { BottoneModale } from '@/components/Modale';
 import { Invia } from '@/components/Bottone';
 import { creaChiaveMcp, revocaChiaveMcp } from '@/actions/mcp';
+import { togliConsenso } from '@/actions/oidc';
 import { BottoneElimina, CardRiga } from '@/components/CardRiga';
 
 export const dynamic = 'force-dynamic';
@@ -34,6 +35,13 @@ export default async function AssistentePage() {
   const chiavi = await prisma.tokenMcp.findMany({
     where: { userId: me.id, revocatoIl: null },
     orderBy: { creatoIl: 'desc' },
+  });
+
+  // gli assistenti collegati con OAuth (Claude dal web e dal telefono)
+  const collegati = await prisma.consensoApp.findMany({
+    where: { userId: me.id, app: { assistente: true } },
+    orderBy: { usatoIl: 'desc' },
+    include: { app: { select: { nome: true, redirectUris: true } } },
   });
 
   const strumenti = elencoLeggibile(me);
@@ -124,9 +132,55 @@ export default async function AssistentePage() {
         )}
       </div>
 
+      {/* ------------------------------------------- Claude, anche dal telefono */}
+      <div className="card mb-6">
+        <p className="titolo-sezione mb-2">Claude, anche dal telefono</p>
+        <p className="mb-2 text-sm text-muted">
+          Senza chiave: Claude ti fa entrare qui e ti chiede il permesso. Si fa una volta sola, dal
+          sito di Claude, e poi il gestionale c’è anche nell’app sul telefono.
+        </p>
+        <ol className="mb-3 list-decimal space-y-1 pl-5 text-sm">
+          <li>
+            Su <span className="num">claude.ai</span>: Impostazioni → Connettori → Aggiungi
+            connettore personalizzato.
+          </li>
+          <li>
+            Come indirizzo:{' '}
+            <code className="num select-all break-all text-ink">
+              {indirizzo ?? 'https://il-tuo-indirizzo'}/api/mcp
+            </code>
+          </li>
+          <li>«Collega»: entri nel gestionale e dici di sì.</li>
+        </ol>
+
+        {collegati.length > 0 && (
+          <div className="space-y-2">
+            {collegati.map((c) => (
+              <CardRiga
+                key={c.id}
+                titolo={c.app.nome}
+                sottotitolo={
+                  <span className="num">
+                    collegato {fmtDate(c.il)} · usato {fmtDateTime(c.usatoIl)}
+                  </span>
+                }
+                elimina={
+                  <BottoneElimina
+                    azione={togliConsenso}
+                    valori={{ appId: c.appId }}
+                    conferma={`Scollegare «${c.app.nome}»? Smette subito di lavorare a nome tuo.`}
+                    etichetta={`Scollega ${c.app.nome}`}
+                  />
+                }
+              />
+            ))}
+          </div>
+        )}
+      </div>
+
       {/* ---------------------------------------------------- come si collega */}
       <div className="card mb-6">
-        <p className="titolo-sezione mb-2">Come si collega</p>
+        <p className="titolo-sezione mb-2">Con una chiave</p>
         <p className="mb-3 text-sm text-muted">
           Quando crei una chiave trovi già il comando pronto da copiare. In alternativa, l’indirizzo
           da dare a mano a un assistente che parla MCP è questo, con la chiave nell’intestazione{' '}

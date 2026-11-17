@@ -61,7 +61,9 @@ export async function togliConsenso(_prev: StatoForm, fd: FormData): Promise<Sta
   const appId = str(fd, 'appId');
   await prisma.consensoApp.deleteMany({ where: { userId: me.id, appId } });
   await prisma.tokenOidc.deleteMany({ where: { userId: me.id, appId } });
+  await prisma.tokenRinnovo.deleteMany({ where: { userId: me.id, appId } });
   revalidatePath('/profilo');
+  revalidatePath('/assistente');
   return { ok: 'Accesso tolto: la prossima volta l’app ti chiederà di nuovo il permesso.' };
 }
 

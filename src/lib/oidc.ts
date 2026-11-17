@@ -36,6 +36,7 @@ export const AMBITI = {
   email: 'la tua email',
   phone: 'il tuo numero di telefono',
   squadra: 'la squadra, il tuo stato e i tuoi ruoli',
+  mcp: 'lavorare nel gestionale a nome tuo, con i tuoi permessi',
 } as const;
 export type Ambito = keyof typeof AMBITI;
 
@@ -125,10 +126,18 @@ export function segretoGiusto(hash: string | null, segreto: string | null) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-/** Gli ambiti chiesti, ripuliti: solo quelli che conosciamo, openid sempre. */
-export function ambitiDa(scope: string | null | undefined): Ambito[] {
+/**
+ * Gli ambiti chiesti, ripuliti: solo quelli che conosciamo.
+ *
+ * Un assistente ha un ambito solo, `mcp`, anche se non lo chiede (Claude
+ * spesso non manda scope): non ha bisogno di sapere chi sei in un token, lo
+ * sa il gestionale. Le app «Accedi con …» invece `mcp` non lo ricevono mai:
+ * identificare una persona non è lavorare al suo posto.
+ */
+export function ambitiDa(scope: string | null | undefined, assistente = false): Ambito[] {
+  if (assistente) return ['mcp'];
   const chiesti = new Set((scope ?? '').split(/\s+/).filter(Boolean));
-  return (Object.keys(AMBITI) as Ambito[]).filter((a) => chiesti.has(a));
+  return (Object.keys(AMBITI) as Ambito[]).filter((a) => a !== 'mcp' && chiesti.has(a));
 }
 
 // ------------------------------------------------------------------ codici e token
@@ -216,7 +225,17 @@ export async function datiPersona(userId: string, ambiti: string[]) {
   return dati;
 }
 
-/** I token per un codice valido: id_token firmato e access token per userinfo. */
+/** Quanto vale un rinnovo: un mese di fila senza usarlo, e si ricollega. */
+const DURATA_RINNOVO = 30 * 24 * 3600_000;
+
+/**
+ * I token per un codice valido: id_token firmato e access token per userinfo.
+ *
+ * Agli assistenti (ambito `mcp`) anche un token di rinnovo: lavorano per
+ * giorni, e farli ripassare dall'accesso ogni ora vorrebbe dire ricollegarli
+ * ogni ora. Il rinnovo vale un mese, si usa una volta sola, e si spegne
+ * togliendo il permesso.
+ */
 export async function emettiToken(c: {
   appId: string;
   clientId: string;
@@ -224,6 +243,7 @@ export async function emettiToken(c: {
   scope: string;
   nonce: string | null;
 }) {
+  const ambiti = c.scope.split(' ');
   const accesso = casuale(32);
   const durata = 3600;
   await prisma.tokenOidc.create({
@@ -237,7 +257,40 @@ export async function emettiToken(c: {
   });
   await prisma.tokenOidc.deleteMany({ where: { scadeIl: { lt: new Date() } } }).catch(() => null);
 
-  const dati = (await datiPersona(c.userId, c.scope.split(' '))) ?? { sub: c.userId };
+  let rinnovo: string | undefined;
+  if (ambiti.includes('mcp')) {
+    rinnovo = casuale(32);
+    await prisma.tokenRinnovo.create({
+      data: {
+        hash: impronta(rinnovo),
+        appId: c.appId,
+        userId: c.userId,
+        scope: c.scope,
+        scadeIl: new Date(Date.now() + DURATA_RINNOVO),
+      },
+    });
+    await prisma.tokenRinnovo
+      .deleteMany({
+        where: {
+          OR: [
+            { scadeIl: { lt: new Date() } },
+            { usatoIl: { lt: new Date(Date.now() - 86400_000) } },
+          ],
+        },
+      })
+      .catch(() => null);
+  }
+  const base = {
+    access_token: accesso,
+    token_type: 'Bearer',
+    expires_in: durata,
+    scope: c.scope,
+    ...(rinnovo ? { refresh_token: rinnovo } : {}),
+  };
+  // l'id_token è per chi ha chiesto di sapere chi sei: un assistente no
+  if (!ambiti.includes('openid')) return base;
+
+  const dati = (await datiPersona(c.userId, ambiti)) ?? { sub: c.userId };
   const { kid, privata } = await chiave();
   const ora = Math.floor(Date.now() / 1000);
   const idToken = await new SignJWT({ ...dati, ...(c.nonce ? { nonce: c.nonce } : {}) })
@@ -249,13 +302,43 @@ export async function emettiToken(c: {
     .setExpirationTime(ora + durata)
     .sign(privata);
 
-  return {
-    access_token: accesso,
-    token_type: 'Bearer',
-    expires_in: durata,
-    id_token: idToken,
-    scope: c.scope,
-  };
+  return { ...base, id_token: idToken };
+}
+
+/**
+ * Il rinnovo: un token di rinnovo valido in cambio di token nuovi. Il vecchio
+ * si brucia; se qualcuno prova a riusarne uno già bruciato, è il segno che è
+ * stato copiato, e si spegne tutto quello che quell'assistente ha per quella
+ * persona (rinnovi e token di accesso): si ricollega da capo.
+ */
+export async function rinnova(appId: string, clientId: string, grezzo: string | null) {
+  if (!grezzo) return null;
+  const t = await prisma.tokenRinnovo.findUnique({ where: { hash: impronta(grezzo) } });
+  if (!t || t.appId !== appId) return null;
+  if (t.usatoIl) {
+    await prisma.tokenRinnovo.deleteMany({ where: { userId: t.userId, appId } });
+    await prisma.tokenOidc.deleteMany({ where: { userId: t.userId, appId } });
+    return null;
+  }
+  if (t.scadeIl < new Date()) return null;
+  const bruciato = await prisma.tokenRinnovo.updateMany({
+    where: { id: t.id, usatoIl: null },
+    data: { usatoIl: new Date() },
+  });
+  if (bruciato.count === 0) return null;
+  const persona = await prisma.user.findUnique({
+    where: { id: t.userId },
+    select: { stato: true },
+  });
+  if (!persona || !puoUsareAppCollegate(persona.stato)) return null;
+  const consenso = await prisma.consensoApp.findUnique({
+    where: { userId_appId: { userId: t.userId, appId } },
+  });
+  if (!consenso) return null;
+  await prisma.consensoApp
+    .update({ where: { id: consenso.id }, data: { usatoIl: new Date() } })
+    .catch(() => null);
+  return emettiToken({ appId, clientId, userId: t.userId, scope: t.scope, nonce: null });
 }
 
 /** Il token di accesso dato all'app, se vale ancora. */
@@ -263,7 +346,7 @@ export async function tokenValido(accesso: string | null) {
   if (!accesso) return null;
   const t = await prisma.tokenOidc.findUnique({
     where: { hash: impronta(accesso) },
-    include: { app: { select: { attiva: true } } },
+    include: { app: { select: { attiva: true, assistente: true, nome: true } } },
   });
   if (!t || t.scadeIl < new Date() || !t.app.attiva) return null;
   // uscito dalla squadra (o mai entrato): i token già dati smettono di valere
@@ -288,8 +371,9 @@ export function configurazione() {
     token_endpoint: `${e}/oauth/token`,
     userinfo_endpoint: `${e}/oauth/userinfo`,
     jwks_uri: `${e}/oauth/jwks`,
+    registration_endpoint: `${e}/oauth/register`,
     response_types_supported: ['code'],
-    grant_types_supported: ['authorization_code'],
+    grant_types_supported: ['authorization_code', 'refresh_token'],
     subject_types_supported: ['public'],
     id_token_signing_alg_values_supported: ['RS256'],
     scopes_supported: Object.keys(AMBITI),
@@ -312,6 +396,46 @@ export function configurazione() {
       'ruoli',
     ],
   };
+}
+
+/** Dove sta la porta degli assistenti, e chi rilascia i permessi per entrarci. */
+export function risorsaMcp() {
+  const e = emittente();
+  return {
+    resource: `${e}/api/mcp`,
+    authorization_servers: [e],
+    scopes_supported: ['mcp'],
+    bearer_methods_supported: ['header'],
+    resource_name: 'Gestionale della squadra',
+  };
+}
+
+// ------------------------------------------------------------------ assistenti
+
+/**
+ * Gli indirizzi a cui un assistente può farsi rimandare, registrandosi da sé.
+ *
+ * Registrarsi è aperto a chiunque — lo vuole il protocollo, e Claude lo fa
+ * senza chiedere — quindi è qui che si stringe: solo il ritorno di Claude sul
+ * web, e i ritorni sul computer di chi si collega (Claude Code, Claude
+ * Desktop), dove il codice non può finire a un estraneo. Un'app registrata
+ * così fa solo l'assistente, e per entrare serve comunque che una persona
+ * della squadra faccia l'accesso e dica di sì.
+ */
+const RITORNI_ASSISTENTI = new Set([
+  'https://claude.ai/api/mcp/auth_callback',
+  'https://claude.com/api/mcp/auth_callback',
+]);
+export function ritornoAssistente(u: string) {
+  if (RITORNI_ASSISTENTI.has(u)) return true;
+  try {
+    const x = new URL(u);
+    return (
+      x.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(x.hostname) && !x.hash
+    );
+  } catch {
+    return false;
+  }
 }
 
 /** Le intestazioni per le chiamate dalle app che girano nel browser. */

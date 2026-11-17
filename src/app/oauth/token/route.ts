@@ -7,6 +7,7 @@ import {
   impronta,
   pkceGiusto,
   puoUsareAppCollegate,
+  rinnova,
   segretoGiusto,
 } from '@/lib/oidc';
 
@@ -27,8 +28,9 @@ export async function POST(req: Request) {
   } catch {
     return errore('invalid_request', 'Corpo non leggibile.');
   }
-  if (corpo.get('grant_type') !== 'authorization_code') {
-    return errore('unsupported_grant_type', 'Solo authorization_code.');
+  const tipo = corpo.get('grant_type');
+  if (tipo !== 'authorization_code' && tipo !== 'refresh_token') {
+    return errore('unsupported_grant_type', 'Solo authorization_code e refresh_token.');
   }
 
   // l'app: dall'intestazione Basic o dal corpo
@@ -43,6 +45,14 @@ export async function POST(req: Request) {
   const app = await appDa(clientId);
   if (!app || !segretoGiusto(app.segretoHash, segreto || null)) {
     return errore('invalid_client', 'App sconosciuta, spenta o segreto sbagliato.', 401);
+  }
+
+  // il rinnovo: solo gli assistenti ne hanno uno
+  if (tipo === 'refresh_token') {
+    const token = await rinnova(app.id, app.clientId, corpo.get('refresh_token'));
+    if (!token)
+      return errore('invalid_grant', 'Rinnovo non valido, già usato, scaduto o revocato.');
+    return NextResponse.json(token, { headers: { ...CORS, Pragma: 'no-cache' } });
   }
 
   const codice = corpo.get('code');
@@ -65,7 +75,10 @@ export async function POST(req: Request) {
   });
   if (bruciato.count === 0) return errore('invalid_grant', 'Codice già usato.');
   // chi non è (più) della squadra non riceve token, anche con un codice valido
-  const persona = await prisma.user.findUnique({ where: { id: c.userId }, select: { stato: true } });
+  const persona = await prisma.user.findUnique({
+    where: { id: c.userId },
+    select: { stato: true },
+  });
   if (!persona || !puoUsareAppCollegate(persona.stato)) {
     return errore('invalid_grant', 'Account non della squadra.');
   }

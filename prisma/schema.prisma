@@ -505,11 +505,34 @@ model AppCollegata {
   /// Gli indirizzi a cui si torna dopo l'accesso, esatti.
   redirectUris String[]
   attiva       Boolean  @default(true)
+  /// Un assistente (Claude e simili) registrato da sé (RFC 7591): entra solo
+  /// nella porta MCP a nome di chi lo autorizza, non fa «Accedi con».
+  assistente   Boolean  @default(false)
   createdAt    DateTime @default(now())
   creataDaId   String?
   codici       CodiceOidc[]
   token        TokenOidc[]
+  rinnovi      TokenRinnovo[]
   consensi     ConsensoApp[]
+
+  @@index([assistente, createdAt])
+}
+
+/// Il permesso di chiedere un token nuovo senza ripassare dall'accesso: solo
+/// per gli assistenti, che lavorano per giorni. Monouso: a ogni rinnovo se ne
+/// dà uno nuovo e il vecchio si brucia.
+model TokenRinnovo {
+  id        String       @id @default(cuid())
+  hash      String       @unique
+  appId     String
+  app       AppCollegata @relation(fields: [appId], references: [id], onDelete: Cascade)
+  userId    String
+  scope     String
+  scadeIl   DateTime
+  usatoIl   DateTime?
+  createdAt DateTime     @default(now())
+
+  @@index([userId, appId])
 }
 
 /// Il codice monouso fra l'accesso e la consegna dei token.
