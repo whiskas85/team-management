@@ -12,7 +12,7 @@ import {
   MAX_ALLEGATO_BYTES,
   etichettaGenere,
   genereAllegato,
-  peso,
+  mega,
 } from '@/lib/allegati';
 import {
   aggiornaAllegato,
@@ -69,12 +69,19 @@ export async function AllegatiEvento({
   allegati,
   puoGestire,
   conOspiti,
+  dentro = false,
 }: {
   eventId: string;
   allegati: Allegato[];
   puoGestire: boolean;
   /** Ci sono squadre invitate: allora «anche fuori» ha un destinatario vero. */
   conOspiti: boolean;
+  /**
+   * Dentro un'altra card (quella dell'attività, o la sua modifica): niente
+   * card propria, solo una riga che la separa da quello che sta sopra. Gli
+   * allegati sono dell'attività, e in una card a parte sembravano staccati.
+   */
+  dentro?: boolean;
 }) {
   if (!puoGestire && allegati.length === 0) return null;
 
@@ -109,14 +116,15 @@ export async function AllegatiEvento({
   }));
 
   const fuori = allegati.filter((a) => a.pubblico).length;
+  const totale = allegati.reduce((n, a) => n + a.fileSize, 0);
 
   return (
-    <div className="card">
+    <div className={dentro ? 'mt-5 border-t border-line pt-4' : 'card'}>
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
         <p className="titolo-sezione">Allegati</p>
         {allegati.length > 0 && (
           <p className="num text-xs text-muted">
-            {allegati.length} {allegati.length === 1 ? 'documento' : 'documenti'}
+            {allegati.length} {allegati.length === 1 ? 'documento' : 'documenti'} · {mega(totale)}
             {fuori > 0 && <span className="text-nvg"> · {fuori} anche fuori</span>}
           </p>
         )}
@@ -136,7 +144,7 @@ export async function AllegatiEvento({
       )}
 
       {puoGestire && (
-        <div className="piede mt-4">
+        <div className={dentro ? 'mt-4 flex flex-wrap justify-end gap-2' : 'piede mt-4'}>
           {/* Due strade per la stessa cosa, e sono due gesti diversi: uno ha
               gia' il file e lo attacca, l'altro il documento lo scrive adesso
               -- il book di missione si finisce la sera prima, e farlo scrivere
@@ -276,7 +284,7 @@ function Riga({
       sottotitolo={
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="num">{etichettaGenere[genere]}</span>
-          <span className="num">{peso(a.fileSize)}</span>
+          <span className="num">{mega(a.fileSize)}</span>
           <span>agg. {a.aggiornatoIl}</span>
           {a.caricatoDa && <span>· {a.caricatoDa}</span>}
           {a.pubblico && <Badge tono="info">anche fuori</Badge>}

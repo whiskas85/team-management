@@ -77,6 +77,14 @@ export const puoGestireAllegati = (
 ) => tieneInMano(me, referenti, 'calendario.allegati');
 
 /** «1,4 MB»: a chi guarda serve sapere se è un foglio o una cartella intera. */
+/** Il peso in MB, sempre: chi carica un book ragiona in mega, non in kilobyte. */
+export function mega(bytes: number) {
+  const mb = bytes / 1024 / 1024;
+  // un file da pochi KB non pesa «0,00 MB»: pesa poco, e si dice così
+  if (bytes > 0 && mb < 0.01) return '< 0,01 MB';
+  return `${mb.toFixed(mb < 1 ? 2 : 1).replace('.', ',')} MB`;
+}
+
 export function peso(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;

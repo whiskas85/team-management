@@ -1324,6 +1324,18 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                   />
                   <Invia icona="salva">Salva modifiche</Invia>
                 </FormAzione>
+                {/* Gli allegati anche qui: chi sistema l'attività sistema anche
+                    il book. Fuori dal modulo dell'attività (un modulo non ne
+                    contiene un altro): ogni allegato si salva da sé. */}
+                {gestisceAllegati && (
+                  <AllegatiEvento
+                    eventId={evento.id}
+                    allegati={allegati}
+                    puoGestire
+                    conOspiti={evento.ospiti.length > 0}
+                    dentro
+                  />
+                )}
                 {/* Eliminare è l'ultima cosa che si fa a un'attività, e sta in
                     fondo alla sua modifica: fra i cambi di stato stava accanto
                     a gesti di tutti i giorni, e non è un passo indietro ma una
@@ -1886,6 +1898,18 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                 è un modo per farsi richiamare. Da rilasciata in poi sì, anche a
                 cose fatte — di una giocata finita si manda volentieri il racconto.
                 E il rilascio di una bozza sta nella fascia in cima. */}
+            {/* ------------------------------------------------- allegati */}
+            {/* Il book di missione sta nella card dell'attività, sotto il
+                quando e il dove: è la cosa che si apre prima di partire, ed
+                è dell'attività — in una card a parte sembrava una cosa sua. */}
+            <AllegatiEvento
+              eventId={evento.id}
+              allegati={allegati}
+              puoGestire={gestisceAllegati}
+              conOspiti={evento.ospiti.length > 0}
+              dentro
+            />
+
             {!bozza && (
               <div className="piede mt-5 justify-between">
                 <p className="text-[11px] text-muted">
@@ -1954,17 +1978,6 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
               puoCondividere={inMano}
             />
           )}
-
-          {/* ----------------------------------------------------- allegati */}
-          {/* Il book di missione sta subito sotto: è la cosa che si apre
-              prima di partire, e cercarla in fondo alla pagina fra le quote e
-              i commenti vorrebbe dire non trovarla il giorno che serve. */}
-          <AllegatiEvento
-            eventId={evento.id}
-            allegati={allegati}
-            puoGestire={gestisceAllegati}
-            conOspiti={evento.ospiti.length > 0}
-          />
 
           {/* -------------------------------------------------- partecipanti */}
           {/* In bozza non c'è nessuno da mostrare, e non è un caso da gestire:

@@ -5,6 +5,19 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.69.0 — 17 novembre 2026
+
+### Cambiato
+
+- **Gli allegati stanno nella card dell'attività.** Erano in una card a parte e
+  sembravano staccati: ora sono sotto il quando, il dove e la quota, prima dei
+  pulsanti per condividere e cambiare stato.
+- **Gli allegati anche nella modifica dell'attività.** Nella finestra
+  «Modifica», sotto «Salva modifiche», si allegano, si scrivono, si correggono,
+  si riordinano e si tolgono, senza chiuderla.
+- **Quanti MB.** Ogni allegato dice il suo peso in MB, e in cima al riquadro
+  c'è il totale («2 documenti · 3,9 MB»).
+
 ## 3.68.0 — 17 novembre 2026
 
 ### Nuovo
