@@ -5,6 +5,16 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.69.1 — 17 novembre 2026
+
+### Cambiato
+
+- **Allegati in linea.** Ogni allegato è una riga sola: titolo, peso in MB e
+  tre icone (scarica, modifica, togli). Titolo, conto, totale in MB e i
+  pulsanti «Scrivi» e «Allega» stanno sulla stessa riga in cima. Data e autore
+  si leggono passando sopra al titolo. Due allegati occupano un terzo dello
+  spazio di prima.
+
 ## 3.69.0 — 17 novembre 2026
 
 ### Cambiato

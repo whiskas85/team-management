@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { BottoneElimina, CardRiga } from './CardRiga';
+import { BottoneElimina } from './CardRiga';
 import { BottoneModale } from './Modale';
 import { ElencoOrdinabile } from './ElencoOrdinabile';
 import { FormAzione } from './Form';
@@ -118,57 +118,60 @@ export async function AllegatiEvento({
   const fuori = allegati.filter((a) => a.pubblico).length;
   const totale = allegati.reduce((n, a) => n + a.fileSize, 0);
 
+  const elenco =
+    allegati.length === 0 ? (
+      <p className="text-sm text-muted">
+        Nessun allegato. Qui va il book di missione, in PDF, Markdown o HTML.
+      </p>
+    ) : puoGestire && allegati.length > 1 ? (
+      /* l'ordine è una scelta di chi l'ha scritto: il book in cima, gli
+         allegati dopo. Si dà trascinando dalla maniglia. */
+      <ElencoOrdinabile azione={ordinaAllegati} valori={{ eventId }} elementi={righe} compatto />
+    ) : (
+      <div>{righe.map((r) => r.contenuto)}</div>
+    );
+
   return (
-    <div className={dentro ? 'mt-5 border-t border-line pt-4' : 'card'}>
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+    <div className={dentro ? 'mt-5 border-t border-line pt-3' : 'card'}>
+      {/* Titolo, conto e pulsanti sulla stessa riga: un riquadro che occupa
+          poco, perché gli allegati sono una parte dell'attività, non la sua
+          pagina. */}
+      <div className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
         <p className="titolo-sezione">Allegati</p>
         {allegati.length > 0 && (
           <p className="num text-xs text-muted">
-            {allegati.length} {allegati.length === 1 ? 'documento' : 'documenti'} · {mega(totale)}
+            {allegati.length} · {mega(totale)}
             {fuori > 0 && <span className="text-nvg"> · {fuori} anche fuori</span>}
           </p>
         )}
+        {puoGestire && (
+          <span className="ml-auto flex gap-1.5">
+            {/* Due strade per la stessa cosa, e sono due gesti diversi: uno ha
+                gia' il file e lo attacca, l'altro il documento lo scrive adesso
+                -- il book di missione si finisce la sera prima, e farlo scrivere
+                altrove vuol dire che la versione buona sta da un'altra parte. */}
+            <BottoneModale
+              etichetta="Scrivi"
+              icona="bozza"
+              titolo="Scrivi un documento"
+              className="btn-ghost btn-sm"
+              larga
+            >
+              <FormScritto eventId={eventId} conOspiti={conOspiti} />
+            </BottoneModale>
+            <BottoneModale
+              etichetta="Allega"
+              icona="carica"
+              titolo="Allega un documento"
+              className="btn-ghost btn-sm"
+              larga
+            >
+              <FormAllegato eventId={eventId} conOspiti={conOspiti} />
+            </BottoneModale>
+          </span>
+        )}
       </div>
-
-      {allegati.length === 0 ? (
-        <p className="text-sm text-muted">
-          Nessun allegato. Qui va il book di missione — in PDF, in Markdown o in HTML — e si legge
-          aprendolo da qui, senza scaricarlo.
-        </p>
-      ) : puoGestire && allegati.length > 1 ? (
-        /* l'ordine è una scelta di chi l'ha scritto: il book in cima, gli
-           allegati dopo. Si dà trascinando dalla maniglia. */
-        <ElencoOrdinabile azione={ordinaAllegati} valori={{ eventId }} elementi={righe} />
-      ) : (
-        <div className="space-y-2">{righe.map((r) => r.contenuto)}</div>
-      )}
-
-      {puoGestire && (
-        <div className={dentro ? 'mt-4 flex flex-wrap justify-end gap-2' : 'piede mt-4'}>
-          {/* Due strade per la stessa cosa, e sono due gesti diversi: uno ha
-              gia' il file e lo attacca, l'altro il documento lo scrive adesso
-              -- il book di missione si finisce la sera prima, e farlo scrivere
-              altrove vuol dire che la versione buona sta da un'altra parte. */}
-          <BottoneModale
-            etichetta="Scrivi un documento"
-            icona="bozza"
-            titolo="Scrivi un documento"
-            className="btn-ghost btn-sm"
-            larga
-          >
-            <FormScritto eventId={eventId} conOspiti={conOspiti} />
-          </BottoneModale>
-
-          <BottoneModale
-            etichetta="Allega un documento"
-            icona="carica"
-            titolo="Allega un documento"
-            larga
-          >
-            <FormAllegato eventId={eventId} conOspiti={conOspiti} />
-          </BottoneModale>
-        </div>
-      )}
+      {elenco}
     </div>
   );
 }
@@ -271,73 +274,79 @@ function Riga({
       </Link>
     );
 
+  const dettagli = [
+    etichettaGenere[genere],
+    mega(a.fileSize),
+    `agg. ${a.aggiornatoIl}`,
+    a.caricatoDa ?? '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  /*
+   * Una riga sola: il titolo, il peso, e tre icone. Prima ogni allegato era una
+   * card con la sua fascia di pulsanti, e due documenti occupavano mezza
+   * pagina. La data e chi l'ha caricato restano a chi passa sopra al titolo.
+   */
   return (
-    <CardRiga
-      titolo={
-        <Apri className="inline-flex items-start gap-2 hover:text-nvg">
-          <span className="mt-0.5 shrink-0 text-muted">
-            <Icona nome="allegato" size={16} />
-          </span>
-          <span>{a.titolo}</span>
-        </Apri>
-      }
-      sottotitolo={
-        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="num">{etichettaGenere[genere]}</span>
-          <span className="num">{mega(a.fileSize)}</span>
-          <span>agg. {a.aggiornatoIl}</span>
-          {a.caricatoDa && <span>· {a.caricatoDa}</span>}
-          {a.pubblico && <Badge tono="info">anche fuori</Badge>}
+    <div className="flex min-w-0 items-center gap-2 border-b border-line py-1.5 text-sm last:border-b-0">
+      <Apri className="flex min-w-0 flex-1 items-center gap-2 hover:text-nvg">
+        <span className="shrink-0 text-muted">
+          <Icona nome="allegato" size={15} />
         </span>
-      }
-      elimina={
-        puoGestire && (
+        <span className="truncate" title={dettagli}>
+          {a.titolo}
+        </span>
+      </Apri>
+      {a.pubblico && (
+        <span className="hidden shrink-0 sm:inline">
+          <Badge tono="info">anche fuori</Badge>
+        </span>
+      )}
+      <span className="num shrink-0 text-xs text-muted">
+        <span className="hidden sm:inline">{etichettaGenere[genere]} · </span>
+        {mega(a.fileSize)}
+      </span>
+      <span className="flex shrink-0 items-center gap-0.5">
+        {/* in campo la rete non c'è: il book portato via serve */}
+        <a
+          href={`/api/allegati/${a.id}?scarica=1`}
+          download
+          aria-label={`Scarica ${a.titolo}`}
+          title="Scarica"
+          className="rounded p-1 text-muted transition-colors hover:bg-surface2 hover:text-nvg"
+        >
+          <Icona nome="scarica" size={15} />
+        </a>
+        {/* Un documento scritto qui si corregge, non si sostituisce: il
+            file da caricare non ce l'ha nessuno, sta in queste righe. */}
+        {puoGestire && (
+          <BottoneModale
+            etichetta={`Modifica ${a.titolo}`}
+            icona="modifica"
+            titolo={`Modifica «${a.titolo}»`}
+            className="rounded p-1 text-muted transition-colors hover:bg-surface2 hover:text-nvg"
+            soloIcona
+            larga
+          >
+            {testo !== undefined ? (
+              <FormScritto allegato={a} testo={testo} />
+            ) : (
+              <FormAllegato allegato={a} />
+            )}
+          </BottoneModale>
+        )}
+        {puoGestire && (
           <BottoneElimina
             azione={togliAllegato}
             valori={{ id: a.id }}
             conferma={`Togliere «${a.titolo}»? Il file non si recupera.`}
             etichetta={`Togli ${a.titolo}`}
+            piccolo
           />
-        )
-      }
-      azioni={
-        <>
-          {/* Niente pulsante «Apri»: si apre toccando il titolo, e un
-              pulsante che fa la stessa cosa del titolo accanto era solo un
-              bottone in più da leggere. */}
-          {/* in campo la rete non c'è: il book portato via serve */}
-          <a href={`/api/allegati/${a.id}?scarica=1`} className="btn-ghost btn-sm" download>
-            <Icona nome="scarica" size={15} />
-            Scarica
-          </a>
-          {/* Un documento scritto qui si corregge, non si sostituisce: il
-              file da caricare non ce l'ha nessuno, sta in queste righe. */}
-          {puoGestire && testo !== undefined && (
-            <BottoneModale
-              etichetta="Modifica"
-              icona="modifica"
-              titolo={`Modifica «${a.titolo}»`}
-              className="btn-ghost btn-sm"
-              larga
-            >
-              <FormScritto allegato={a} testo={testo} />
-            </BottoneModale>
-          )}
-
-          {puoGestire && testo === undefined && (
-            <BottoneModale
-              etichetta="Modifica"
-              icona="modifica"
-              titolo={`Modifica «${a.titolo}»`}
-              className="btn-ghost btn-sm"
-              larga
-            >
-              <FormAllegato allegato={a} />
-            </BottoneModale>
-          )}
-        </>
-      }
-    />
+        )}
+      </span>
+    </div>
   );
 }
 
