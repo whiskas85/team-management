@@ -29,3 +29,8 @@ Indicazioni fisse di chi gestisce il gestionale: valgono per ogni modifica.
   caricando qualcosa, il contenuto scorre dentro, la finestra resta ferma. Lo fa
   `components/Foglio.tsx`: ogni finestra passa da lì (`BottoneModale`), mai un
   contenitore fatto a mano che cresce col contenuto.
+- **Mai due barre di scorrimento una dentro l'altra.** In una finestra scorre
+  solo il contenuto della finestra (`Foglio`); dentro niente `overflow-y-auto`
+  con un'altezza massima. Quello che deve restare in vista mentre si scorre
+  (la barra delle schede) sta fermo con `sticky`, non in un'area che scorre per
+  conto suo.

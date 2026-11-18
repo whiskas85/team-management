@@ -43,8 +43,11 @@ export function SchedeModulo({
       <div
         role="tablist"
         // solo di lato: mentre si scorrono le schede la pagina non va su e
-        // giù, e il foglio che le contiene non si chiude
-        className="-mx-1 mb-4 flex touch-pan-x gap-1 overflow-x-auto overscroll-x-contain border-b border-line px-1 [scrollbar-width:none]"
+        // giù, e il foglio che le contiene non si chiude.
+        // Ferma in cima mentre il modulo scorre sotto: la barra di
+        // scorrimento è una sola, quella della finestra (-top-5: il margine
+        // interno della finestra, così si attacca al bordo).
+        className="sticky -top-5 z-10 -mx-1 -mt-5 mb-4 flex touch-pan-x gap-1 overflow-x-auto overscroll-x-contain border-b border-line bg-surface px-1 pt-5 [scrollbar-width:none]"
       >
         {[...schede, ...(condivise ? esterne : [])].map((s) => (
           <button
@@ -63,10 +66,9 @@ export function SchedeModulo({
           </button>
         ))}
       </div>
-      {/* Scorre solo il contenuto: le schede restano ferme in cima, e la
-          barra di scorrimento comincia sotto di loro. L'altezza lascia posto
-          al titolo della finestra e ai pulsanti sotto il modulo. */}
-      <div className="-mr-2 max-h-[max(16rem,calc(92vh-19rem))] overflow-y-auto pr-2">
+      {/* Niente scorrimento qui dentro: scorre la finestra, una barra sola.
+          Due barre una dentro l'altra non vanno mai bene. */}
+      <div>
         {schede.map((s) => (
           <div
             key={s.chiave}

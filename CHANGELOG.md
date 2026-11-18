@@ -5,6 +5,15 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.70.3 — 18 novembre 2026
+
+### Corretto
+
+- **Una sola barra di scorrimento nella modifica dell'attività.** Scorrevano
+  sia la finestra sia l'area delle schede, una dentro l'altra. Ora scorre solo
+  la finestra, e la barra delle schede resta ferma in cima mentre il modulo
+  scorre sotto. Diventa una regola fissa del progetto.
+
 ## 3.70.2 — 18 novembre 2026
 
 ### Cambiato
