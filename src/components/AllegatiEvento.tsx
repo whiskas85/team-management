@@ -199,35 +199,42 @@ export async function AllegatiEvento({
     <div>
       {/* Titolo, conto e pulsanti sulla stessa riga: un riquadro che occupa
           poco, perché gli allegati sono una parte dell'attività, non la sua
-          pagina. */}
-      <div className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <p className="titolo-sezione">Allegati</p>
-        {allegati.length > 0 && (
-          <p className="num text-xs text-muted">
-            {allegati.length} · {mega(totale)}
-            {fuori > 0 && <span className="text-nvg"> · {fuori} anche esterni</span>}
-          </p>
-        )}
-      </div>
-      {elenco}
-      {puoGestire && inLinea && (
-        <ScelteInLinea
-          scelte={[
-            {
-              chiave: 'allega',
-              etichetta: 'Allega un file',
-              icona: 'carica',
-              contenuto: <FormAllegato eventId={eventId} conOspiti={conOspiti} />,
-            },
-            {
-              chiave: 'scrivi',
-              etichetta: 'Scrivi un documento',
-              icona: 'bozza',
-              contenuto: <FormScritto eventId={eventId} conOspiti={conOspiti} />,
-            },
-          ]}
-        />
-      )}
+          pagina. Il modulo di «Allega» o «Scrivi» si apre sotto il titolo. */}
+      <ScelteInLinea
+        intestazione={
+          <>
+            <p className="titolo-sezione">Allegati</p>
+            {allegati.length > 0 && (
+              <p className="num min-w-0 truncate text-xs text-muted">
+                {allegati.length} · {mega(totale)}
+                {fuori > 0 && (
+                  <span className="hidden text-nvg sm:inline"> · {fuori} anche esterni</span>
+                )}
+              </p>
+            )}
+          </>
+        }
+        scelte={
+          puoGestire
+            ? [
+                {
+                  chiave: 'allega',
+                  etichetta: 'Allega un file',
+                  icona: 'carica',
+                  contenuto: <FormAllegato eventId={eventId} conOspiti={conOspiti} />,
+                },
+                {
+                  chiave: 'scrivi',
+                  etichetta: 'Scrivi un documento',
+                  icona: 'bozza',
+                  contenuto: <FormScritto eventId={eventId} conOspiti={conOspiti} />,
+                },
+              ]
+            : []
+        }
+      >
+        {elenco}
+      </ScelteInLinea>
     </div>
   );
 }

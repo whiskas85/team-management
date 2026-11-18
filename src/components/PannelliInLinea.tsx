@@ -67,37 +67,50 @@ export function RigaConPannello({
   );
 }
 
-/** Due o più pulsanti che aprono, uno alla volta, il loro modulo qui sotto. */
+/**
+ * Un titolo con, a destra, due o più pulsanti che aprono uno alla volta il
+ * loro modulo subito sotto il titolo; sotto ancora, il contenuto (l'elenco).
+ * I pulsanti stanno sulla riga del titolo, dove si cercano.
+ */
 export function ScelteInLinea({
+  intestazione,
   scelte,
+  children,
 }: {
+  intestazione: ReactNode;
   scelte: { chiave: string; etichetta: string; icona: NomeIcona; contenuto: ReactNode }[];
+  children?: ReactNode;
 }) {
   const [aperta, setAperta] = useState<string | null>(null);
   const scelta = scelte.find((s) => s.chiave === aperta);
   return (
-    <div className="mt-3">
-      <div className="flex flex-wrap gap-1.5">
-        {scelte.map((s) => (
-          <button
-            key={s.chiave}
-            type="button"
-            onClick={() => setAperta(aperta === s.chiave ? null : s.chiave)}
-            aria-expanded={aperta === s.chiave}
-            className={aperta === s.chiave ? 'btn-primary btn-sm' : 'btn-ghost btn-sm'}
-          >
-            <Icona nome={s.icona} size={15} />
-            {s.etichetta}
-          </button>
-        ))}
+    <div>
+      <div className="mb-1.5 flex items-center gap-x-3">
+        {intestazione}
+        <span className="ml-auto flex shrink-0 gap-1.5">
+          {scelte.map((s) => (
+            <button
+              key={s.chiave}
+              type="button"
+              onClick={() => setAperta(aperta === s.chiave ? null : s.chiave)}
+              aria-expanded={aperta === s.chiave}
+              aria-label={s.etichetta}
+              title={s.etichetta}
+              className={aperta === s.chiave ? 'btn-primary btn-sm' : 'btn-ghost btn-sm'}
+            >
+              <Icona nome={s.icona} size={15} />
+              {/* sul telefono solo l'icona: la riga del titolo non va a capo */}
+              <span className="hidden sm:inline">{s.etichetta}</span>
+            </button>
+          ))}
+        </span>
       </div>
       {scelta && (
-        <div className="mt-2">
-          <Pannello key={scelta.chiave} chiudi={() => setAperta(null)}>
-            {scelta.contenuto}
-          </Pannello>
-        </div>
+        <Pannello key={scelta.chiave} chiudi={() => setAperta(null)}>
+          {scelta.contenuto}
+        </Pannello>
       )}
+      {children}
     </div>
   );
 }

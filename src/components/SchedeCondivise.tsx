@@ -27,8 +27,15 @@ export function SoloInScheda({ chiave, children }: { chiave: string; children: R
   return <div hidden={c?.attiva !== chiave}>{children}</div>;
 }
 
-/** Si vede con qualunque scheda aperta tranne `chiave`. */
-export function TranneInScheda({ chiave, children }: { chiave: string; children: ReactNode }) {
+/** Si vede con qualunque scheda aperta tranne `chiave` (o quelle dell'elenco). */
+export function TranneInScheda({
+  chiave,
+  children,
+}: {
+  chiave: string | string[];
+  children: ReactNode;
+}) {
   const c = useContext(Contesto);
-  return <div hidden={c?.attiva === chiave}>{children}</div>;
+  const escluse = Array.isArray(chiave) ? chiave : [chiave];
+  return <div hidden={!!c?.attiva && escluse.includes(c.attiva)}>{children}</div>;
 }

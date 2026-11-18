@@ -1324,17 +1324,26 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                     // suo prezzo: senza, la card esterni resterebbe nascosta
                     conNuovi={evento.rsvps.some((r) => !vedeAttivitaSquadra(r.user.stato))}
                     schedeEsterne={
-                      gestisceAllegati && admin
+                      admin
                         ? [
-                            {
-                              chiave: 'allegati',
-                              titolo: allegati.length ? `Allegati · ${allegati.length}` : 'Allegati',
-                            },
+                            ...(gestisceAllegati
+                              ? [
+                                  {
+                                    chiave: 'allegati',
+                                    titolo: allegati.length
+                                      ? `Allegati · ${allegati.length}`
+                                      : 'Allegati',
+                                  },
+                                ]
+                              : []),
+                            ...(puo(me, 'calendario.elimina')
+                              ? [{ chiave: 'elimina', titolo: 'Elimina' }]
+                              : []),
                           ]
                         : undefined
                     }
                   />
-                  <TranneInScheda chiave="allegati">
+                  <TranneInScheda chiave={['allegati', 'elimina']}>
                     <Invia icona="salva">Salva modifiche</Invia>
                   </TranneInScheda>
                 </FormAzione>
@@ -1371,20 +1380,58 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                     fondo alla sua modifica: fra i cambi di stato stava accanto
                     a gesti di tutti i giorni, e non è un passo indietro ma una
                     cancellazione. Solo l'admin, e con conferma. */}
-                {puo(me, 'calendario.elimina') && (
-                  <TranneInScheda chiave="allegati">
+                {/* Eliminare ha la sua scheda: è l'ultima cosa che si fa a
+                    un'attività, e in fondo a ogni scheda stava accanto a
+                    «Salva modifiche», dove si legge di sfuggita. Lì si spiega
+                    cosa si perde, e il pulsante dice quello che fa. */}
+                {puo(me, 'calendario.elimina') && admin && (
+                  <SoloInScheda chiave="elimina">
+                    <div className="space-y-4">
+                      <div className="rounded-md border border-danger/40 bg-danger/10 px-4 py-3 text-sm">
+                        <p className="font-semibold text-danger">
+                          Eliminare «{evento.titolo}» la cancella per sempre.
+                        </p>
+                        <p className="mt-2">Insieme all’attività spariscono tutti i suoi dati:</p>
+                        <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                          <li>le adesioni raccolte e l’appello;</li>
+                          <li>gli allegati e il debriefing;</li>
+                          <li>commenti, «mi piace» e note;</li>
+                          <li>macchine e passaggi;</li>
+                          <li>le squadre ospiti invitate e le quote dell’attività.</li>
+                        </ul>
+                        <p className="mt-2 text-xs text-muted">
+                          I pagamenti già registrati restano nelle casse, senza più l’attività
+                          accanto. Le squadre collegate la vedono sparire dal loro calendario.
+                          Non si torna indietro.
+                        </p>
+                      </div>
+                      <div className="pt-1">
+                      <AzioneBottone
+                        azione={eliminaEvento}
+                        valori={{ id: evento.id }}
+                        icona="elimina"
+                        className="btn-danger"
+                        conferma={`Eliminare definitivamente «${evento.titolo}» con tutti i suoi dati? Non si torna indietro.`}
+                      >
+                        Elimina attività
+                      </AzioneBottone>
+                      </div>
+                    </div>
+                  </SoloInScheda>
+                )}
+                {/* chi ha solo «Luoghi e titolo» non ha le schede */}
+                {puo(me, 'calendario.elimina') && !admin && (
                   <div className="mt-6 flex items-center justify-between gap-3 border-t border-line pt-4">
                     <p className="text-xs text-muted">
-                      Cancella l’attività con tutte le adesioni raccolte. Non si torna indietro.
+                      Cancella l’attività con tutti i suoi dati. Non si torna indietro.
                     </p>
                     <BottoneElimina
                       azione={eliminaEvento}
                       valori={{ id: evento.id }}
-                      conferma={`Eliminare definitivamente "${evento.titolo}" e tutte le adesioni raccolte?`}
+                      conferma={`Eliminare definitivamente «${evento.titolo}» con tutti i suoi dati?`}
                       etichetta="Elimina attività"
                     />
                   </div>
-                  </TranneInScheda>
                 )}
                 </SchedeCondivise>
               </BottoneModale>

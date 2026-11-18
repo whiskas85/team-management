@@ -5,6 +5,19 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.70.2 — 18 novembre 2026
+
+### Cambiato
+
+- **Allegati: «Allega un file» e «Scrivi un documento» accanto al titolo.**
+  Stanno in alto a destra sulla riga «Allegati» (sul telefono come icone), e
+  il modulo si apre subito sotto il titolo.
+- **Eliminare un'attività ha la sua scheda.** Nella modifica c'è la scheda
+  «Elimina», con un pulsante «Elimina attività» e la spiegazione di cosa si
+  perde: adesioni e appello, allegati e debriefing, commenti, «mi piace» e
+  note, macchine e passaggi, squadre ospiti e quote. I pagamenti già
+  registrati restano nelle casse. Non sta più in fondo a ogni scheda.
+
 ## 3.70.1 — 17 novembre 2026
 
 ### Cambiato
