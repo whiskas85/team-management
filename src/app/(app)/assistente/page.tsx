@@ -10,6 +10,9 @@ import { BottoneModale } from '@/components/Modale';
 import { Invia } from '@/components/Bottone';
 import { creaChiaveMcp, revocaChiaveMcp } from '@/actions/mcp';
 import { togliConsenso } from '@/actions/oidc';
+import { CopiaTesto } from '@/components/CopiaTesto';
+import { Icona } from '@/components/Icona';
+import { marchio } from '@/lib/mia-squadra';
 import { BottoneElimina, CardRiga } from '@/components/CardRiga';
 
 export const dynamic = 'force-dynamic';
@@ -45,6 +48,8 @@ export default async function AssistentePage() {
   });
 
   const strumenti = elencoLeggibile(me);
+  const indirizzoMcp = `${indirizzo ?? 'https://il-tuo-indirizzo'}/api/mcp`;
+  const m = await marchio();
   const scrivono = strumenti.filter((s) => s.scrive);
 
   return (
@@ -139,18 +144,54 @@ export default async function AssistentePage() {
           Senza chiave: Claude ti fa entrare qui e ti chiede il permesso. Si fa una volta sola, dal
           sito di Claude, e poi il gestionale c’è anche nell’app sul telefono.
         </p>
-        <ol className="mb-3 list-decimal space-y-1 pl-5 text-sm">
-          <li>
-            Su <span className="num">claude.ai</span>: Impostazioni → Connettori → Aggiungi
-            connettore personalizzato.
+        {/* Tre passi, ognuno col suo gesto: copiare, aprire, collegare. Scritto
+            e basta, l'indirizzo andava selezionato a mano e Claude cercato
+            fra le impostazioni. */}
+        <ol className="mb-4 space-y-3 text-sm">
+          <li className="flex gap-3">
+            <span className="num flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-nvg/15 text-xs text-nvg">
+              1
+            </span>
+            <div className="min-w-0 flex-1">
+              <p>Copia l’indirizzo del gestionale.</p>
+              <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                <code className="num min-w-0 select-all break-all rounded bg-surface2 px-2.5 py-1.5 text-ink">
+                  {indirizzoMcp}
+                </code>
+                <CopiaTesto testo={indirizzoMcp} etichetta="Copia l’indirizzo" />
+              </div>
+            </div>
           </li>
-          <li>
-            Come indirizzo:{' '}
-            <code className="num select-all break-all text-ink">
-              {indirizzo ?? 'https://il-tuo-indirizzo'}/api/mcp
-            </code>
+          <li className="flex gap-3">
+            <span className="num flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-nvg/15 text-xs text-nvg">
+              2
+            </span>
+            <div className="min-w-0 flex-1">
+              <p>
+                Apri i connettori di Claude, poi <strong>Aggiungi → Connettore personalizzato</strong>
+                : come nome <strong>{m.nomeGestionale}</strong>, come indirizzo incolla quello
+                copiato.
+              </p>
+              <a
+                href="https://claude.ai/settings/connectors"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-ghost btn-sm mt-1.5"
+              >
+                <Icona nome="apri" size={14} />
+                Apri i connettori di Claude
+              </a>
+            </div>
           </li>
-          <li>«Collega»: entri nel gestionale e dici di sì.</li>
+          <li className="flex gap-3">
+            <span className="num flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-nvg/15 text-xs text-nvg">
+              3
+            </span>
+            <p className="min-w-0 flex-1">
+              Premi <strong>Collega</strong>: si apre il gestionale, entri e dici «Va bene,
+              collega». Da lì Claude c’è anche nell’app sul telefono.
+            </p>
+          </li>
         </ol>
 
         {collegati.length > 0 && (

@@ -5,6 +5,15 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.70.4 — 18 novembre 2026
+
+### Cambiato
+
+- **Collegare Claude, a tocchi.** In Assistente i tre passi hanno ognuno il
+  suo pulsante: «Copia l'indirizzo» (lo mette negli appunti), «Apri i
+  connettori di Claude» (le impostazioni di claude.ai, in una scheda nuova) e
+  le indicazioni per «Collega».
+
 ## 3.70.3 — 18 novembre 2026
 
 ### Corretto
