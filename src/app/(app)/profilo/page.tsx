@@ -1,3 +1,4 @@
+import { inDemo } from '@/lib/ambiente';
 import { BadgeRuolo } from '@/components/BadgeRuolo';
 import { SELEZIONE_RUOLI } from '@/lib/ruoli';
 import Link from 'next/link';
@@ -686,6 +687,15 @@ export default async function ProfiloPage({
         </Fisarmonica>
       )}
 
+      {/* nel portale demo l'account è di tutti i visitatori: password e MFA
+          non si toccano, e i moduli che poi direbbero «no» non si mostrano */}
+      {inDemo ? (
+        <p className="rounded-md border border-line px-4 py-3 text-sm text-muted">
+          Nel portale demo password e verifica in due passaggi non si cambiano: l’account è
+          condiviso con gli altri visitatori.
+        </p>
+      ) : (
+      <>
       <Fisarmonica
         titolo={`Verifica in due passaggi${utente.mfaAttivoIl ? ' · attiva' : ''}`}
         apertoIniziale={conRecupero}
@@ -715,6 +725,8 @@ export default async function ProfiloPage({
           </Invia>
         </FormAzione>
       </Fisarmonica>
+      </>
+      )}
 
       </div>
 

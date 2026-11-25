@@ -17,6 +17,14 @@
 #
 #   ISTANZA=test2 bash /opt/gestionale/deploy/test-server.sh rilascia main
 #
+# «demo» è il portale da far provare agli esterni, su demoportal.zerodarkteam.it:
+# aperto a tutti (niente password del proxy), con una squadra inventata
+# (prisma/seed-demo.mjs) e AMBIENTE=demo, che spegne quello che uno
+# sconosciuto non deve poter fare (lib/demo.ts). Ogni notte si svuota e si
+# riempie da capo («svuota», lanciato da cron: /etc/cron.d/gestionale-demo).
+#
+#   ISTANZA=demo bash /opt/gestionale/deploy/test-server.sh rilascia main
+#
 # «rilascia» fa tutto quello che serve, e rifarlo non rompe niente: la prima
 # volta crea la cartella, il file .env.test con chiavi nuove e la password del
 # proxy; le volte dopo aggiorna il codice al ramo chiesto e ricostruisce.
@@ -36,14 +44,16 @@
 set -euo pipefail
 
 ISTANZA=${ISTANZA:-test}
-if ! printf '%s' "$ISTANZA" | grep -Eq '^test[0-9]*$'; then
-  echo "Istanza non valida: $ISTANZA (test, test2, …)"
+if ! printf '%s' "$ISTANZA" | grep -Eq '^(test[0-9]*|demo)$'; then
+  echo "Istanza non valida: $ISTANZA (test, test2, …, demo)"
   exit 1
 fi
 
 PROD=/opt/gestionale
 TEST=/opt/gestionale-$ISTANZA
 DOMINIO_TEST=$ISTANZA.zerodarkteam.it
+# il portale demo ha un nome suo, più chiaro per chi riceve il link
+if [ "$ISTANZA" = demo ]; then DOMINIO_TEST=demoportal.zerodarkteam.it; fi
 DOMINIO_PROD=ops.zerodarkteam.it
 SITO_CADDY=$PROD/siti/$ISTANZA.caddy
 # la rete fra il proxy e questa sola istanza: le altre non ci sono
@@ -113,6 +123,24 @@ MOTTO_SQUADRA=Branco unito
 LOGO_SQUADRA=/loghi/lupi-grigi.png
 EOF
   fi
+  # demo: il portale per gli esterni, con la sua squadra inventata
+  if [ "$ISTANZA" = demo ]; then
+    cat >> "$TEST/.env.test" <<EOF
+AMBIENTE=demo
+NOME_SQUADRA=Falchi d'Acciaio Softair
+NOME_GESTIONALE=Falchi Ops
+MOTTO_SQUADRA=Occhi aperti, sempre
+LOGO_SQUADRA=/loghi/falchi-acciaio.png
+EOF
+    cat > "$TEST/ACCESSO.txt" <<EOF
+Portale demo: https://$DOMINIO_TEST
+
+Aperto a tutti, senza password: si entra coi pulsanti dei personaggi.
+Si svuota e si riempie ogni notte (cron: /etc/cron.d/gestionale-demo).
+EOF
+    umask 022
+    return
+  fi
   cat > "$TEST/ACCESSO.txt" <<EOF
 Ambiente di test: https://$DOMINIO_TEST
 
@@ -131,6 +159,12 @@ EOF
 
 leggi() { grep "^$1=" "$TEST/.env.test" | cut -d= -f2-; }
 
+# Il nome a cui risponde l'istanza, per il compose (INDIRIZZO_PUBBLICO): i .env
+# fatti prima che ci fosse non ce l'hanno, e si aggiunge qui
+dominio() {
+  grep -q '^DOMINIO=' "$TEST/.env.test" || echo "DOMINIO=$DOMINIO_TEST" >> "$TEST/.env.test"
+}
+
 # Le chiavi delle notifiche push, sue: una coppia per istanza, come per le
 # squadre ospitate. Senza, il gestionale propone «Attiva le notifiche» e poi
 # risponde «non configurate». Un telefono iscritto qui riceve solo gli avvisi
@@ -139,6 +173,8 @@ leggi() { grep "^$1=" "$TEST/.env.test" | cut -d= -f2-; }
 # Si generano con la libreria del gestionale, dall'immagine della produzione.
 notifiche() {
   [ -n "$(leggi VAPID_PUBLIC_KEY)" ] && return
+  # la demo non manda notifiche a nessuno: niente chiavi, niente «Attiva»
+  [ "$ISTANZA" = demo ] && return
   local k
   k=$(docker run --rm --entrypoint node -w /app gestionale-app:latest -e \
     "const k=require('web-push').generateVAPIDKeys();console.log(k.publicKey+' '+k.privateKey)" 2>/dev/null) || k=''
@@ -192,6 +228,11 @@ proxy() {
       rm -f "$SITO_CADDY"
       docker exec zd-proxy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
     fi
+    return
+  fi
+
+  if [ "$ISTANZA" = demo ]; then
+    sito_demo
     return
   fi
 
@@ -250,6 +291,58 @@ EOF
   fi
 }
 
+# Il sito del portale demo: aperto, senza password del proxy. Restano chiuse
+# le porte che uno sconosciuto non deve trovare aperte: le rotte con cui i
+# gestionali si parlano (la demo non si collega con nessuno) e la
+# registrazione degli assistenti. I file caricati, piccoli.
+sito_demo() {
+  mkdir -p "$PROD/siti"
+  cat > "$SITO_CADDY.nuovo" <<EOF
+# Scritto da deploy/test-server.sh: si rigenera a ogni rilascio della demo.
+$DOMINIO_TEST {
+	encode zstd gzip
+
+	request_body {
+		max_size 10MB
+	}
+
+	header Strict-Transport-Security "max-age=31536000"
+	header X-Robots-Tag "noindex, nofollow"
+
+	@chiuso path /api/federazione/* /oauth/register
+	respond @chiuso 403
+
+	reverse_proxy zd-$ISTANZA-app:3000 {
+		header_up X-Real-IP {remote_host}
+		transport http {
+			read_timeout 120s
+		}
+	}
+}
+EOF
+  if ! cmp -s "$SITO_CADDY.nuovo" "$SITO_CADDY" 2>/dev/null; then
+    mv "$SITO_CADDY.nuovo" "$SITO_CADDY"
+    docker exec zd-proxy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+    echo "== Proxy: $DOMINIO_TEST aggiunto (aperto, senza password)"
+  else
+    rm -f "$SITO_CADDY.nuovo"
+  fi
+}
+
+# La demo si azzera ogni notte, da sola (alle 3:30 dell'ora del server). Il
+# cron chiama la copia dello script che sta nella demo: è quella del codice
+# che gira lì.
+cron_demo() {
+  [ "$ISTANZA" = demo ] || return 0
+  local f=/etc/cron.d/gestionale-demo
+  local riga="30 3 * * * root ISTANZA=demo bash $TEST/deploy/test-server.sh svuota >> /var/log/gestionale-demo.log 2>&1"
+  if [ "$(grep -v '^#' "$f" 2>/dev/null)" != "$riga" ]; then
+    printf '# Il portale demo si svuota e si riempie ogni notte (deploy/test-server.sh).\n%s\n' "$riga" > "$f"
+    chmod 644 "$f"
+    echo "== Azzeramento notturno della demo: $f"
+  fi
+}
+
 # ---------------------------------------------------------------- comandi
 
 rilascia() {
@@ -257,12 +350,14 @@ rilascia() {
   rete
   codice "$ramo"
   configurazione
+  dominio
   notifiche
   echo "== Ricostruzione"
   zdt up -d --build
   # la vecchia rete condivisa da tutti i test: vuota, se ne va
   docker network rm zd-bordo > /dev/null 2>&1 || true
   proxy
+  cron_demo
   docker image prune -f --filter until=24h > /dev/null
   # l'app appena ricreata impiega qualche secondo a rispondere: controllarla
   # subito darebbe un 502 che non vuol dire niente. Si bussa dal proxy, che
@@ -326,7 +421,16 @@ azzera() {
   local ramo=${1:-main}
   [ -f "$TEST/.env.test" ] || { echo "Il test non c'e' ancora: prima «test»."; exit 1; }
   rilascia "$ramo"
-  echo "== Test $ISTANZA azzerato: database e allegati vuoti"
+  svuota
+  stato
+}
+
+# Database e allegati vuoti, senza ricostruire niente: al riavvio migrazioni e
+# seed (nella demo anche la squadra inventata). È quello che fa il cron della
+# demo ogni notte.
+svuota() {
+  [ -f "$TEST/.env.test" ] || { echo "L'istanza $ISTANZA non c'e' ancora."; exit 1; }
+  echo "== $(date '+%F %T') $ISTANZA: database e allegati vuoti"
   zdt stop app
   docker exec "zd-$ISTANZA-db" sh -c \
     'dropdb -U "$POSTGRES_USER" --if-exists "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
@@ -339,7 +443,6 @@ azzera() {
     sleep 2
   done
   echo "Fatto. Si entra come all'inizio: admin di partenza (ACCESSO.txt) o i pulsanti di accesso rapido."
-  stato
 }
 
 stato() {
@@ -363,6 +466,10 @@ stato() {
     ip=$(indirizzo "$DOMINIO_TEST")
     codice=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 \
       ${ip:+--resolve "$DOMINIO_TEST:443:$ip"} "https://$DOMINIO_TEST/" || true)
+    if [ "$ISTANZA" = demo ]; then
+      echo "portale demo: https://$DOMINIO_TEST risponde $codice (200 e' giusto: e' aperto)"
+      return
+    fi
     case "$codice" in
       401)
         echo "raggiungibile: https://$DOMINIO_TEST (chiede la password, giusto)"
@@ -389,6 +496,7 @@ case "${1:-stato}" in
   rilascia) rilascia "${2:-main}" ;;
   copia-dati) copia_dati ;;
   azzera) azzera "${2:-main}" ;;
+  svuota) svuota ;;
   stato) stato ;;
-  *) echo "uso: $0 rilascia <ramo> | copia-dati | azzera <ramo> | stato"; exit 1 ;;
+  *) echo "uso: $0 rilascia <ramo> | copia-dati | azzera <ramo> | svuota | stato"; exit 1 ;;
 esac

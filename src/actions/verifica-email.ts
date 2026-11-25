@@ -1,5 +1,7 @@
 'use server';
 
+import { inDemo } from '@/lib/ambiente';
+import { NO_IN_DEMO } from '@/lib/demo';
 import { revalidatePath } from 'next/cache';
 import { requireUser } from '@/lib/auth';
 import type { StatoForm } from '@/lib/form';
@@ -20,6 +22,8 @@ export async function confermaEmail(
 
 /** «Mandami l'email di verifica», dal profilo. */
 export async function chiediVerifica(_prev: StatoForm, _fd: FormData): Promise<StatoForm> {
+  // nel portale demo l'account è di tutti i visitatori: non si tocca
+  if (inDemo) return { errore: NO_IN_DEMO };
   const me = await requireUser();
   if (!(await serverPosta())) return { errore: 'Non c’è un server di posta collegato.' };
   const esito = await mandaVerifica(me.id);

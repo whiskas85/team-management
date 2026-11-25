@@ -1,5 +1,7 @@
 'use server';
 
+import { inDemo } from '@/lib/ambiente';
+import { NO_IN_DEMO } from '@/lib/demo';
 import { puo } from '@/lib/permessi';
 import { revalidatePath } from 'next/cache';
 import QRCode from 'qrcode';
@@ -27,6 +29,8 @@ export type EsitoMfaForm = StatoForm & {
  * inquadrato male non chiude fuori nessuno.
  */
 export async function preparaMfa(): Promise<EsitoMfaForm> {
+  // nel portale demo l'account è di tutti i visitatori: non si tocca
+  if (inDemo) return { errore: NO_IN_DEMO };
   const me = await requireUser();
   const u = await prisma.user.findUnique({
     where: { id: me.id },
@@ -47,6 +51,8 @@ export async function preparaMfa(): Promise<EsitoMfaForm> {
 
 /** Secondo passo: il codice dall'app dice che il QR è andato a buon fine. */
 export async function attivaMfa(_prev: EsitoMfaForm, fd: FormData): Promise<EsitoMfaForm> {
+  // nel portale demo l'account è di tutti i visitatori: non si tocca
+  if (inDemo) return { errore: NO_IN_DEMO };
   const me = await requireUser();
   const esito = await controllaCodice(me.id, str(fd, 'codice'), { ancheInPreparazione: true });
   if (!esito.ok) return { errore: esito.errore };
@@ -62,6 +68,8 @@ export async function attivaMfa(_prev: EsitoMfaForm, fd: FormData): Promise<Esit
 
 /** Codici di recupero nuovi: i vecchi smettono di valere. Serve un codice. */
 export async function nuoviCodiciMfa(_prev: EsitoMfaForm, fd: FormData): Promise<EsitoMfaForm> {
+  // nel portale demo l'account è di tutti i visitatori: non si tocca
+  if (inDemo) return { errore: NO_IN_DEMO };
   const me = await requireUser();
   const esito = await controllaCodice(me.id, str(fd, 'codice'));
   if (!esito.ok) return { errore: esito.errore };
@@ -82,6 +90,8 @@ const spenta = {
 
 /** La spegne chi l'ha accesa, con un codice (o uno di recupero). */
 export async function disattivaMfa(_prev: EsitoMfaForm, fd: FormData): Promise<EsitoMfaForm> {
+  // nel portale demo l'account è di tutti i visitatori: non si tocca
+  if (inDemo) return { errore: NO_IN_DEMO };
   const me = await requireUser();
   const esito = await controllaCodice(me.id, str(fd, 'codice'));
   if (!esito.ok) return { errore: esito.errore };
@@ -95,6 +105,8 @@ export async function disattivaMfa(_prev: EsitoMfaForm, fd: FormData): Promise<E
  * resterebbe chiuso fuori per sempre. La persona la riaccende quando vuole.
  */
 export async function azzeraMfa(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
+  // nel portale demo l'account è di tutti i visitatori: non si tocca
+  if (inDemo) return { errore: NO_IN_DEMO };
   const me = await requireUser();
   if (!puo(me, 'persone.accesso')) return { errore: 'Solo l’admin può spegnerla a un altro.' };
   const userId = str(fd, 'userId');

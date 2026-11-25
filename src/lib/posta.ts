@@ -1,3 +1,4 @@
+import { inDemo } from './ambiente';
 import nodemailer from 'nodemailer';
 import { headers } from 'next/headers';
 import { prisma } from './db';
@@ -145,6 +146,12 @@ export async function inviaEmail(m: {
   html?: string;
   allegati?: { nome: string; contenuto: Buffer; tipo?: string }[];
 }): Promise<{ errore?: string }> {
+  // nel portale demo le email fanno finta di partire: non c'è nessuno di vero
+  // dall'altra parte, e un visitatore non deve poter scrivere a indirizzi veri
+  if (inDemo) {
+    console.log(`[demo] email non mandata: «${m.oggetto}»`);
+    return {};
+  }
   const s = await serverPosta();
   if (!s) return { errore: 'Nessun server di posta collegato.' };
   try {

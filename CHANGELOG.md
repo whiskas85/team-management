@@ -5,6 +5,30 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.71.0 — 25 novembre 2026
+
+### Nuovo
+
+- **Il portale demo, da far provare agli esterni:** `demoportal.zerodarkteam.it`.
+  Una squadra inventata, i «Falchi d'Acciaio Softair», con logo e colori suoi
+  e una vita verosimile: diciassette persone, una partita fra pochi giorni con
+  quote in tutti gli stati (pagate, da pagare, una da confermare), un torneo,
+  un open day, una riunione, una bozza, una partita conclusa con appello e
+  debriefing, certificati validi, in scadenza, scaduti e da vagliare, la
+  bacheca e un sondaggio. Le date sono relative a oggi.
+  - **Si entra scegliendo con chi:** Admin, Segreteria, Team Leader, Atleta,
+    Nuovo arrivato. Niente password né registrazione.
+  - **Si azzera ogni notte**: database e allegati vuoti, e la squadra si
+    ricrea da capo.
+  - **Niente esce:** le email fanno finta di partire, niente collegamenti con
+    altre squadre, portale federale, polizze, assistenti o app collegate.
+    Password, email e MFA non si toccano: l'account è di tutti i visitatori.
+  - **I personaggi tornano a posto da soli:** se un visitatore disabilita
+    l'atleta o gli toglie un ruolo, al prossimo accesso è di nuovo com'era.
+  - Una fascia in cima dice che è una demo e porta al contatto per averlo.
+- Nel banner della pagina d'invito, **«Provalo tu stesso» apre il portale
+  demo**.
+
 ## 3.70.4 — 18 novembre 2026
 
 ### Cambiato

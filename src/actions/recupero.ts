@@ -1,5 +1,7 @@
 'use server';
 
+import { inDemo } from '@/lib/ambiente';
+import { NO_IN_DEMO } from '@/lib/demo';
 import { prisma } from '@/lib/db';
 import { creaGettone } from '@/lib/gettoni';
 import { esc, indirizzoPubblico, inviaEmail, pulsanteEmail, serverPosta } from '@/lib/posta';
@@ -22,6 +24,8 @@ const MINUTI = 60;
  * ogni due minuti per account basta: chi preme dieci volte riceve un'email.
  */
 export async function chiediRecupero(_prev: StatoRecupero, fd: FormData): Promise<StatoRecupero> {
+  // nel portale demo l'account è di tutti i visitatori: non si tocca
+  if (inDemo) return { errore: NO_IN_DEMO };
   const chi = (fd.get('identita')?.toString() ?? '').trim().toLowerCase();
   if (!chi) return { errore: 'Scrivi la tua email, il callsign o il telefono.' };
 

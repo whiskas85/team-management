@@ -60,9 +60,9 @@ on:
         type: string
         default: main
       istanza:
-        description: 'Per «test» e «test-azzera»: quale ambiente (test2 = squadra finta per il collegamento fra gestionali)'
+        description: 'Per «test» e «test-azzera»: quale ambiente (test2 = squadra finta per il collegamento fra gestionali, demo = il portale per gli esterni)'
         type: choice
-        options: [test, test2]
+        options: [test, test2, demo]
         default: test
       squadra:
         description: 'Per «squadra-nuova» e «squadra-dominio»: nome breve, minuscole e trattini (es. pippo)'

@@ -57,15 +57,18 @@ services:
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-zerodark}?schema=public
       SESSION_SECRET: ${SESSION_SECRET:?serve una chiave di sessione, diversa da quella di prod}
-      # come ci chiamano gli altri gestionali: test e test2 si collegano fra loro
-      INDIRIZZO_PUBBLICO: https://${ISTANZA:-test}.zerodarkteam.it
+      # come ci chiamano gli altri gestionali: test e test2 si collegano fra loro.
+      # Il nome lo scrive deploy/test-server.sh in .env.test (la demo sta su
+      # demoportal.zerodarkteam.it, gli altri su <istanza>.zerodarkteam.it)
+      INDIRIZZO_PUBBLICO: https://${DOMINIO:?manca DOMINIO in .env.test (lo scrive deploy/test-server.sh)}
       COOKIE_SECURE: "1"
       # I pulsanti di accesso rapido, uno per figura, e i loro account di
       # prova: il test serve a guardare il gestionale con gli occhi di ognuno.
       # Entrano senza password, ed è per questo che davanti a tutto il test
       # c'è quella del proxy: chi non la sa non arriva nemmeno a vederli.
       DEBUG_LOGIN: "1"
-      AMBIENTE: test
+      # test, o demo per il portale da far provare agli esterni (lib/demo.ts)
+      AMBIENTE: ${AMBIENTE:-test}
       UPLOAD_DIR: /data/uploads
       SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:?serve un'email per l'admin di partenza}
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?serve una password per l'admin di partenza}

@@ -4,7 +4,9 @@ import { Logo } from '@/components/Logo';
 import { FormLogin, type RigaTerminale } from '@/components/FormLogin';
 import { AccessoRapido, type Figura } from '@/components/AccessoRapido';
 import { VERSIONE } from '@/lib/versione';
-import { inTest } from '@/lib/ambiente';
+import { inDemo, inTest } from '@/lib/ambiente';
+import { FIGURE_DEMO } from '@/lib/demo';
+import { CONTATTO_SVILUPPATORE } from '@/components/BannerPortale';
 import { redirect } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth';
 import { percorsoDopo } from '@/lib/format';
@@ -134,8 +136,8 @@ export default async function LoginPage({
     // questo è l'unica riga che resta anche sui telefoni più bassi
     {
       testo: 'AMBIENTE',
-      esito: inTest ? 'TEST' : 'PRODUZIONE',
-      tono: inTest ? 'warn' : 'ok',
+      esito: inDemo ? 'DEMO' : inTest ? 'TEST' : 'PRODUZIONE',
+      tono: inTest || inDemo ? 'warn' : 'ok',
       essenziale: true,
     },
     ...(debug ? [{ testo: 'ACCESSO RAPIDO DI PROVA', esito: 'ATTIVO', tono: 'warn' as const }] : []),
@@ -182,16 +184,30 @@ export default async function LoginPage({
           </div>
         </header>
 
-        <div
-          className={
-            debug
-              ? 'mx-auto grid max-w-4xl gap-6 md:grid-cols-[minmax(0,1fr)_18rem] md:items-start'
-              : 'mx-auto max-w-xl'
-          }
-        >
-          <FormLogin righe={righe} dopo={dopo} perApp={perApp} />
-          {debug && <AccessoRapido figure={FIGURE} />}
-        </div>
+        {/* Il portale demo: niente password né registrazione, si sceglie con
+            chi entrare. E sotto, a chi rivolgersi se piace. */}
+        {inDemo ? (
+          <div className="mx-auto max-w-xl">
+            <AccessoRapido figure={FIGURE_DEMO} demo />
+            <p className="mt-4 text-center text-xs text-muted">
+              Ti piace? Può averlo anche la tua squadra:{' '}
+              <a href={`mailto:${CONTATTO_SVILUPPATORE}`} className="text-nvg hover:underline">
+                {CONTATTO_SVILUPPATORE}
+              </a>
+            </p>
+          </div>
+        ) : (
+          <div
+            className={
+              debug
+                ? 'mx-auto grid max-w-4xl gap-6 md:grid-cols-[minmax(0,1fr)_18rem] md:items-start'
+                : 'mx-auto max-w-xl'
+            }
+          >
+            <FormLogin righe={righe} dopo={dopo} perApp={perApp} />
+            {debug && <AccessoRapido figure={FIGURE} />}
+          </div>
+        )}
       </div>
     </main>
   );

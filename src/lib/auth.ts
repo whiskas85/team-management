@@ -1,4 +1,5 @@
 import { cookies, headers } from 'next/headers';
+import { permessiInDemo } from './demo';
 import { redirect } from 'next/navigation';
 import { SignJWT, jwtVerify } from 'jose';
 import bcrypt from 'bcryptjs';
@@ -155,7 +156,8 @@ const SELEZIONE_SESSIONE = {
 export async function utenteSessione(id: string): Promise<SessionUser | null> {
   const user = await prisma.user.findUnique({ where: { id }, select: SELEZIONE_SESSIONE });
   if (!user) return null;
-  return { ...user, permessi: permessiDi(user) };
+  // nella demo certe azioni non le ha nessuno (posta, portali, altre squadre)
+  return { ...user, permessi: permessiInDemo(permessiDi(user)) };
 }
 
 const COOKIE_VEDI_COME = 'zd_vedi_come';

@@ -20,7 +20,7 @@ import {
   tariffePolizza,
   ripiegoImpostato,
 } from '@/lib/assicurazione';
-import { inTest } from '@/lib/ambiente';
+import { fuoriProduzione, inDemo, inTest } from '@/lib/ambiente';
 import { sincronizzaGiacenza } from '@/lib/giacenza-polizze';
 import { avvisaPersona, doveArrivato, type EsitoAvviso } from '@/lib/avvisi';
 
@@ -289,10 +289,9 @@ export async function attivaGiornaliera(_prev: StatoForm, fd: FormData): Promise
 
   // in test non si chiama il portale: ogni attivazione brucia una polizza vera
   // e non si annulla. Per provare il flusso c'è la registrazione a mano
-  if (inTest) {
+  if (fuoriProduzione) {
     return {
-      errore:
-        'Sei nell’ambiente di test: attivare una polizza consumerebbe una polizza vera sul portale federale. Usa “L’ho già attivata a mano” per provare il flusso.',
+      errore: `Sei nell’ambiente di ${inDemo ? 'demo' : 'test'}: attivare una polizza consumerebbe una polizza vera sul portale federale. Usa “L’ho già attivata a mano” per provare il flusso.`,
     };
   }
 

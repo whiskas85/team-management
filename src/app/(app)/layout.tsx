@@ -31,7 +31,8 @@ import { Diario } from '@/components/Diario';
 import { ContenitoreToast } from '@/components/Toast';
 import { ContenitoreBenvenuto } from '@/components/Benvenuto';
 import { puoVedereMerchandising } from '@/lib/mercatino';
-import { inTest } from '@/lib/ambiente';
+import { inDemo, inTest } from '@/lib/ambiente';
+import { CONTATTO_SVILUPPATORE } from '@/components/BannerPortale';
 import { esci } from '@/actions/auth';
 import { Aggiornamento } from '@/components/Aggiornamento';
 import { InvitoNotifiche } from '@/components/InvitoNotifiche';
@@ -915,7 +916,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         // vuol dire scrivere sui dati veri credendo di giocare. La fascia
         // gialla la disegna Nav, sopra l'intestazione, così le due non si
         // coprono
-        test={inTest}
+        test={inTest || inDemo}
+        demo={inDemo ? { contatto: CONTATTO_SVILUPPATORE } : undefined}
       />
 
       <ContenitoreToast />

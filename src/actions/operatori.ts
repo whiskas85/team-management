@@ -1,5 +1,7 @@
 'use server';
 
+import { inDemo } from '@/lib/ambiente';
+import { NO_IN_DEMO } from '@/lib/demo';
 import { randomBytes } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -142,6 +144,8 @@ export async function aggiornaProfilo(_prev: StatoForm, fd: FormData): Promise<S
 }
 
 export async function cambiaPassword(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
+  // nel portale demo l'account è di tutti i visitatori: non si tocca
+  if (inDemo) return { errore: NO_IN_DEMO };
   const me = await requireUser();
   const attuale = str(fd, 'attuale');
   const nuova = str(fd, 'nuova');
@@ -474,6 +478,8 @@ export async function aggiornaAccesso(_prev: StatoForm, fd: FormData): Promise<S
  * volta, vale un giorno, e appena dentro si sceglie una password nuova.
  */
 export async function mandaAccessoEmail(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
+  // nel portale demo l'account è di tutti i visitatori: non si tocca
+  if (inDemo) return { errore: NO_IN_DEMO };
   const me = await requireUser();
   if (!puo(me, 'persone.accesso')) return { errore: 'Non puoi mandare un link di accesso.' };
 
@@ -534,6 +540,8 @@ function generaPassword(): string {
  * deve restare in giro.
  */
 export async function resettaPassword(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
+  // nel portale demo l'account è di tutti i visitatori: non si tocca
+  if (inDemo) return { errore: NO_IN_DEMO };
   const me = await requireUser();
   if (!puo(me, 'persone.accesso')) return { errore: 'Non puoi generare password.' };
 
@@ -708,6 +716,8 @@ export async function aggiornaConsensi(_prev: StatoForm, fd: FormData): Promise<
 
 /** Richiesta di cancellazione dell'account: la registra e avvisa l'admin. */
 export async function chiediCancellazione(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
+  // nel portale demo l'account è di tutti i visitatori: non si tocca
+  if (inDemo) return { errore: NO_IN_DEMO };
   const me = await requireUser();
   const conferma = str(fd, 'conferma').trim().toUpperCase();
   if (conferma !== 'CANCELLA') {

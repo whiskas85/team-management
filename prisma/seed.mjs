@@ -8,6 +8,7 @@ const prisma = new PrismaClient();
 const EMAIL = process.env.SEED_ADMIN_EMAIL || 'admin@zerodark.team';
 const PASSWORD = process.env.SEED_ADMIN_PASSWORD || 'ZeroDark2026!';
 const DEBUG = process.env.DEBUG_LOGIN === '1';
+const DEMO = process.env.AMBIENTE === 'demo';
 
 /**
  * Il proprietario del gestionale, quando lo crea la console ZeroDark: nome,
@@ -223,7 +224,8 @@ async function main() {
     console.log(`[seed] in attesa del primo amministratore vero: resta ${EMAIL}`);
   }
 
-  if (DEBUG) {
+  // il portale demo ha i suoi personaggi (seed-demo.mjs), non quelli di Zero Dark
+  if (DEBUG && !DEMO) {
     let n = 0;
     for (const f of FIGURE) if (await creaSeNonEsiste(f)) n++;
     // la password non si stampa: è quella dell'admin di partenza, e i log
@@ -273,7 +275,8 @@ async function main() {
   // Nessun campo di esempio: un gestionale nuovo parte vuoto, i suoi campi li
   // aggiunge la squadra (prima ne nascevano due inventati, a Bergamo e Brescia).
 
-  await importaDocumenti();
+  // statuto e regolamento di Zero Dark: nella demo c'è un regolamento inventato
+  if (!DEMO) await importaDocumenti();
 }
 
 main()

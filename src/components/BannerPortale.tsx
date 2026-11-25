@@ -3,6 +3,9 @@ import { Icona } from './Icona';
 /** Chi ha fatto il gestionale, e come scrivergli. Si cambia con CONTATTO_SVILUPPATORE. */
 export const CONTATTO_SVILUPPATORE = process.env.CONTATTO_SVILUPPATORE || 'marco.allario@gmail.com';
 
+/** Il portale demo, da far provare a chi vede il gestionale da fuori. */
+export const INDIRIZZO_DEMO = process.env.INDIRIZZO_DEMO || 'https://demoportal.zerodarkteam.it';
+
 const scrivi = (oggetto: string, testo: string) =>
   `mailto:${CONTATTO_SVILUPPATORE}?subject=${encodeURIComponent(oggetto)}&body=${encodeURIComponent(testo)}`;
 
@@ -34,11 +37,11 @@ export function BannerPortale({ squadra }: { squadra: string }) {
         >
           <Icona nome="email" size={15} /> Richiedi una demo
         </a>
+        {/* provarlo davvero, subito: il portale demo, con una squadra inventata */}
         <a
-          href={scrivi(
-            'Vorrei provare il gestionale',
-            `Ciao, ho visto il gestionale di ${squadra} e vorrei provarlo con la mia squadra.\n\nSquadra:\nCittà:\n`,
-          )}
+          href={INDIRIZZO_DEMO}
+          target="_blank"
+          rel="noopener noreferrer"
           className="btn-ghost btn-sm"
         >
           Provalo tu stesso

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Logo del portale demo: una squadra che non esiste. -->
+  <defs>
+    <radialGradient id="fondo" cx="50%" cy="40%" r="65%">
+      <stop offset="0" stop-color="#2b2a26"/>
+      <stop offset="1" stop-color="#11100e"/>
+    </radialGradient>
+    <linearGradient id="piume" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e9edf1"/>
+      <stop offset="1" stop-color="#8e99a4"/>
+    </linearGradient>
+  </defs>
+  <circle cx="256" cy="256" r="248" fill="url(#fondo)"/>
+  <circle cx="256" cy="256" r="232" fill="none" stroke="#ff9f1c" stroke-width="8"/>
+  <circle cx="256" cy="256" r="214" fill="none" stroke="#ff9f1c" stroke-opacity=".35" stroke-width="2"/>
+  <!-- testa di falco, di profilo: fronte piatta, becco a uncino -->
+  <path fill="url(#piume)" d="M132 318 L150 236 Q170 174 230 148 L300 134 Q352 130 378 158
+    L392 196 L356 214 Q372 236 362 262 L320 258 Q286 274 272 312 L262 360
+    Q214 366 174 346 Z"/>
+  <!-- becco adunco -->
+  <path fill="#ff9f1c" d="M378 158 Q420 168 434 204 Q442 232 424 258 Q418 232 396 222
+    L362 262 Q372 236 356 214 L392 196 Z"/>
+  <path fill="#c46f00" d="M424 258 Q412 268 404 262 Q414 248 412 236 Z"/>
+  <!-- sopracciglio e maschera -->
+  <path fill="#3a3f45" d="M262 172 L352 168 L344 186 L268 190 Z"/>
+  <path fill="#3a3f45" d="M300 206 Q330 222 330 256 L320 258 Q300 266 288 280 Q296 244 280 220 Z"/>
+  <!-- occhio -->
+  <circle cx="320" cy="204" r="16" fill="#11100e"/>
+  <circle cx="320" cy="204" r="9" fill="#ff9f1c"/>
+  <circle cx="323" cy="200" r="3" fill="#fff"/>
+  <!-- piume della nuca -->
+  <path fill="#5b636c" d="M150 236 L104 250 L136 262 L98 280 L140 288 L132 318 Z"/>
+</svg>

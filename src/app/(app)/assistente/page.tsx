@@ -1,3 +1,4 @@
+import { inDemo } from '@/lib/ambiente';
 import { headers } from 'next/headers';
 import { requireUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
@@ -28,6 +29,29 @@ export const dynamic = 'force-dynamic';
  */
 export default async function AssistentePage() {
   const me = await requireUser();
+
+  // nel portale demo nessun assistente si collega: le chiavi e il connettore
+  // lavorerebbero su un account di tutti i visitatori
+  if (inDemo) {
+    return (
+      <>
+        <Intestazione
+          titolo="Assistente"
+          sottotitolo="Claude e gli altri assistenti, al lavoro nel gestionale"
+        />
+        <div className="card text-sm">
+          <p>
+            Nel gestionale vero ognuno può collegare un assistente come Claude, anche dall’app sul
+            telefono: vede quello che vedi tu, e fa per te quello che puoi fare tu (rispondere alle
+            attività, registrare un incasso, scrivere in bacheca).
+          </p>
+          <p className="mt-2 text-muted">
+            Nel portale demo non si collega: l’account è condiviso con gli altri visitatori.
+          </p>
+        </div>
+      </>
+    );
+  }
 
   const intestazioni = await headers();
   const host = intestazioni.get('host');
@@ -88,8 +112,8 @@ export default async function AssistentePage() {
 
       <div className="mb-6 rounded-md border border-warn/40 bg-warn/10 px-4 py-3 text-sm text-warn">
         Una chiave <strong>è come la tua password</strong>: chi ce l’ha lavora a nome tuo, e quello
-        che fa risulta fatto da te. Non passarla a nessuno, e se un computer non è più tuo revoca
-        la chiave che ci gira sopra invece di cambiarla.
+        che fa risulta fatto da te. Non passarla a nessuno, e se un computer non è più tuo revoca la
+        chiave che ci gira sopra invece di cambiarla.
       </div>
 
       {/* ---------------------------------------------------- le mie chiavi */}
@@ -168,9 +192,9 @@ export default async function AssistentePage() {
             </span>
             <div className="min-w-0 flex-1">
               <p>
-                Apri i connettori di Claude, poi <strong>Aggiungi → Connettore personalizzato</strong>
-                : come nome <strong>{m.nomeGestionale}</strong>, come indirizzo incolla quello
-                copiato.
+                Apri i connettori di Claude, poi{' '}
+                <strong>Aggiungi → Connettore personalizzato</strong>: come nome{' '}
+                <strong>{m.nomeGestionale}</strong>, come indirizzo incolla quello copiato.
               </p>
               <a
                 href="https://claude.ai/settings/connectors"
@@ -248,7 +272,8 @@ export default async function AssistentePage() {
         <p className="mb-3 text-xs text-muted">
           Questo elenco è calcolato sui tuoi ruoli adesso. Se domani ne guadagni o ne perdi uno, le
           chiavi che hai già cambiano con te: non c’è un secondo elenco di permessi da tenere
-          allineato. {scrivono.length > 0 && (
+          allineato.{' '}
+          {scrivono.length > 0 && (
             <>
               Le voci in <span className="text-warn">ambra</span> modificano i dati.
             </>

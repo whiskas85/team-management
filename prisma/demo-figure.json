@@ -1,0 +1,57 @@
+[
+  {
+    "email": "admin@demoportal.zerodarkteam.it",
+    "etichetta": "Admin",
+    "descrizione": "Presidente: vede e fa tutto",
+    "nome": "Giulia",
+    "cognome": "Ferri",
+    "callsign": "Regina",
+    "telefono": "3400000101",
+    "roles": ["ADMIN", "ATLETA"],
+    "stato": "SQUADRA"
+  },
+  {
+    "email": "segreteria@demoportal.zerodarkteam.it",
+    "etichetta": "Segreteria",
+    "descrizione": "Quote, incassi, certificati e tessere",
+    "nome": "Paolo",
+    "cognome": "Conti",
+    "callsign": "Cassa",
+    "telefono": "3400000102",
+    "roles": ["SEGRETERIA", "ATLETA"],
+    "stato": "SQUADRA"
+  },
+  {
+    "email": "tl@demoportal.zerodarkteam.it",
+    "etichetta": "Team Leader",
+    "descrizione": "Organizza le giornate e fa l’appello",
+    "nome": "Davide",
+    "cognome": "Rinaldi",
+    "callsign": "Falco",
+    "telefono": "3400000103",
+    "roles": ["TL", "ATLETA"],
+    "stato": "SQUADRA"
+  },
+  {
+    "email": "atleta@demoportal.zerodarkteam.it",
+    "etichetta": "Atleta",
+    "descrizione": "Un membro della squadra",
+    "nome": "Marta",
+    "cognome": "Colombo",
+    "callsign": "Lince",
+    "telefono": "3400000104",
+    "roles": ["ATLETA"],
+    "stato": "SQUADRA"
+  },
+  {
+    "email": "nuovo@demoportal.zerodarkteam.it",
+    "etichetta": "Nuovo arrivato",
+    "descrizione": "Viene alle open, non è ancora in squadra",
+    "nome": "Stefano",
+    "cognome": "Gallo",
+    "callsign": null,
+    "telefono": "3400000105",
+    "roles": [],
+    "stato": "NUOVO"
+  }
+]

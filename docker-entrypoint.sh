@@ -15,5 +15,10 @@ fi
 echo "[zero-dark] seed iniziale (idempotente)..."
 node prisma/seed.mjs || echo "[zero-dark] seed saltato"
 
+# il portale demo: la squadra inventata, ogni volta che il database è vuoto
+if [ "$AMBIENTE" = demo ]; then
+  node prisma/seed-demo.mjs || echo "[zero-dark] squadra demo non creata"
+fi
+
 echo "[zero-dark] avvio applicazione..."
 exec "$@"

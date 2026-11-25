@@ -1,3 +1,4 @@
+import { inDemo } from './ambiente';
 import {
   createHash,
   createPrivateKey,
@@ -300,6 +301,8 @@ export async function manda<T = Record<string, unknown>>(
   tipo: string,
   corpo: unknown,
 ): Promise<Risposta<T>> {
+  // il portale demo non parla con nessun altro gestionale
+  if (inDemo) return { ok: false, errore: 'nel portale demo non ci si collega con altre squadre' };
   let io: Identita;
   try {
     io = await identita();

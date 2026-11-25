@@ -14,6 +14,9 @@ import {
 } from '@/lib/auth';
 import { controllaCodice, mfaAttiva } from '@/lib/mfa';
 import { VERSIONE_PRIVACY } from '@/lib/gdpr';
+import { inDemo } from '@/lib/ambiente';
+import { FIGURE_DEMO, NO_IN_DEMO, type FiguraDemo } from '@/lib/demo';
+import { randomBytes } from 'crypto';
 // la data si legge con l'aiuto di sempre e non con `new Date`: "2004-05-15"
 // letta come mezzanotte UTC, a est di Greenwich, diventa il giorno prima
 import { data } from '@/lib/form';
@@ -133,6 +136,16 @@ export async function accessoDebug(_prev: StatoForm, fd: FormData): Promise<Stat
   if (process.env.DEBUG_LOGIN !== '1') return { errore: 'Accesso rapido disattivato.' };
 
   const email = testo(fd, 'email');
+  // Nel portale demo si entra solo coi personaggi, e il personaggio si rimette
+  // a posto prima di entrare: un altro visitatore può averlo disabilitato,
+  // avergli tolto un ruolo o cambiato lo stato
+  if (inDemo) {
+    const f = FIGURE_DEMO.find((x) => x.email === email);
+    if (!f) return { errore: 'Personaggio sconosciuto.' };
+    const id = await ripristinaFigura(f);
+    await createSession(id, false);
+    redirect('/dashboard');
+  }
   // L'admin di prova non c'è sempre: nel test sul server l'admin di partenza
   // ha un'altra email, e dopo una copia dei dati veri ci sono solo gli admin
   // veri. Allora si entra come il primo amministratore che c'è.
@@ -151,6 +164,8 @@ export async function accessoDebug(_prev: StatoForm, fd: FormData): Promise<Stat
 }
 
 export async function registrati(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
+  // nel portale demo l'account è di tutti i visitatori: non si tocca
+  if (inDemo) return { errore: NO_IN_DEMO };
   const nome = testo(fd, 'nome');
   const cognome = testo(fd, 'cognome');
   const email = testo(fd, 'email').toLowerCase();
@@ -346,4 +361,56 @@ async function stessaPersona(nome: string, cognome: string): Promise<string | nu
     : await prisma.user.findMany({ select: { nome: true, cognome: true } });
   const trovato = tutti.find((u) => normale(u.nome) === n && normale(u.cognome) === c);
   return trovato ? `${trovato.nome} ${trovato.cognome}` : null;
+}
+
+/**
+ * Un personaggio della demo com'era all'inizio: c'è, è abilitato, ha il suo
+ * stato e i suoi ruoli, niente MFA né password da cambiare, consensi e
+ * documenti accettati (altrimenti il visitatore si fermerebbe su /consensi).
+ * Nome, foto e il resto del profilo restano come li ha lasciati chi è passato
+ * prima: la notte rimette a posto anche quelli.
+ */
+async function ripristinaFigura(f: FiguraDemo) {
+  const adesso = new Date();
+  const comune = {
+    stato: f.stato,
+    disabledAt: null,
+    deveCambiarePassword: false,
+    mfaSegreto: null,
+    mfaAttivoIl: null,
+    mfaRecupero: [],
+    mfaFalliti: 0,
+    mfaBloccatoFino: null,
+    privacyAccettataIl: adesso,
+    privacyVersione: VERSIONE_PRIVACY,
+    consensoImmaginiIl: adesso,
+    ruoli: { set: f.roles.map((chiave) => ({ chiave })) },
+  };
+  const u = await prisma.user.upsert({
+    where: { email: f.email },
+    update: comune,
+    create: {
+      ...comune,
+      email: f.email,
+      nome: f.nome,
+      cognome: f.cognome,
+      callsign: f.callsign,
+      telefono: f.telefono,
+      // una password che nessuno sa: si entra solo dal pulsante
+      passwordHash: await hashPassword(randomBytes(24).toString("base64url")),
+      consensoImmagini: true,
+      ruoli: { connect: f.roles.map((chiave) => ({ chiave })) },
+    },
+    select: { id: true },
+  });
+  // statuto e regolamenti: letti e accettati, nella versione di adesso
+  const documenti = await prisma.documento.findMany({ select: { id: true, aggiornatoIl: true } });
+  for (const d of documenti) {
+    await prisma.accettazioneDocumento.upsert({
+      where: { userId_documentoId: { userId: u.id, documentoId: d.id } },
+      update: { versione: d.aggiornatoIl },
+      create: { userId: u.id, documentoId: d.id, versione: d.aggiornatoIl },
+    });
+  }
+  return u.id;
 }

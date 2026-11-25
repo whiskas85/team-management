@@ -1,5 +1,7 @@
 'use server';
 
+import { inDemo } from '@/lib/ambiente';
+import { NO_IN_DEMO } from '@/lib/demo';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
@@ -15,6 +17,8 @@ function aggiorna() {
 const MASSIME = 5;
 
 export async function creaChiaveMcp(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
+  // nel portale demo l'account è di tutti i visitatori: non si tocca
+  if (inDemo) return { errore: NO_IN_DEMO };
   const me = await requireUser();
 
   const nome = str(fd, 'nome');

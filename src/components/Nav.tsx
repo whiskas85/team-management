@@ -67,6 +67,11 @@ type Props = {
   esci: () => Promise<void>;
   /** Si è nell'ambiente di test: sopra l'intestazione compare la fascia gialla. */
   test?: boolean;
+  /**
+   * Il portale demo: al posto di «Ambiente di test» la fascia dice che è una
+   * prova che si azzera, e porta all'indirizzo per chiedere il gestionale.
+   */
+  demo?: { contatto: string };
   /** Notte o giorno adesso, e se la levetta per cambiarlo c'è. */
   notte?: boolean;
   levetta?: boolean;
@@ -121,6 +126,7 @@ export function Nav({
   utente,
   esci,
   test = false,
+  demo,
   notte = true,
   levetta = true,
 }: Props) {
@@ -306,7 +312,22 @@ export function Nav({
           sul telefono le passa dietro, e non deve trasparire. */}
       {test && (
         <div className="sticky top-0 z-40 flex h-[calc(1.75rem+env(safe-area-inset-top))] items-center justify-center border-b border-warn/50 bg-surface pt-[env(safe-area-inset-top)] text-[11px] font-semibold uppercase tracking-[0.2em] text-warn [background-image:linear-gradient(rgb(var(--c-warn)/0.2),rgb(var(--c-warn)/0.2))]">
-          Ambiente di test
+          {demo ? (
+            // una riga sola anche sul telefono: le parole in più spariscono prima
+            <span className="flex min-w-0 items-center gap-2 truncate px-3 tracking-[0.12em]">
+              <span>Demo</span>
+              <span className="hidden sm:inline">· si azzera ogni notte</span>
+              <span>·</span>
+              <a
+                href={`mailto:${demo.contatto}?subject=${encodeURIComponent('Vorrei il gestionale per la mia squadra')}`}
+                className="underline underline-offset-2 hover:text-ink"
+              >
+                Lo vuoi per la tua squadra?
+              </a>
+            </span>
+          ) : (
+            'Ambiente di test'
+          )}
         </div>
       )}
 
