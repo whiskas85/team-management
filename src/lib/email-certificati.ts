@@ -187,13 +187,46 @@ async function componiEManda(
   return errori.length ? errori.join(' · ') : null;
 }
 
+/** Il registro di un'email che non è partita per mancanza di destinatari. */
+const SALTATA = 'Non partita: ';
+
 /**
  * Una regola per un certificato, una volta sola. Il registro si scrive prima
  * dell'invio: se c'è già, qualcun altro l'ha mandata (o ci sta provando).
+ *
+ * Senza destinatari non si tace più: nel registro resta «Non partita» col
+ * motivo (di solito l'email della persona non è verificata), così dal Log si
+ * vede perché non è arrivata. Appena c'è a chi mandarla, al giro dopo parte.
  */
 async function mandaUnaVolta(r: EmailCertificato, c: Certificato) {
   const a = destinatariDi(r, c);
-  if (a.length === 0) return false;
+  const chiave = { regolaId_certificatoId: { regolaId: r.id, certificatoId: c.id } };
+  const prima = await prisma.invioEmailCertificato.findUnique({ where: chiave });
+  if (prima && !prima.errore?.startsWith(SALTATA)) return false; // già mandata
+  if (a.length === 0) {
+    if (!prima) {
+      const motivo =
+        r.allInteressato && !emailVerificata(c.user)
+          ? `${c.user.nome} ${c.user.cognome} non ha l’email verificata (la conferma dal suo profilo), e la regola non ha altri indirizzi.`
+          : 'la regola non ha destinatari.';
+      await prisma.invioEmailCertificato
+        .create({
+          data: {
+            regolaId: r.id,
+            certificatoId: c.id,
+            aChi: '',
+            oggetto: riempi(r.oggetto, await valori(c))
+              .replace(/\s+/g, ' ')
+              .trim(),
+            errore: SALTATA + motivo,
+          },
+        })
+        .catch(() => null);
+    }
+    return false;
+  }
+  // era saltata e ora c'è a chi mandarla: si riprova
+  if (prima) await prisma.invioEmailCertificato.delete({ where: chiave }).catch(() => null);
   try {
     await prisma.invioEmailCertificato.create({
       data: {
@@ -244,7 +277,16 @@ export async function emailCertificatoApprovato(certificatoId: string) {
  *
  * Solo il certificato più recente di ognuno: chi l'ha già rinnovato non deve
  * ricevere l'avviso di quello vecchio.
+ *
+ * **Chi è già scaduto e non ha rinnovato** riceve una volta la regola del
+ * giorno della scadenza (0 giorni), se c'è: succedeva che la regola si
+ * scrivesse dopo, e a chi era scaduto la settimana prima non arrivava niente.
+ * Solo per le scadenze degli ultimi 60 giorni (non si scrive a chi è scaduto
+ * anni fa), e non a chi ne ha già caricato uno nuovo da approvare.
  */
+/** Fin dove si guarda indietro per chi è già scaduto. */
+const GIORNI_SCADUTI = 60;
+
 export async function emailScadenzaCertificati(): Promise<{ mandate: number }> {
   // di giorno, come gli altri avvisi di scadenza
   const ora = new Date().getHours();
@@ -259,11 +301,12 @@ export async function emailScadenzaCertificati(): Promise<{ mandate: number }> {
 
   const oggi = new Date();
   oggi.setHours(0, 0, 0, 0);
+  const conScaduti = tappe[0] === 0;
   const certificati = await prisma.medicalCertificate.findMany({
     where: {
-      status: 'VALIDO',
+      status: conScaduti ? { in: ['VALIDO', 'SCADUTO'] } : 'VALIDO',
       scadeIl: {
-        gte: oggi,
+        gte: conScaduti ? new Date(oggi.getTime() - GIORNI_SCADUTI * 86_400_000) : oggi,
         lte: new Date(Date.now() + (tappe[tappe.length - 1] + 1) * 86_400_000),
       },
       user: { stato: { notIn: ['DISABILITATO', 'RIFIUTATO'] } },
@@ -274,14 +317,22 @@ export async function emailScadenzaCertificati(): Promise<{ mandate: number }> {
   let mandate = 0;
   for (const c of certificati) {
     const giorni = giorniA(c.scadeIl);
-    if (giorni === null || giorni < 0) continue;
-    const tappa = tappe.find((t) => t >= giorni);
+    if (giorni === null) continue;
+    // già scaduto: la regola del giorno della scadenza, se c'è
+    const tappa = giorni < 0 ? (conScaduti ? 0 : undefined) : tappe.find((t) => t >= giorni);
     if (tappa === undefined) continue;
 
     const piuNuovo = await prisma.medicalCertificate.count({
       where: { userId: c.userId, status: 'VALIDO', scadeIl: { gt: c.scadeIl! } },
     });
     if (piuNuovo > 0) continue;
+    // scaduto ma ne ha già caricato uno nuovo: si aspetta che lo si approvi
+    if (giorni < 0) {
+      const inAttesa = await prisma.medicalCertificate.count({
+        where: { userId: c.userId, status: 'IN_ATTESA' },
+      });
+      if (inAttesa > 0) continue;
+    }
 
     for (const r of regole.filter((r) => r.giorni === tappa)) {
       if (await mandaUnaVolta(r, c)) mandate++;

@@ -5,6 +5,20 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.72.1 — 25 novembre 2026
+
+### Corretto
+
+- **Email dei certificati a chi è già scaduto.** Le regole «prima della
+  scadenza» guardavano solo i certificati ancora validi: chi era scaduto prima
+  che si scrivessero non riceveva niente. Ora la regola del giorno della
+  scadenza (0 giorni) parte una volta anche per chi è scaduto negli ultimi 60
+  giorni e non ha rinnovato (né caricato un certificato nuovo da approvare).
+- **Le email che non partono si vedono nel Log.** Se la persona non ha
+  l'email verificata, e la regola non ha altri indirizzi, l'invio veniva
+  saltato in silenzio. Ora nel Log c'è «Non partita» col motivo, e appena c'è
+  a chi mandarla parte al giro dopo.
+
 ## 3.72.0 — 25 novembre 2026
 
 ### Nuovo
