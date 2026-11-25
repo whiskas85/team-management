@@ -467,7 +467,11 @@ stato() {
     codice=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 \
       ${ip:+--resolve "$DOMINIO_TEST:443:$ip"} "https://$DOMINIO_TEST/" || true)
     if [ "$ISTANZA" = demo ]; then
-      echo "portale demo: https://$DOMINIO_TEST risponde $codice (200 e' giusto: e' aperto)"
+      # aperta: la pagina di accesso risponde senza password (la radice
+      # rimanda lì con un 307)
+      codice=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 \
+        ${ip:+--resolve "$DOMINIO_TEST:443:$ip"} "https://$DOMINIO_TEST/login" || true)
+      echo "portale demo: https://$DOMINIO_TEST/login risponde $codice (200 e' giusto: e' aperto)"
       return
     fi
     case "$codice" in
