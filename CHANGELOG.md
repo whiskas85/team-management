@@ -29,6 +29,14 @@ accanto a ZERO DARK.
 - Nel banner della pagina d'invito, **«Provalo tu stesso» apre il portale
   demo**.
 
+### Corretto
+
+- **I rilasci funzionano col repository privato.** Il server scaricava il
+  codice da GitHub senza credenziali, e da quando il repository è privato
+  rilascio, test e prova si fermavano. Ora usa il token del lavoro di
+  rilascio, che scade a fine lavoro e passa per stdin, mai sulla riga di
+  comando.
+
 ## 3.70.4 — 18 novembre 2026
 
 ### Cambiato

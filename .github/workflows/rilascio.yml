@@ -112,7 +112,17 @@ jobs:
       - name: Chiave e impronta del server
         env:
           SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # Il repository è privato: il server scarica il codice con il token
+          # di questo lavoro, che vale solo finché il lavoro gira. Va al server
+          # dentro lo script (stdin), come variabili d'ambiente per git: mai
+          # sulla riga di comando, né qui né sul server (ps lo mostrerebbe).
+          umask 077
+          b64=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          printf 'export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader GIT_CONFIG_VALUE_0=%q\n' \
+            "AUTHORIZATION: basic $b64" > "$RUNNER_TEMP/git-accesso.sh"
+          umask 022
           if [ -z "$SSH_KEY" ]; then
             echo "::error::Manca il secret SERVER_SSH_KEY"
             exit 1
@@ -132,8 +142,7 @@ jobs:
         env:
           UTENTE: ${{ secrets.SERVER_USER }}
         run: |
-          ssh -i ~/.ssh/rilascio -o StrictHostKeyChecking=yes -o BatchMode=yes -o HostKeyAlgorithms=ssh-ed25519 \
-            "$UTENTE@$HOST" 'bash -s' <<'SUL_SERVER'
+          { cat "$RUNNER_TEMP/git-accesso.sh"; cat <<'SUL_SERVER'
           set -euo pipefail
           cd /opt/gestionale
           echo "== Versione in linea"
@@ -230,6 +239,8 @@ jobs:
             echo "allegati: $(docker exec zd-app du -sh /data/uploads 2>/dev/null | cut -f1)"
           fi
           SUL_SERVER
+          } | ssh -i ~/.ssh/rilascio -o StrictHostKeyChecking=yes -o BatchMode=yes -o HostKeyAlgorithms=ssh-ed25519 \
+            "$UTENTE@$HOST" 'bash -s'
           ssh -i ~/.ssh/rilascio -o StrictHostKeyChecking=yes -o BatchMode=yes -o HostKeyAlgorithms=ssh-ed25519 \
             "$UTENTE@$HOST" 'bash -s -- stato' < deploy/test-server.sh
 
@@ -247,7 +258,7 @@ jobs:
           # comando, e alla fine si esce («Fuori dal registro»).
           printf '%s' "$GH_TOKEN" | $SSH "$UTENTE@$HOST" "docker login ghcr.io -u '$ATTORE' --password-stdin" > /dev/null \
             || echo "::warning::Accesso al registro non riuscito: il server costruira' le immagini da se'"
-          $SSH "$UTENTE@$HOST" "REGISTRO='$REGISTRO' bash -s" <<'SUL_SERVER'
+          { cat "$RUNNER_TEMP/git-accesso.sh"; cat <<'SUL_SERVER'
           set -euo pipefail
           cd /opt/gestionale
           zd() { docker compose -p gestionale -f docker-compose.prod.yml --env-file .env.prod "$@"; }
@@ -338,6 +349,7 @@ jobs:
           docker exec zd-proxy caddy validate --config /etc/caddy/Caddyfile
           df -h /
           SUL_SERVER
+          } | $SSH "$UTENTE@$HOST" "REGISTRO='$REGISTRO' bash -s"
 
       - name: Test
         if: inputs.modo == 'test'
@@ -351,8 +363,10 @@ jobs:
             echo "::error::Nome di ramo non valido: $RAMO"
             exit 1
           fi
-          ssh -i ~/.ssh/rilascio -o StrictHostKeyChecking=yes -o BatchMode=yes -o HostKeyAlgorithms=ssh-ed25519 \
-            "$UTENTE@$HOST" "ISTANZA=$ISTANZA bash -s -- rilascia $RAMO" < deploy/test-server.sh
+          # davanti allo script, l'accesso a git (repository privato)
+          cat "$RUNNER_TEMP/git-accesso.sh" deploy/test-server.sh | \
+            ssh -i ~/.ssh/rilascio -o StrictHostKeyChecking=yes -o BatchMode=yes -o HostKeyAlgorithms=ssh-ed25519 \
+            "$UTENTE@$HOST" "ISTANZA=$ISTANZA bash -s -- rilascia $RAMO"
 
       - name: Ambiente di test, azzerato
         if: inputs.modo == 'test-azzera'
@@ -366,8 +380,9 @@ jobs:
             echo "::error::Nome di ramo non valido: $RAMO"
             exit 1
           fi
-          ssh -i ~/.ssh/rilascio -o StrictHostKeyChecking=yes -o BatchMode=yes -o HostKeyAlgorithms=ssh-ed25519 \
-            "$UTENTE@$HOST" "ISTANZA=$ISTANZA bash -s -- azzera $RAMO" < deploy/test-server.sh
+          cat "$RUNNER_TEMP/git-accesso.sh" deploy/test-server.sh | \
+            ssh -i ~/.ssh/rilascio -o StrictHostKeyChecking=yes -o BatchMode=yes -o HostKeyAlgorithms=ssh-ed25519 \
+            "$UTENTE@$HOST" "ISTANZA=$ISTANZA bash -s -- azzera $RAMO"
 
       - name: Squadra ospitata, nuova
         if: inputs.modo == 'squadra-nuova'
