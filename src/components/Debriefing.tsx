@@ -1,4 +1,5 @@
-import { fmtDateTime, nomeCompleto } from '@/lib/format';
+import { Persona } from './Persona';
+import { fmtDateTime, nomeCompleto, perAvatar } from '@/lib/format';
 import { Badge } from '@/components/ui';
 import { Campo } from '@/components/ui';
 import { Markdown } from '@/components/Markdown';
@@ -14,7 +15,7 @@ export type DebriefingLetto = {
   testo: string;
   pubblicato: boolean;
   aggiornatoIl: Date;
-  autore: { nome: string; cognome: string; callsign: string | null } | null;
+  autore: { id: string; nome: string; cognome: string; callsign: string | null } | null;
 };
 
 /**
@@ -107,7 +108,15 @@ export function Debriefing({
           <p className="titolo-sezione">Debriefing</p>
           {debriefing && (
             <p className="mt-0.5 text-[11px] text-muted">
-              {debriefing.autore ? `scritto da ${nomeCompleto(debriefing.autore)} · ` : ''}
+              {debriefing.autore && (
+                <>
+                  scritto da{' '}
+                  <Persona persona={perAvatar(debriefing.autore)} size="xs">
+                    {nomeCompleto(debriefing.autore)}
+                  </Persona>{' '}
+                  ·{' '}
+                </>
+              )}
               aggiornato il {fmtDateTime(debriefing.aggiornatoIl)}
             </p>
           )}

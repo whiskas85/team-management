@@ -1,5 +1,6 @@
 'use client';
 
+import { Persona } from './Persona';
 import { useMemo, useState } from 'react';
 import { useActionState } from 'react';
 import { useFormStatus } from 'react-dom';
@@ -94,9 +95,7 @@ export function ScegliPartecipanti({
   const { squadra, nuovi } = useMemo(() => {
     const testo = q.trim().toLowerCase();
     const trovati = testo
-      ? candidati.filter((c) =>
-          `${c.etichetta} ${c.callsign ?? ''}`.toLowerCase().includes(testo),
-        )
+      ? candidati.filter((c) => `${c.etichetta} ${c.callsign ?? ''}`.toLowerCase().includes(testo))
       : candidati;
     return {
       squadra: trovati.filter((c) => c.gruppo === 'squadra'),
@@ -230,8 +229,8 @@ export function ScegliPartecipanti({
                   {nuoviScelti === 1
                     ? 'Stai aggiungendo un nuovo'
                     : `Stai aggiungendo ${nuoviScelti} nuovi`}{' '}
-                  a un’attività riservata alla squadra. Si può, perché lo decidi tu: la vedrà
-                  solo chi aggiungi, non gli altri nuovi.
+                  a un’attività riservata alla squadra. Si può, perché lo decidi tu: la vedrà solo
+                  chi aggiungi, non gli altri nuovi.
                 </p>
               )}
             </div>
@@ -417,7 +416,11 @@ function Gruppo({
                 onChange={() => commuta(c.id)}
                 className="h-4 w-4 shrink-0 accent-[color:var(--nvg)]"
               />
-              <Avatar iniziali={c.iniziali} size="sm" />
+              <Persona
+                persona={{ id: c.id, nome: '', cognome: '', iniziali: c.iniziali, foto: undefined }}
+                size="md"
+                soloAvatar
+              />
               <span className="min-w-0 flex-1">
                 <span className="block break-words text-sm">{c.etichetta}</span>
                 {c.motivo && <span className="block text-[11px] text-danger">{c.motivo}</span>}

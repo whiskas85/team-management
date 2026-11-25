@@ -1,3 +1,4 @@
+import { Persona } from './Persona';
 import Link from 'next/link';
 import { fmtDateTime } from '@/lib/format';
 import type { Citabile } from '@/lib/note';
@@ -163,9 +164,11 @@ export function Nota({
         <p className="mb-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
           <span>su</span>
           {nota.persona && (
-            <Link href={`/admin/operatori/${nota.userId}`} className="hover:text-nvg">
-              {nota.persona.callsign ?? `${nota.persona.nome} ${nota.persona.cognome}`}
-            </Link>
+            <Persona
+              persona={{ id: nota.userId!, ...nota.persona }}
+              href={`/admin/operatori/${nota.userId}`}
+              size="xs"
+            />
           )}
           {/* una nota può riguardare una persona *durante* un'attività: si tiene
               il legame con tutte e due, così la si ritrova da entrambe le parti */}

@@ -1,5 +1,6 @@
 'use client';
 
+import { Persona } from './Persona';
 import { useState } from 'react';
 import { Avatar, Badge, Campo, Elenco, Vuoto } from './ui';
 import { ListaFiltrata } from './Filtri';
@@ -85,8 +86,8 @@ export function InvioRichieste({
         </div>
 
         <p className="mt-2 text-xs text-muted">
-          Chi riceve la richiesta passa in âattesa compilazioneâ e trova il modulo nella sua
-          pagina personale.
+          Chi riceve la richiesta passa in âattesa compilazioneâ e trova il modulo nella sua pagina
+          personale.
         </p>
       </div>
 
@@ -151,7 +152,18 @@ export function InvioRichieste({
                       onChange={() => commuta(c.id)}
                       className="mt-1 h-4 w-4 shrink-0 accent-[color:var(--nvg)]"
                     />
-                    <Avatar iniziali={`${c.nome[0] ?? ''}${c.cognome[0] ?? ''}`.toUpperCase()} />
+                    <Persona
+                      persona={{
+                        id: c.id,
+                        nome: c.nome,
+                        cognome: c.cognome,
+                        callsign: c.callsign,
+                        iniziali: `${c.nome[0] ?? ''}${c.cognome[0] ?? ''}`.toUpperCase(),
+                        foto: undefined,
+                      }}
+                      size="base"
+                      soloAvatar
+                    />
                     <div className="min-w-0 flex-1">
                       <p className="break-words font-medium">
                         {c.cognome} {c.nome}
@@ -191,6 +203,17 @@ export function InvioRichieste({
                             />
                           </td>
                           <td className="font-medium">
+                            <Persona
+                              persona={{
+                                id: c.id,
+                                nome: c.nome,
+                                cognome: c.cognome,
+                                callsign: c.callsign,
+                              }}
+                              size="sm"
+                              soloAvatar
+                              className="mr-2"
+                            />
                             {c.cognome} {c.nome}
                             {c.callsign && (
                               <span className="block text-[11px] text-nvg">{c.callsign}</span>

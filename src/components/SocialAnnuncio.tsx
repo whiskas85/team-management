@@ -1,3 +1,4 @@
+import { Persona } from './Persona';
 import type { ReactNode } from 'react';
 import { comeChiamare, fmtDateTime } from '@/lib/format';
 import { isContatto } from '@/lib/domain';
@@ -53,11 +54,7 @@ function conChiocciole(testo: string, voci: Voce[]): ReactNode[] {
 
     if (m.index > ultimo) pezzi.push(testo.slice(ultimo, m.index));
     pezzi.push(
-      <span
-        key={n++}
-        title={voce.titolo}
-        className="rounded bg-nvg/15 px-1 font-medium text-nvg"
-      >
+      <span key={n++} title={voce.titolo} className="rounded bg-nvg/15 px-1 font-medium text-nvg">
         {m[0]}
       </span>,
     );
@@ -138,17 +135,22 @@ export function SocialAnnuncio({
             });
             return (
               <div key={c.id} className="flex gap-2.5">
-                <Avatar
-                  iniziali={chi.iniziali}
-                  fotoDi={c.utente.fotoPath ? c.utente.id : null}
-                  size="sm"
+                <Persona
+                  persona={{
+                    id: c.utente.id,
+                    nome: c.utente.nome,
+                    cognome: '',
+                    callsign: c.utente.callsign,
+                    iniziali: chi.iniziali,
+                    foto: !!(c.utente.fotoPath ? c.utente.id : null),
+                  }}
+                  size="md"
+                  soloAvatar
                 />
                 <div className="min-w-0 flex-1">
                   <div className="rounded-lg bg-surface2 px-3 py-2">
                     <div className="flex items-start gap-2">
-                      <p className="min-w-0 flex-1 break-words text-sm font-medium">
-                        {chi.nome}
-                      </p>
+                      <p className="min-w-0 flex-1 break-words text-sm font-medium">{chi.nome}</p>
                       {(c.userId === ioSono || puoModerare) && (
                         <BottoneElimina
                           piccolo

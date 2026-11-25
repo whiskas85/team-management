@@ -5,6 +5,25 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.72.0 — 25 novembre 2026
+
+### Nuovo
+
+- **Accanto ai nomi, l'avatar con la scheda rapida.** Dove compare una persona
+  c'è la sua foto (o le iniziali). Passandoci sopra col mouse, o toccando
+  l'avatar sul telefono, si apre una finestrella come quella del chip in alto
+  a destra: callsign e nome, stato e ruoli, la frase, e i pulsanti **Chiama**,
+  **WhatsApp** ed **Email**, più «Apri la scheda».
+  - Partecipanti delle attività, operatori, nuovi, pagamenti, cassa e crediti,
+    certificati, tessere, iscrizioni, ordini, macchine, stagioni, ruoli,
+    bacheca, commenti, mercatino, debriefing, sondaggi, note, ICE e notifiche.
+  - **I recapiti seguono le regole della scheda:** fra chi è in squadra si
+    vedono, i nuovi solo per chi li segue, chi gestisce le persone vede tutti.
+    Agli altri la scheda dice chi è, senza telefono né email. Un nuovo, per
+    chi non lo segue, resta «Nome C.», e il cognome intero non arriva
+    nemmeno al browser.
+  - Le segnalazioni restano senza: possono essere anonime.
+
 ## 3.71.0 — 25 novembre 2026
 
 ### Nuovo

@@ -1,5 +1,6 @@
 'use client';
 
+import { Persona } from './Persona';
 import { Avatar, Badge, Elenco, Vuoto } from './ui';
 import { ListaFiltrata } from './Filtri';
 
@@ -85,7 +86,18 @@ export function ElencoNotifiche({ righe }: { righe: RigaNotifiche[] }) {
             cards={lista.map((o) => (
               <div key={o.id} className="card">
                 <div className="flex items-start gap-3">
-                  <Avatar iniziali={`${o.nome[0] ?? ''}${o.cognome[0] ?? ''}`.toUpperCase()} />
+                  <Persona
+                    persona={{
+                      id: o.id,
+                      nome: o.nome,
+                      cognome: o.cognome,
+                      callsign: o.callsign,
+                      iniziali: `${o.nome[0] ?? ''}${o.cognome[0] ?? ''}`.toUpperCase(),
+                      foto: undefined,
+                    }}
+                    size="base"
+                    soloAvatar
+                  />
                   <div className="min-w-0 flex-1">
                     <h3 className="break-words font-medium">
                       {o.cognome} {o.nome}
@@ -131,6 +143,17 @@ export function ElencoNotifiche({ righe }: { righe: RigaNotifiche[] }) {
                   {lista.map((o) => (
                     <tr key={o.id}>
                       <td>
+                        <Persona
+                          persona={{
+                            id: o.id,
+                            nome: o.nome,
+                            cognome: o.cognome,
+                            callsign: o.callsign,
+                          }}
+                          size="sm"
+                          soloAvatar
+                          className="mr-2"
+                        />
                         {o.cognome} {o.nome}
                         {o.callsign && <span className="text-nvg"> · {o.callsign}</span>}
                       </td>

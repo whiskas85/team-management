@@ -1,9 +1,10 @@
+import { Persona } from '@/components/Persona';
 import { puo } from '@/lib/permessi';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { fmtDateTime, inputDateTime, nomeCompleto } from '@/lib/format';
+import { fmtDateTime, inputDateTime, nomeCompleto, perAvatar } from '@/lib/format';
 import {
   comeEFinito,
   eAperto,
@@ -47,7 +48,7 @@ export default async function SondaggioPage({ params }: { params: Promise<{ id: 
   const s = await prisma.sondaggio.findUnique({
     where: { id },
     include: {
-      creatoDa: { select: { nome: true, cognome: true, callsign: true } },
+      creatoDa: { select: { id: true, nome: true, cognome: true, callsign: true } },
       evento: { select: { id: true, titolo: true, status: true, origineCollegamentoId: true } },
       opzioni: {
         orderBy: { ordine: 'asc' },
@@ -274,7 +275,15 @@ export default async function SondaggioPage({ params }: { params: Promise<{ id: 
           {/* Chi l'ha aperto e quando: è lui che lo modifica e lo chiude, e a lui
               si chiede se qualcosa non torna. */}
           <p className="num mt-6 border-t border-line pt-3 text-xs text-muted">
-            Aperto da {autore ? 'te' : nomeCompleto(s.creatoDa)} il {fmtDateTime(s.creatoIl)}
+            Aperto da{' '}
+            {autore ? (
+              'te'
+            ) : (
+              <Persona persona={perAvatar(s.creatoDa)} size="xs">
+                {nomeCompleto(s.creatoDa)}
+              </Persona>
+            )}{' '}
+            il {fmtDateTime(s.creatoIl)}
           </p>
         </div>
 

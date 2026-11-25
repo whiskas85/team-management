@@ -1,3 +1,4 @@
+import { Persona } from '@/components/Persona';
 import { puo } from '@/lib/permessi';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -5,7 +6,7 @@ import { requireUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { filtroVisibilita } from '@/lib/query';
 
-import { comeChiamare, fmtDate, nomeCompleto } from '@/lib/format';
+import { comeChiamare, fmtDate, nomeCompleto, perAvatar } from '@/lib/format';
 import { Badge, Intestazione, Vuoto } from '@/components/ui';
 import { Markdown } from '@/components/Markdown';
 import { Social, type Commento } from '@/components/Social';
@@ -48,7 +49,7 @@ export default async function DebriefingPage() {
     orderBy: { evento: { inizio: 'desc' } },
     take: 20,
     include: {
-      autore: { select: { nome: true, cognome: true, callsign: true } },
+      autore: { select: { id: true, nome: true, cognome: true, callsign: true } },
       letture: { where: { userId: me.id }, select: { userId: true } },
       evento: {
         select: {
@@ -125,7 +126,14 @@ export default async function DebriefingPage() {
                     </h2>
                     <p className="num mt-0.5 text-[11px] text-muted">
                       {fmtDate(d.evento.inizio)}
-                      {d.autore && ` · ${nomeCompleto(d.autore)}`}
+                      {d.autore && (
+                        <>
+                          {' · '}
+                          <Persona persona={perAvatar(d.autore)} size="xs">
+                            {nomeCompleto(d.autore)}
+                          </Persona>
+                        </>
+                      )}
                     </p>
                   </div>
                   <span className="flex flex-wrap items-center gap-2">

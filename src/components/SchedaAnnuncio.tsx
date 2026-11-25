@@ -1,3 +1,4 @@
+import { Persona } from './Persona';
 import { puo } from '@/lib/permessi';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
@@ -132,7 +133,8 @@ export async function SchedaAnnuncio({
     : [[], []];
 
   const giaOrdinate = new Map<string, number>();
-  for (const r of ordinate) giaOrdinate.set(r.voceId, (giaOrdinate.get(r.voceId) ?? 0) + r.quantita);
+  for (const r of ordinate)
+    giaOrdinate.set(r.voceId, (giaOrdinate.get(r.voceId) ?? 0) + r.quantita);
   const nelCarrello = new Map(carrello.map((r) => [r.voceId, r.quantita]));
 
   // Il magazzino, per le voci che ci pescano.
@@ -142,7 +144,9 @@ export async function SchedaAnnuncio({
   // la scatola resta una. Per questo i pezzi promessi si contano su tutte le
   // voci collegate allo stesso articolo, non solo su quella che si sta
   // guardando.
-  const articoliQui = [...new Set(annuncio.voci.map((v) => v.articoloId).filter(Boolean))] as string[];
+  const articoliQui = [
+    ...new Set(annuncio.voci.map((v) => v.articoloId).filter(Boolean)),
+  ] as string[];
   const [carichi, prenotate] = articoliQui.length
     ? await Promise.all([
         prisma.caricoMagazzino.findMany({
@@ -219,16 +223,28 @@ export async function SchedaAnnuncio({
       <Intestazione
         titolo={annuncio.titolo}
         sottotitolo={
-          annuncio.pubblicatoIl ? `Pubblicato il ${fmtDate(annuncio.pubblicatoIl)}` : 'Non ancora pubblicato'
+          annuncio.pubblicatoIl
+            ? `Pubblicato il ${fmtDate(annuncio.pubblicatoIl)}`
+            : 'Non ancora pubblicato'
         }
         azioni={
           <>
             {mio && (
-              <BottoneModale etichetta="Modifica" icona="modifica" titolo="Modifica l’annuncio" larga>
+              <BottoneModale
+                etichetta="Modifica"
+                icona="modifica"
+                titolo="Modifica l’annuncio"
+                larga
+              >
                 <FormAzione azione={salvaAnnuncio}>
                   <input type="hidden" name="id" value={annuncio.id} />
                   <Campo label="Cosa vendi" span>
-                    <input name="titolo" defaultValue={annuncio.titolo} className="input" maxLength={120} />
+                    <input
+                      name="titolo"
+                      defaultValue={annuncio.titolo}
+                      className="input"
+                      maxLength={120}
+                    />
                   </Campo>
                   <Campo label="Descrizione" span>
                     <textarea
@@ -450,16 +466,21 @@ export async function SchedaAnnuncio({
           <div className="card">
             <p className="titolo-sezione mb-3">Chi vende</p>
             <div className="flex items-center gap-3">
-              <Avatar
-                iniziali={chi.iniziali}
-                fotoDi={annuncio.venditore.fotoPath ? annuncio.venditore.id : null}
-                size="md"
+              <Persona
+                persona={{
+                  id: annuncio.venditore.id,
+                  nome: annuncio.venditore.nome,
+                  cognome: '',
+                  callsign: annuncio.venditore.callsign,
+                  iniziali: chi.iniziali,
+                  foto: !!(annuncio.venditore.fotoPath ? annuncio.venditore.id : null),
+                }}
+                size="base"
+                soloAvatar
               />
               <div className="min-w-0">
                 <p className="break-words font-medium">{chi.nome}</p>
-                {annuncio.ufficiale && (
-                  <p className="text-[11px] text-muted">a nome del team</p>
-                )}
+                {annuncio.ufficiale && <p className="text-[11px] text-muted">a nome del team</p>}
               </div>
             </div>
             <p className="mt-3 border-t border-line pt-3 text-xs text-muted">
@@ -559,7 +580,9 @@ function RigaVoce({
       </div>
       <p className="num mt-1 font-semibold text-nvg">
         {fmtEuro(Number(v.prezzo))}
-        {v.trattabile && <span className="ml-1 text-[11px] font-normal text-muted">trattabili</span>}
+        {v.trattabile && (
+          <span className="ml-1 text-[11px] font-normal text-muted">trattabili</span>
+        )}
       </p>
 
       {v.descrizione && <p className="mt-1 text-sm text-muted">{v.descrizione}</p>}
@@ -588,7 +611,9 @@ function RigaVoce({
         ) : v.natura === 'RIORDINABILE' ? (
           <Badge tono="info">si riordina</Badge>
         ) : (
-          <Badge tono={v.stato === 'DISPONIBILE' ? 'ok' : v.stato === 'PRENOTATA' ? 'warn' : 'neutro'}>
+          <Badge
+            tono={v.stato === 'DISPONIBILE' ? 'ok' : v.stato === 'PRENOTATA' ? 'warn' : 'neutro'}
+          >
             {ETICHETTA_VOCE[v.stato]}
           </Badge>
         )}
@@ -680,10 +705,7 @@ function FormCarico({ voce, scorta }: { voce: VoceInRiga; scorta: Scorta }) {
           etichetta="Costo medio"
           valore={scorta.conto.costoMedio === null ? '—' : fmtEuro(scorta.conto.costoMedio)}
         />
-        <Dato
-          etichetta="Margine al pezzo"
-          valore={guadagno === null ? '—' : fmtEuro(guadagno)}
-        />
+        <Dato etichetta="Margine al pezzo" valore={guadagno === null ? '—' : fmtEuro(guadagno)} />
       </div>
 
       <FormAzione azione={registraCarico}>
@@ -692,7 +714,13 @@ function FormCarico({ voce, scorta }: { voce: VoceInRiga; scorta: Scorta }) {
         <input type="hidden" name="articoloId" value={voce.articoloId ?? ''} />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Campo label="Quanti pezzi">
-            <input name="quantita" type="number" step="1" className="input" placeholder="100 · -12" />
+            <input
+              name="quantita"
+              type="number"
+              step="1"
+              className="input"
+              placeholder="100 · -12"
+            />
           </Campo>
           <Campo label="Costo di un pezzo (€)">
             <input
@@ -715,8 +743,8 @@ function FormCarico({ voce, scorta }: { voce: VoceInRiga; scorta: Scorta }) {
           <input name="note" className="input" maxLength={140} />
         </Campo>
         <p className="text-xs text-muted">
-          Un numero negativo toglie: −12 se ne sono spariti dodici. Per disfare una riga
-          sbagliata, c’è il cestino nell’elenco dei carichi.
+          Un numero negativo toglie: −12 se ne sono spariti dodici. Per disfare una riga sbagliata,
+          c’è il cestino nell’elenco dei carichi.
         </p>
         <Invia icona="carica">Carica</Invia>
       </FormAzione>
@@ -854,8 +882,8 @@ function FormVoce({
           <span className="mt-1 block text-[11px] text-muted">
             Collegata a uno scaffale, questa voce ha una giacenza che scende e finita è finita.
             Scollegata, si chiede al fornitore a ogni raccolta e non finisce mai. Gli scaffali si
-            creano nel <strong className="text-ink">magazzino</strong>, e quello che c’è in casa
-            non deve per forza stare qui.
+            creano nel <strong className="text-ink">magazzino</strong>, e quello che c’è in casa non
+            deve per forza stare qui.
           </span>
         </Campo>
       )}

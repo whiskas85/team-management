@@ -1,9 +1,17 @@
+import { Persona } from '@/components/Persona';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 
-import { fmtDateTime, fmtEuro, fmtTime, inputDateTime, nomeCompleto } from '@/lib/format';
+import {
+  fmtDateTime,
+  fmtEuro,
+  fmtTime,
+  inputDateTime,
+  nomeCompleto,
+  perAvatar,
+} from '@/lib/format';
 import {
   arrivoSuggerito,
   caricaMacchina,
@@ -259,7 +267,10 @@ export default async function ViaggioPage({
             </>
           ) : (
             <>
-              Guida <strong>{nomeCompleto(m.autista)}</strong>
+              Guida{' '}
+              <Persona persona={perAvatar(m.autista, m.autistaId)} className="font-semibold">
+                {nomeCompleto(m.autista)}
+              </Persona>
               {m.autista.telefono && (
                 <a
                   href={`tel:${m.autista.telefono}`}
@@ -641,13 +652,14 @@ export default async function ViaggioPage({
             <ul className="divide-y divide-line">
               <li className="flex flex-wrap items-center gap-2 py-2 text-sm">
                 <span className="flex-1">
-                  {nomeCompleto(m.autista)} <span className="text-xs text-muted">· guida</span>
+                  <Persona persona={perAvatar(m.autista, m.autistaId)}>{nomeCompleto(m.autista)}</Persona>{' '}
+                  <span className="text-xs text-muted">· guida</span>
                 </span>
               </li>
               {saliti.map((p) => (
                 <li key={p.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
                   <span className="min-w-0 flex-1">
-                    {nomeCompleto(p.user)}
+                    <Persona persona={perAvatar(p.user, p.userId)}>{nomeCompleto(p.user)}</Persona>
                     {guida && p.user.telefono && (
                       <a
                         href={`tel:${p.user.telefono}`}
@@ -677,7 +689,11 @@ export default async function ViaggioPage({
                 <ul className="divide-y divide-line">
                   {richieste.map((p) => (
                     <li key={p.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
-                      <span className="flex-1">{nomeCompleto(p.user)}</span>
+                      <span className="flex-1">
+                        <Persona persona={perAvatar(p.user, p.userId)}>
+                          {nomeCompleto(p.user)}
+                        </Persona>
+                      </span>
                       <AzioneBottone
                         azione={rispondiRichiesta}
                         valori={{ id: m.id, userId: p.userId, accetta: '1' }}
@@ -706,7 +722,11 @@ export default async function ViaggioPage({
                 <ul className="divide-y divide-line">
                   {invitati.map((p) => (
                     <li key={p.id} className="flex items-center gap-2 py-2 text-sm">
-                      <span className="flex-1 text-muted">{nomeCompleto(p.user)}</span>
+                      <span className="flex-1 text-muted">
+                        <Persona persona={perAvatar(p.user, p.userId)}>
+                          {nomeCompleto(p.user)}
+                        </Persona>
+                      </span>
                       {guida && (
                         <BottoneElimina
                           azione={togliPasseggero}

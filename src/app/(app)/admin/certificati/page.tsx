@@ -1,3 +1,4 @@
+import { Persona } from '@/components/Persona';
 import { puo } from '@/lib/permessi';
 import { soloAtleti } from '@/lib/ruoli';
 import Link from 'next/link';
@@ -6,7 +7,7 @@ import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { elencoOperatori } from '@/lib/query';
 import { GIORNI_PREAVVISO_SCADENZA, statoEffettivo, tonoCertificato } from '@/lib/domain';
-import { fmtDate, giorniA, inputDate, nomeCompleto, umanizza } from '@/lib/format';
+import { fmtDate, giorniA, inputDate, nomeCompleto, perAvatar, umanizza } from '@/lib/format';
 import { Badge, Campo, Elenco, Intestazione, Vuoto } from '@/components/ui';
 import { FormAzione } from '@/components/Form';
 import { BottoneModale } from '@/components/Modale';
@@ -174,7 +175,9 @@ export default async function CertificatiPage({
     certificati = trovati
       .filter(
         (c) =>
-          c.status === 'IN_ATTESA' || !c.scadeIl || (ultima.get(c.userId) ?? 0) <= c.scadeIl.getTime(),
+          c.status === 'IN_ATTESA' ||
+          !c.scadeIl ||
+          (ultima.get(c.userId) ?? 0) <= c.scadeIl.getTime(),
       )
       .sort(
         (a, b) =>
@@ -199,7 +202,11 @@ export default async function CertificatiPage({
         titolo="Certificati medici"
         sottotitolo={`${inAttesa} da approvare · preavviso scadenza ${GIORNI_PREAVVISO_SCADENZA} giorni`}
         azioni={
-          <BottoneModale etichetta="Carica per un operatore" icona="carica" titolo="Carica certificato">
+          <BottoneModale
+            etichetta="Carica per un operatore"
+            icona="carica"
+            titolo="Carica certificato"
+          >
             <FormAzione azione={caricaCertificato}>
               <Campo label="Operatore *">
                 <select name="userId" required className="input" defaultValue="">
@@ -229,9 +236,7 @@ export default async function CertificatiPage({
                 maxBytes={MAX_CERTIFICATO_BYTES}
                 aiuto={`PDF o foto, fino a ${MEGA_CERTIFICATO} MB.`}
               />
-              <Invia icona="carica">
-            Carica
-          </Invia>
+              <Invia icona="carica">Carica</Invia>
             </FormAzione>
           </BottoneModale>
         }
@@ -300,7 +305,9 @@ export default async function CertificatiPage({
                 <div key={o.id} className="card">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <h3 className="break-words font-medium">{nomeCompleto(o)}</h3>
+                      <h3 className="break-words font-medium">
+                        <Persona persona={perAvatar(o)}>{nomeCompleto(o)}</Persona>
+                      </h3>
                       <p className="text-xs text-muted">{umanizza(o.stato)}</p>
                     </div>
                     <Badge tono="danger">mancante</Badge>
@@ -324,6 +331,17 @@ export default async function CertificatiPage({
                     {mancanti.map((o) => (
                       <tr key={o.id}>
                         <td>
+                          <Persona
+                            persona={{
+                              id: o.id,
+                              nome: o.nome,
+                              cognome: o.cognome,
+                              callsign: o.callsign,
+                            }}
+                            size="sm"
+                            soloAvatar
+                            className="mr-2"
+                          />
                           <Link
                             href={`/admin/operatori/${o.id}`}
                             className="font-medium hover:text-nvg"
@@ -355,92 +373,98 @@ export default async function CertificatiPage({
         <Vuoto testo="Nessun certificato in questa vista." />
       ) : (
         <>
-        {filtro === 'nota' &&
-          (prossimi ? (
-            <div className="mb-4 rounded-md border border-nvg/40 bg-nvg/10 px-4 py-3 text-sm text-nvg">
-              Tutto a posto: niente da vagliare, nessuno scaduto o in scadenza nei prossimi{' '}
-              {GIORNI_PREAVVISO_SCADENZA} giorni. Questi sono i prossimi a scadere.
-            </div>
-          ) : (
-            <p className="mb-3 text-xs text-muted">
-              Da vagliare, scaduti e in scadenza nei prossimi {GIORNI_PREAVVISO_SCADENZA} giorni.
-              Chi ha già rinnovato non compare.
-            </p>
-          ))}
-        <Elenco
-          cards={certificati.map((c) => {
-            const stato = statoEffettivo(c);
-            return (
-              <CardRiga
-                key={c.id}
-                card
-                titolo={nomeCompleto(c.user)}
-                sottotitolo={
-                  <span className="num">
-                    {umanizza(c.tipo)} · scade {fmtDate(c.scadeIl)}
-                  </span>
-                }
-                elimina={<EliminaCertificato cert={c} stato={stato} />}
-                azioni={<Allegato cert={c} />}
-              >
-                <div className="space-y-2">
-                  <Badge tono={tonoCertificato[stato]}>{umanizza(stato)}</Badge>
-                  <Vaglio cert={c} stato={stato} />
-                </div>
-              </CardRiga>
-            );
-          })}
-          tabella={
-            <table className="tabella">
-              <thead>
-                <tr>
-                  <th>Operatore</th>
-                  <th>Tipo</th>
-                  <th>Rilascio</th>
-                  <th>Scadenza</th>
-                  <th>Stato</th>
-                  <th>Azioni</th>
-                </tr>
-              </thead>
-              <tbody>
-                {certificati.map((c) => {
-                  const stato = statoEffettivo(c);
-                  const g = giorniA(c.scadeIl);
-                  return (
-                    <tr key={c.id}>
-                      <td>
-                        <Link
-                          href={`/admin/operatori/${c.user.id}`}
-                          className="font-medium hover:text-nvg"
-                        >
-                          {c.user.cognome} {c.user.nome}
-                        </Link>
-                      </td>
-                      <td className="text-muted">{umanizza(c.tipo)}</td>
-                      <td className="whitespace-nowrap text-muted num">{fmtDate(c.rilasciatoIl)}</td>
-                      <td className="whitespace-nowrap num">
-                        {fmtDate(c.scadeIl)}
-                        {stato === 'VALIDO' && g !== null && (prossimi || g <= GIORNI_PREAVVISO_SCADENZA) && (
-                          <span
-                            className={`block text-[11px] ${g <= GIORNI_PREAVVISO_SCADENZA ? 'text-warn' : 'text-muted'}`}
+          {filtro === 'nota' &&
+            (prossimi ? (
+              <div className="mb-4 rounded-md border border-nvg/40 bg-nvg/10 px-4 py-3 text-sm text-nvg">
+                Tutto a posto: niente da vagliare, nessuno scaduto o in scadenza nei prossimi{' '}
+                {GIORNI_PREAVVISO_SCADENZA} giorni. Questi sono i prossimi a scadere.
+              </div>
+            ) : (
+              <p className="mb-3 text-xs text-muted">
+                Da vagliare, scaduti e in scadenza nei prossimi {GIORNI_PREAVVISO_SCADENZA} giorni.
+                Chi ha già rinnovato non compare.
+              </p>
+            ))}
+          <Elenco
+            cards={certificati.map((c) => {
+              const stato = statoEffettivo(c);
+              return (
+                <CardRiga
+                  key={c.id}
+                  card
+                  titolo={
+                    <Persona persona={perAvatar(c.user, c.userId)}>{nomeCompleto(c.user)}</Persona>
+                  }
+                  sottotitolo={
+                    <span className="num">
+                      {umanizza(c.tipo)} · scade {fmtDate(c.scadeIl)}
+                    </span>
+                  }
+                  elimina={<EliminaCertificato cert={c} stato={stato} />}
+                  azioni={<Allegato cert={c} />}
+                >
+                  <div className="space-y-2">
+                    <Badge tono={tonoCertificato[stato]}>{umanizza(stato)}</Badge>
+                    <Vaglio cert={c} stato={stato} />
+                  </div>
+                </CardRiga>
+              );
+            })}
+            tabella={
+              <table className="tabella">
+                <thead>
+                  <tr>
+                    <th>Operatore</th>
+                    <th>Tipo</th>
+                    <th>Rilascio</th>
+                    <th>Scadenza</th>
+                    <th>Stato</th>
+                    <th>Azioni</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {certificati.map((c) => {
+                    const stato = statoEffettivo(c);
+                    const g = giorniA(c.scadeIl);
+                    return (
+                      <tr key={c.id}>
+                        <td>
+                          <Link
+                            href={`/admin/operatori/${c.user.id}`}
+                            className="font-medium hover:text-nvg"
                           >
-                            fra {g} giorni
-                          </span>
-                        )}
-                      </td>
-                      <td>
-                        <Badge tono={tonoCertificato[stato]}>{umanizza(stato)}</Badge>
-                      </td>
-                      <td className="min-w-[320px]">
-                        <Azioni cert={c} stato={stato} />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          }
-        />
+                            {c.user.cognome} {c.user.nome}
+                          </Link>
+                        </td>
+                        <td className="text-muted">{umanizza(c.tipo)}</td>
+                        <td className="whitespace-nowrap text-muted num">
+                          {fmtDate(c.rilasciatoIl)}
+                        </td>
+                        <td className="whitespace-nowrap num">
+                          {fmtDate(c.scadeIl)}
+                          {stato === 'VALIDO' &&
+                            g !== null &&
+                            (prossimi || g <= GIORNI_PREAVVISO_SCADENZA) && (
+                              <span
+                                className={`block text-[11px] ${g <= GIORNI_PREAVVISO_SCADENZA ? 'text-warn' : 'text-muted'}`}
+                              >
+                                fra {g} giorni
+                              </span>
+                            )}
+                        </td>
+                        <td>
+                          <Badge tono={tonoCertificato[stato]}>{umanizza(stato)}</Badge>
+                        </td>
+                        <td className="min-w-[320px]">
+                          <Azioni cert={c} stato={stato} />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            }
+          />
         </>
       )}
     </>

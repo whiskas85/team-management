@@ -1,3 +1,4 @@
+import { Persona } from './Persona';
 import { fmtDateTime } from '@/lib/format';
 import type { Spunte } from '@/lib/bacheche';
 import { Markdown, type Menzioni } from './Markdown';
@@ -41,6 +42,8 @@ export type DatiMessaggio = {
   testo: string;
   banner: string | null;
   autore: string;
+  /** Per l'avatar con la scheda rapida (components/Persona). */
+  autorePersona: DatiPersona;
   creatoIl: Date;
   pubblicatoIl: Date | null;
   modificatoIl: Date | null;
@@ -49,8 +52,17 @@ export type DatiMessaggio = {
   spunte: Spunte | null;
   consegne: ConsegnaLeggibile[];
   reazioni: ReazioneRaggruppata[];
-  risposte: { id: string; autore: string; testo: string; creataIl: Date; mia: boolean }[];
+  risposte: {
+    id: string;
+    autore: string;
+    autorePersona: DatiPersona;
+    testo: string;
+    creataIl: Date;
+    mia: boolean;
+  }[];
 };
+
+type DatiPersona = { id: string; nome: string; cognome: string; callsign: string | null };
 
 // ------------------------------------------------------------------ spunte
 
@@ -227,7 +239,10 @@ export function MessaggioBacheca({
             )}
             {m.titolo && <h2 className="break-words text-lg font-semibold">{m.titolo}</h2>}
             <p className="text-xs text-muted num">
-              {m.autore} ·{' '}
+              <Persona persona={m.autorePersona} size="xs">
+                {m.autore}
+              </Persona>{' '}
+              ·{' '}
               {m.pubblicatoIl ? `pubblicato il ${fmtDateTime(m.pubblicatoIl)}` : `scritto il ${fmtDateTime(m.creatoIl)}`}
               {m.modificatoIl && ` · modificato il ${fmtDateTime(m.modificatoIl)}`}
             </p>
@@ -310,7 +325,10 @@ export function MessaggioBacheca({
                   <li key={r.id} className="text-sm">
                     <div className="flex items-start justify-between gap-2">
                       <p className="text-xs text-muted num">
-                        <strong className="text-ink">{r.autore}</strong> · {fmtDateTime(r.creataIl)}
+                        <Persona persona={r.autorePersona} size="xs" className="text-ink">
+                          <strong>{r.autore}</strong>
+                        </Persona>{' '}
+                        · {fmtDateTime(r.creataIl)}
                       </p>
                       {(r.mia || m.puoModerare) && (
                         <BottoneElimina

@@ -1,5 +1,6 @@
 'use client';
 
+import { Persona } from './Persona';
 import Link from 'next/link';
 import type { StatoOperatore } from '@prisma/client';
 import { Avatar, Badge, Elenco, Vuoto } from './ui';
@@ -155,7 +156,17 @@ export function ElencoRegolarita({ righe }: { righe: RigaRegolarita[] }) {
             cards={filtrate.map((r) => (
               <Link key={r.id} href={`/admin/operatori/${r.id}`} className="card block space-y-2">
                 <div className="flex items-center gap-3">
-                  <Avatar iniziali={r.iniziali} fotoDi={r.foto ? r.id : null} size="sm" />
+                  <Persona
+                    persona={{
+                      id: r.id,
+                      nome: '',
+                      cognome: '',
+                      iniziali: r.iniziali,
+                      foto: !!(r.foto ? r.id : null),
+                    }}
+                    size="md"
+                    soloAvatar
+                  />
                   <span className="min-w-0 flex-1">
                     <span className="block break-words font-medium">{r.nome}</span>
                     <span className="text-[11px] text-muted">{etichettaStato[r.stato]}</span>

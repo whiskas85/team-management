@@ -1,5 +1,6 @@
 'use client';
 
+import { Persona } from './Persona';
 import { useMemo, useState } from 'react';
 import { Campo } from './ui';
 import { FormAzione } from './Form';
@@ -112,6 +113,11 @@ export function RosaStorica({
                 checked={scelto}
                 onChange={() => commuta(o.id)}
                 className="h-4 w-4 shrink-0 accent-[color:var(--nvg)]"
+              />
+              <Persona
+                persona={{ id: o.id, nome: o.nome, cognome: o.cognome, callsign: o.callsign }}
+                size="sm"
+                soloAvatar
               />
               <span className="min-w-0 flex-1 break-words text-sm">
                 {o.cognome} {o.nome}

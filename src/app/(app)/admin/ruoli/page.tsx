@@ -1,3 +1,4 @@
+import { Persona } from '@/components/Persona';
 import Link from 'next/link';
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
@@ -209,7 +210,7 @@ async function Registro() {
   const modifiche = await prisma.modificaRuolo.findMany({
     orderBy: { quando: 'desc' },
     take: 100,
-    include: { chi: { select: { nome: true, cognome: true, callsign: true } } },
+    include: { chi: { select: { id: true, nome: true, cognome: true, callsign: true } } },
   });
   if (modifiche.length === 0) {
     return <p className="text-sm text-muted">Nessuna modifica ai ruoli, finora.</p>;
@@ -223,7 +224,7 @@ async function Registro() {
             <span className="num text-xs text-muted">{fmtDateTime(m.quando)}</span>
             {m.chi && (
               <span className="text-xs text-muted">
-                · {m.chi.callsign || `${m.chi.nome} ${m.chi.cognome}`}
+                · <Persona persona={m.chi} size="xs" />
               </span>
             )}
           </p>

@@ -1,3 +1,4 @@
+import { Persona } from '@/components/Persona';
 import Link from 'next/link';
 import { AnnullaSegnalazione } from '@/components/AnnullaSegnalazione';
 import { AnnullaIncasso } from '@/components/AnnullaIncasso';
@@ -11,7 +12,7 @@ import { casseGestite } from '@/lib/casse';
 import { numeroInternazionale } from '@/lib/messaggi';
 import { Icona } from '@/components/Icona';
 import { tonoPagamento } from '@/lib/domain';
-import { fmtDate, fmtEuro, inputDate, nomeCompleto, umanizza } from '@/lib/format';
+import { fmtDate, fmtEuro, inputDate, nomeCompleto, perAvatar, umanizza } from '@/lib/format';
 import { Badge, Campo, Elenco, Intestazione, Statistica, Vuoto } from '@/components/ui';
 import { FormAzione } from '@/components/Form';
 import { BottoneModale } from '@/components/Modale';
@@ -28,7 +29,12 @@ import { MetodiCassa } from '@/components/MetodiCassa';
 import { CreditiCassa } from '@/components/CreditiCassa';
 import { creditiDellaCassa, creditoInCassa } from '@/lib/credito';
 import { elencoOperatori } from '@/lib/query';
-import { ORIGINI, PulsantiMovimento, RegistroCassa, type Origine } from '@/components/RegistroCassa';
+import {
+  ORIGINI,
+  PulsantiMovimento,
+  RegistroCassa,
+  type Origine,
+} from '@/components/RegistroCassa';
 import { leggiRegistro, operatoriPerUscite } from '@/lib/registro-cassa';
 
 export const dynamic = 'force-dynamic';
@@ -71,7 +77,9 @@ export default async function CassaPage({
   const sp = await searchParams;
   const cassa = casse.find((c) => c.id === sp.cassa) ?? casse[0];
   const dellaCassa = { cassaId: cassa.id };
-  const origine = (Object.keys(ORIGINI).includes(sp.origine ?? '') ? sp.origine : 'tutte') as Origine;
+  const origine = (
+    Object.keys(ORIGINI).includes(sp.origine ?? '') ? sp.origine : 'tutte'
+  ) as Origine;
 
   // il registro e il saldo, fatti come quelli della cassa del club
   const [registro, operatori] = await Promise.all([leggiRegistro(cassa.id), operatoriPerUscite()]);
@@ -160,8 +168,8 @@ export default async function CassaPage({
     quote.reduce((t, p) => t + Number(p.pagato), 0) +
     ospiti.filter((v) => v.confermatoIl).reduce((t, v) => t + Number(v.importo), 0);
   const daConfermare =
-    tutti.filter((p) => (p.status === 'DA_PAGARE' || p.status === 'PARZIALE') && p.dichiaratoIl).length +
-    ospiti.filter((v) => !v.confermatoIl).length;
+    tutti.filter((p) => (p.status === 'DA_PAGARE' || p.status === 'PARZIALE') && p.dichiaratoIl)
+      .length + ospiti.filter((v) => !v.confermatoIl).length;
 
   // come si paga, da mettere nel messaggio: i metodi che chi paga usa da sé
   const comePagare = metodi
@@ -275,82 +283,102 @@ export default async function CassaPage({
           {gruppiDellaVista(pagamenti, perData).map((g) => (
             <section key={g.chiave}>
               <TitoloGruppo gruppo={g} />
-        <Elenco
-          cards={g.righe.map((p) => (
-            <div key={p.id} className="card">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <h3 className="break-words font-medium">{nomeCompleto(p.user)}</h3>
-                  <p className="break-words text-xs text-muted">{p.descrizione}</p>
-                </div>
-                <Stato pagamento={p} />
-              </div>
-              {/* sul telefono i pulsanti vanno a capo sotto l'importo invece di
-                  uscire dalla card */}
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
-                <span className="num text-sm">
-                  {fmtEuro(Number(p.pagato))} / {fmtEuro(Number(p.importo))}
-                </span>
-                <span className="flex flex-wrap items-center justify-end gap-2">
-                  <Sollecita invito={sollecito(p)} />
-                  <FuoriGestionale pagamento={p} />
-                  {(p.status === 'DA_PAGARE' || p.status === 'PARZIALE') && p.dichiaratoIl && (
-                    <AnnullaSegnalazione id={p.id} descrizione={p.descrizione} />
-                  )}
-                  <AnnullaIncasso pagamento={p} />
-                  <Incassa pagamento={p} metodi={metodi} credito={creditoDi.get(p.userId) ?? 0} />
-                </span>
-              </div>
-            </div>
-          ))}
-          tabella={
-            <table className="tabella">
-              <thead>
-                <tr>
-                  <th>Chi</th>
-                  <th>Voce</th>
-                  <th>Scadenza</th>
-                  <th>Importo</th>
-                  <th>Incassato</th>
-                  <th>Stato</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {g.righe.map((p) => (
-                  <tr key={p.id}>
-                    <td className="font-medium">{nomeCompleto(p.user)}</td>
-                    <td>
-                      {p.descrizione}
-                      {p.metodo && (
-                        <span className="block text-[11px] text-muted">{p.metodo.nome}</span>
-                      )}
-                    </td>
-                    <td className="whitespace-nowrap text-muted num">{fmtDate(p.scadenza)}</td>
-                    <td className="whitespace-nowrap num">{fmtEuro(Number(p.importo))}</td>
-                    <td className="whitespace-nowrap num text-muted">
-                      {fmtEuro(Number(p.pagato))}
-                    </td>
-                    <td>
+              <Elenco
+                cards={g.righe.map((p) => (
+                  <div key={p.id} className="card">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <h3 className="break-words font-medium">
+                          <Persona persona={perAvatar(p.user, p.userId)}>
+                            {nomeCompleto(p.user)}
+                          </Persona>
+                        </h3>
+                        <p className="break-words text-xs text-muted">{p.descrizione}</p>
+                      </div>
                       <Stato pagamento={p} />
-                    </td>
-                    <td className="whitespace-nowrap text-right">
-                      <span className="flex items-center justify-end gap-2">
-                  <Sollecita invito={sollecito(p)} />
-                  <FuoriGestionale pagamento={p} />
-                  {(p.status === 'DA_PAGARE' || p.status === 'PARZIALE') && p.dichiaratoIl && (
-                    <AnnullaSegnalazione id={p.id} descrizione={p.descrizione} />
-                  )}
-                  <AnnullaIncasso pagamento={p} />
-                  <Incassa pagamento={p} metodi={metodi} credito={creditoDi.get(p.userId) ?? 0} />
-                </span>
-                    </td>
-                  </tr>
+                    </div>
+                    {/* sul telefono i pulsanti vanno a capo sotto l'importo invece di
+                  uscire dalla card */}
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
+                      <span className="num text-sm">
+                        {fmtEuro(Number(p.pagato))} / {fmtEuro(Number(p.importo))}
+                      </span>
+                      <span className="flex flex-wrap items-center justify-end gap-2">
+                        <Sollecita invito={sollecito(p)} />
+                        <FuoriGestionale pagamento={p} />
+                        {(p.status === 'DA_PAGARE' || p.status === 'PARZIALE') &&
+                          p.dichiaratoIl && (
+                            <AnnullaSegnalazione id={p.id} descrizione={p.descrizione} />
+                          )}
+                        <AnnullaIncasso pagamento={p} />
+                        <Incassa
+                          pagamento={p}
+                          metodi={metodi}
+                          credito={creditoDi.get(p.userId) ?? 0}
+                        />
+                      </span>
+                    </div>
+                  </div>
                 ))}
-              </tbody>
-            </table>
-          }
-        />
+                tabella={
+                  <table className="tabella">
+                    <thead>
+                      <tr>
+                        <th>Chi</th>
+                        <th>Voce</th>
+                        <th>Scadenza</th>
+                        <th>Importo</th>
+                        <th>Incassato</th>
+                        <th>Stato</th>
+                        <th></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {g.righe.map((p) => (
+                        <tr key={p.id}>
+                          <td className="font-medium">
+                            <Persona persona={perAvatar(p.user, p.userId)}>
+                              {nomeCompleto(p.user)}
+                            </Persona>
+                          </td>
+                          <td>
+                            {p.descrizione}
+                            {p.metodo && (
+                              <span className="block text-[11px] text-muted">{p.metodo.nome}</span>
+                            )}
+                          </td>
+                          <td className="whitespace-nowrap text-muted num">
+                            {fmtDate(p.scadenza)}
+                          </td>
+                          <td className="whitespace-nowrap num">{fmtEuro(Number(p.importo))}</td>
+                          <td className="whitespace-nowrap num text-muted">
+                            {fmtEuro(Number(p.pagato))}
+                          </td>
+                          <td>
+                            <Stato pagamento={p} />
+                          </td>
+                          <td className="whitespace-nowrap text-right">
+                            <span className="flex items-center justify-end gap-2">
+                              <Sollecita invito={sollecito(p)} />
+                              <FuoriGestionale pagamento={p} />
+                              {(p.status === 'DA_PAGARE' || p.status === 'PARZIALE') &&
+                                p.dichiaratoIl && (
+                                  <AnnullaSegnalazione id={p.id} descrizione={p.descrizione} />
+                                )}
+                              <AnnullaIncasso pagamento={p} />
+                              <Incassa
+                                pagamento={p}
+                                metodi={metodi}
+                                credito={creditoDi.get(p.userId) ?? 0}
+                              />
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                }
+              />
             </section>
           ))}
         </div>
@@ -386,7 +414,10 @@ function Stato({
     allegatoTitolo?: string | null;
   };
 }) {
-  if ((pagamento.status === 'DA_PAGARE' || pagamento.status === 'PARZIALE') && pagamento.dichiaratoIl) {
+  if (
+    (pagamento.status === 'DA_PAGARE' || pagamento.status === 'PARZIALE') &&
+    pagamento.dichiaratoIl
+  ) {
     return (
       <span className="text-right">
         <Badge tono="info">Da confermare</Badge>
@@ -474,81 +505,81 @@ function Incassa({
 
   return (
     <>
-    <BottoneModale
-      etichetta={rimborso ? 'Eroga' : 'Incassa'}
-      icona="incassa"
-      titolo={`${rimborso ? 'Eroga il rimborso' : 'Registra l’incasso'} · ${pagamento.descrizione}`}
-      className="btn-ghost btn-sm"
-    >
-      <FormAzione azione={segnaPagato}>
-        <input type="hidden" name="id" value={pagamento.id} />
+      <BottoneModale
+        etichetta={rimborso ? 'Eroga' : 'Incassa'}
+        icona="incassa"
+        titolo={`${rimborso ? 'Eroga il rimborso' : 'Registra l’incasso'} · ${pagamento.descrizione}`}
+        className="btn-ghost btn-sm"
+      >
+        <FormAzione azione={segnaPagato}>
+          <input type="hidden" name="id" value={pagamento.id} />
 
-        {pagamento.dichiaratoIl && (
-          <p className="rounded-md border border-info/40 bg-info/10 px-3 py-2 text-xs text-info">
-            Ha segnalato il pagamento il {fmtDate(pagamento.dichiaratoIl)}. Controlla che sia
-            arrivato e conferma. <LinkAllegatoPagamento pagamento={pagamento} />
+          {pagamento.dichiaratoIl && (
+            <p className="rounded-md border border-info/40 bg-info/10 px-3 py-2 text-xs text-info">
+              Ha segnalato il pagamento il {fmtDate(pagamento.dichiaratoIl)}. Controlla che sia
+              arrivato e conferma. <LinkAllegatoPagamento pagamento={pagamento} />
+            </p>
+          )}
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <Campo label={rimborso ? 'Erogato (€)' : 'Incassato (€)'}>
+              <input
+                name="pagato"
+                type="number"
+                step="0.01"
+                min="0"
+                max={dovuto}
+                defaultValue={dovuto}
+                className="input"
+              />
+            </Campo>
+
+            <Campo label="Data">
+              <input
+                type="date"
+                name="pagatoIl"
+                defaultValue={inputDate(pagamento.dichiaratoIl ?? new Date())}
+                className="input"
+              />
+            </Campo>
+
+            <Campo label="Metodo">
+              <select
+                name="metodoId"
+                // col credito già scelto, se ne ha e non ha segnalato un
+                // pagamento fatto in un altro modo
+                defaultValue={
+                  credito > 0 && !rimborso && !pagamento.dichiaratoIl
+                    ? 'CREDITO'
+                    : (pagamento.metodoId ?? '')
+                }
+                className="input"
+              >
+                {credito > 0 && !rimborso && (
+                  <option value="CREDITO">Credito · {fmtEuro(credito)} disponibili</option>
+                )}
+                <option value="">— non indicato —</option>
+                {metodi.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.nome}
+                  </option>
+                ))}
+              </select>
+            </Campo>
+          </div>
+
+          <Campo label="Note" span>
+            <input name="note" className="input" placeholder="Riferimento, numero ricevuta…" />
+          </Campo>
+
+          <Invia icona="incassa">{rimborso ? 'Registra l’erogazione' : 'Registra l’incasso'}</Invia>
+          <p className="text-xs text-muted">
+            Un importo inferiore al dovuto resta come acconto. Registrato per sbaglio? «Annulla
+            incasso» lo riporta indietro.
           </p>
-        )}
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <Campo label={rimborso ? 'Erogato (€)' : 'Incassato (€)'}>
-            <input
-              name="pagato"
-              type="number"
-              step="0.01"
-              min="0"
-              max={dovuto}
-              defaultValue={dovuto}
-              className="input"
-            />
-          </Campo>
-
-          <Campo label="Data">
-            <input
-              type="date"
-              name="pagatoIl"
-              defaultValue={inputDate(pagamento.dichiaratoIl ?? new Date())}
-              className="input"
-            />
-          </Campo>
-
-          <Campo label="Metodo">
-            <select
-              name="metodoId"
-              // col credito già scelto, se ne ha e non ha segnalato un
-              // pagamento fatto in un altro modo
-              defaultValue={
-                credito > 0 && !rimborso && !pagamento.dichiaratoIl
-                  ? 'CREDITO'
-                  : (pagamento.metodoId ?? '')
-              }
-              className="input"
-            >
-              {credito > 0 && !rimborso && (
-                <option value="CREDITO">Credito · {fmtEuro(credito)} disponibili</option>
-              )}
-              <option value="">— non indicato —</option>
-              {metodi.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.nome}
-                </option>
-              ))}
-            </select>
-          </Campo>
-        </div>
-
-        <Campo label="Note" span>
-          <input name="note" className="input" placeholder="Riferimento, numero ricevuta…" />
-        </Campo>
-
-        <Invia icona="incassa">{rimborso ? 'Registra l’erogazione' : 'Registra l’incasso'}</Invia>
-        <p className="text-xs text-muted">
-          Un importo inferiore al dovuto resta come acconto. Registrato per sbaglio?
-          «Annulla incasso» lo riporta indietro.
-        </p>
-      </FormAzione>
-    </BottoneModale>
-    {rimborso && inCredito}
+        </FormAzione>
+      </BottoneModale>
+      {rimborso && inCredito}
     </>
   );
 }

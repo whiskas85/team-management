@@ -31,6 +31,8 @@ import {
   organizzatoreDi,
 } from '@/lib/eventi-condivisi';
 import { AllegatiEvento } from '@/components/AllegatiEvento';
+import { Persona } from '@/components/Persona';
+import { personaVisibile } from '@/lib/format';
 import { SchedeCondivise, SoloInScheda, TranneInScheda } from '@/components/SchedeCondivise';
 import { NESSUNA_QUOTA } from '@/lib/quote';
 import { genereAllegato } from '@/lib/allegati';
@@ -179,7 +181,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
       },
       // il resoconto della giornata, se qualcuno l'ha scritto
       debriefing: {
-        include: { autore: { select: { nome: true, cognome: true, callsign: true } } },
+        include: { autore: { select: { id: true, nome: true, cognome: true, callsign: true, fotoPath: true } } },
       },
       giornaliere: true,
       // tutte le quote: quella del club e quelle delle altre casse
@@ -2128,10 +2130,15 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                             className="rounded-lg border border-line bg-surface p-3 [--pad:0.75rem]"
                           >
                             <div className="flex min-w-0 items-start gap-2">
-                            <Avatar
-                              iniziali={chiamato(r.user).iniziali}
-                              size="sm"
-                              fotoDi={r.user.fotoPath ? r.user.id : null}
+                            {/* l'avatar apre la scheda rapida (recapiti compresi,
+                                se chi guarda li può vedere) */}
+                            <Persona
+                              persona={personaVisibile(r.user, {
+                                incarico: vedeNuovi,
+                                diSquadra: vedeAttivitaSquadra(r.user.stato),
+                              })}
+                              size="md"
+                              soloAvatar
                             />
                             <div className="min-w-0 flex-1">
                               {/* Si apre la scheda di chi si ha diritto di vedere,

@@ -1,9 +1,10 @@
+import { Persona } from '@/components/Persona';
 import Link from 'next/link';
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { stagioneAttiva } from '@/lib/stagioni';
 import { tonoIscrizione } from '@/lib/domain';
-import { fmtDate, fmtEuro, nomeCompleto, umanizza } from '@/lib/format';
+import { fmtDate, fmtEuro, nomeCompleto, perAvatar, umanizza } from '@/lib/format';
 import { Badge, Dato, Elenco, Intestazione, Statistica, Vuoto } from '@/components/ui';
 import { FormAzione } from '@/components/Form';
 import { Invia } from '@/components/Bottone';
@@ -94,12 +95,13 @@ export default async function RichiestePage() {
             <div key={r.id} className="card">
               <div className="flex items-start gap-3">
                 <div className="min-w-0 flex-1">
-                  <Link
+                  <Persona
+                    persona={perAvatar(r.user, r.userId)}
                     href={`/admin/operatori/${r.user.id}`}
-                    className="break-words font-medium hover:text-nvg"
+                    className="break-words font-medium"
                   >
                     {nomeCompleto(r.user)}
-                  </Link>
+                  </Persona>
                   <p className="text-xs text-muted">
                     {r.user.email}
                     {r.user.telefono ? ` · ${r.user.telefono}` : ''}
@@ -177,8 +179,8 @@ export default async function RichiestePage() {
                       <input type="date" name="scadeIl" className="input w-40" />
                     </div>
                     <Invia className="btn-primary btn-sm" icona="approva">
-            Accetta in squadra
-          </Invia>
+                      Accetta in squadra
+                    </Invia>
                   </div>
                   <p className="text-xs text-muted">
                     Genera la quota da incassare e predispone la riga della tessera federale.
@@ -193,10 +195,9 @@ export default async function RichiestePage() {
                       <input name="note" className="input" placeholder="Resta a storico" />
                     </div>
                     <Invia className="btn-danger btn-sm" icona="rifiuta">
-            Rifiuta
-          </Invia>
+                      Rifiuta
+                    </Invia>
                   </FormAzione>
-
                 </div>
               </div>
             </div>
@@ -214,10 +215,13 @@ export default async function RichiestePage() {
             <CardRiga
               key={i.id}
               card
-              titolo={nomeCompleto(i.user)}
+              titolo={
+                <Persona persona={perAvatar(i.user, i.userId)}>{nomeCompleto(i.user)}</Persona>
+              }
               sottotitolo={
                 <span className="num">
-                  {umanizza(i.tipo)} · {i.stagione.nome} · {fmtEuro(i.quota ? Number(i.quota) : null)}
+                  {umanizza(i.tipo)} · {i.stagione.nome} ·{' '}
+                  {fmtEuro(i.quota ? Number(i.quota) : null)}
                 </span>
               }
               elimina={
@@ -265,7 +269,9 @@ export default async function RichiestePage() {
                     <td className="whitespace-nowrap text-muted num">{fmtDate(i.invitataIl)}</td>
                     <td className="whitespace-nowrap text-muted num">{fmtDate(i.decisaIl)}</td>
                     <td>
-                      <Badge tono={tonoIscrizione[i.status] ?? 'neutro'}>{umanizza(i.status)}</Badge>
+                      <Badge tono={tonoIscrizione[i.status] ?? 'neutro'}>
+                        {umanizza(i.status)}
+                      </Badge>
                     </td>
                     <td className="text-right">
                       <BottoneElimina

@@ -1,6 +1,7 @@
+import { Persona as PersonaConScheda } from '@/components/Persona';
 import Link from 'next/link';
 import { creditiDellaCassa } from '@/lib/credito';
-import { fmtDate, fmtEuro, inputDate, nomeCompleto } from '@/lib/format';
+import { fmtDate, fmtEuro, inputDate, nomeCompleto, perAvatar } from '@/lib/format';
 import { cediCredito, registraCredito, restituisciCredito } from '@/actions/pagamenti';
 import { annullaVersamentoCredito, confermaVersamentoCredito } from '@/actions/versamenti-credito';
 import { prisma } from '@/lib/db';
@@ -126,7 +127,11 @@ export async function CreditiCassa({
             {daConfermare.map((v) => (
               <li key={v.id} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
                 <span className="min-w-0 flex-1">
-                  <span className="break-words">{nomeCompleto(v.user)}</span>{' '}
+                  <span className="break-words">
+                    <PersonaConScheda persona={perAvatar(v.user, v.userId)}>
+                      {nomeCompleto(v.user)}
+                    </PersonaConScheda>
+                  </span>{' '}
                   <span className="num font-semibold text-ink">{fmtEuro(Number(v.importo))}</span>
                   <span className="block text-[11px] text-muted">
                     con {v.metodo.nome} il {fmtDate(v.quando)}
@@ -195,14 +200,19 @@ export async function CreditiCassa({
               {/* la scheda della persona la apre la segreteria del club: chi
                   tiene un'altra cassa vede il nome e basta */}
               {cassaId === null ? (
-                <Link
+                <PersonaConScheda
+                  persona={perAvatar(c.user, c.userId)}
                   href={`/admin/operatori/${c.userId}`}
-                  className="min-w-0 flex-1 break-words text-sm hover:text-nvg"
+                  className="min-w-0 flex-1 break-words text-sm"
                 >
                   {nomeCompleto(c.user)}
-                </Link>
+                </PersonaConScheda>
               ) : (
-                <span className="min-w-0 flex-1 break-words text-sm">{nomeCompleto(c.user)}</span>
+                <span className="min-w-0 flex-1 break-words text-sm">
+                  <PersonaConScheda persona={perAvatar(c.user, c.userId)}>
+                    {nomeCompleto(c.user)}
+                  </PersonaConScheda>
+                </span>
               )}
               <span className="num shrink-0 text-sm font-semibold text-nvg">
                 {fmtEuro(c.credito)}

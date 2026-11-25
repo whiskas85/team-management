@@ -1,3 +1,4 @@
+import { Persona } from '@/components/Persona';
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { etichettaStato, tonoStato } from '@/lib/domain';
@@ -91,19 +92,23 @@ export default async function IcePage() {
       ) : (
         <Elenco
           cards={ordinati.map((o) => (
-            <div
-              key={o.id}
-              className={`card ${o.allergie?.trim() ? 'border-warn/40' : ''}`}
-            >
+            <div key={o.id} className={`card ${o.allergie?.trim() ? 'border-warn/40' : ''}`}>
               <div className="flex items-start gap-3">
-                <Avatar
-                  iniziali={iniziali(o.nome, o.cognome)}
-                  fotoDi={o.fotoPath ? o.id : null}
+                <Persona
+                  persona={{
+                    id: o.id, nome: o.nome, cognome: o.cognome, callsign: o.callsign,
+                    iniziali: iniziali(o.nome, o.cognome),
+                    foto: !!(o.fotoPath ? o.id : null),
+                  }}
+                  size="base"
+                  soloAvatar
                 />
                 <div className="min-w-0 flex-1">
                   <h3 className="break-words font-medium">{nomeCompleto(o)}</h3>
                   <p className="num text-xs text-muted">
-                    {o.dataNascita ? `nato il ${fmtDate(o.dataNascita)}` : 'data di nascita non indicata'}
+                    {o.dataNascita
+                      ? `nato il ${fmtDate(o.dataNascita)}`
+                      : 'data di nascita non indicata'}
                   </p>
                 </div>
                 <Badge tono={o.gruppoSanguigno ? 'ok' : 'warn'}>
@@ -159,10 +164,14 @@ export default async function IcePage() {
                   <tr key={o.id} className={o.allergie?.trim() ? 'bg-warn/5' : ''}>
                     <td>
                       <span className="flex items-center gap-2">
-                        <Avatar
-                          iniziali={iniziali(o.nome, o.cognome)}
-                          size="sm"
-                          fotoDi={o.fotoPath ? o.id : null}
+                        <Persona
+                          persona={{
+                            id: o.id, nome: o.nome, cognome: o.cognome, callsign: o.callsign,
+                            iniziali: iniziali(o.nome, o.cognome),
+                            foto: !!(o.fotoPath ? o.id : null),
+                          }}
+                          size="md"
+                          soloAvatar
                         />
                         <span>
                           <span className="block font-medium">

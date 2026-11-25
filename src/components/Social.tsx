@@ -1,3 +1,4 @@
+import { Persona } from './Persona';
 import { comeChiamare, fmtDateTime } from '@/lib/format';
 import { Avatar } from '@/components/ui';
 import { FormAzione } from '@/components/Form';
@@ -103,10 +104,14 @@ export function Social({
         <div className="space-y-3">
           {commenti.map((c) => (
             <div key={c.id} className="flex gap-2.5">
-              <Avatar
-                iniziali={comeChiamare(c.utente, { incarico: false, diSquadra: true }).iniziali}
-                fotoDi={c.utente.fotoPath ? c.utente.id : null}
-                size="sm"
+              <Persona
+                persona={{
+                  id: c.utente.id, nome: c.utente.nome, cognome: c.utente.cognome, callsign: c.utente.callsign,
+                  iniziali: comeChiamare(c.utente, { incarico: false, diSquadra: true }).iniziali,
+                  foto: !!(c.utente.fotoPath ? c.utente.id : null),
+                }}
+                size="md"
+                soloAvatar
               />
               <div className="min-w-0 flex-1">
                 <div className="rounded-lg bg-surface2 px-3 py-2">

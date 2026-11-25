@@ -100,6 +100,48 @@ export function comeChiamare(
   };
 }
 
+/**
+ * I dati di una persona da mandare al browser per l'avatar con la scheda
+ * rapida (components/Persona), con la stessa regola di `comeChiamare`: chi non
+ * può leggere l'anagrafica intera riceve il cognome ridotto all'iniziale, e il
+ * cognome vero non lascia nemmeno il server.
+ */
+export function personaVisibile(
+  u: Persona & { id: string; fotoPath?: string | null },
+  { incarico, diSquadra }: { incarico: boolean; diSquadra: boolean },
+) {
+  const intero = incarico || diSquadra;
+  return {
+    id: u.id,
+    nome: u.nome,
+    cognome: intero ? u.cognome : `${u.cognome.trim().charAt(0).toUpperCase()}.`,
+    callsign: u.callsign ?? null,
+    foto: u.fotoPath === undefined ? undefined : !!u.fotoPath,
+  };
+}
+
+/**
+ * Solo quello che serve all'avatar con la scheda rapida (components/Persona):
+ * mai l'oggetto intero, che può portarsi dietro email e telefono fino al
+ * browser. Il resto lo chiede la scheda, con i permessi di chi guarda.
+ */
+export const perAvatar = (
+  u: {
+    id?: string;
+    nome: string;
+    cognome: string;
+    callsign?: string | null;
+    fotoPath?: string | null;
+  },
+  id?: string,
+) => ({
+  id: id ?? u.id ?? '',
+  nome: u.nome,
+  cognome: u.cognome,
+  callsign: u.callsign ?? null,
+  foto: u.fotoPath === undefined ? undefined : !!u.fotoPath,
+});
+
 /** Etichette leggibili per gli enum: MEZZO_TESTO -> Mezzo testo */
 export const umanizza = (v?: string | null) => {
   if (!v) return '—';

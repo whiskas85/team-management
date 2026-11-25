@@ -1,9 +1,10 @@
+import { Persona } from '@/components/Persona';
 import Link from 'next/link';
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { elencoOperatori } from '@/lib/query';
 import { URL_ASNWG, tonoFigt, vedeAreaTesseramento } from '@/lib/domain';
-import { fmtDate, giorniA, nomeCompleto, umanizza } from '@/lib/format';
+import { fmtDate, giorniA, nomeCompleto, perAvatar, umanizza } from '@/lib/format';
 import { stagioneAttiva } from '@/lib/stagioni';
 import { dividiNominativo } from '@/lib/figt';
 import { Badge, Campo, Elenco, Intestazione, Statistica, Vuoto } from '@/components/ui';
@@ -13,11 +14,7 @@ import { AzioneBottone } from '@/components/AzioneBottone';
 import { Invia } from '@/components/Bottone';
 import { Icona } from '@/components/Icona';
 import { eliminaTessera } from '@/actions/tessere';
-import {
-  importaAnagrafiche,
-  importaTessereFigt,
-  proponiAbbinamenti,
-} from '@/actions/figt';
+import { importaAnagrafiche, importaTessereFigt, proponiAbbinamenti } from '@/actions/figt';
 import { AbbinaTessere } from '@/components/AbbinaTessere';
 import { GiacenzaPolizze } from '@/components/GiacenzaPolizze';
 import { BottoneElimina, CardRiga } from '@/components/CardRiga';
@@ -129,10 +126,10 @@ export default async function TesserePage() {
               >
                 <FormAzione azione={importaAnagrafiche}>
                   <p className="mb-4 text-sm text-muted">
-                    Apre la scheda di ogni tesserato e ne prende nascita, codice fiscale,
-                    indirizzo e recapiti. Chi non c&rsquo;&egrave; viene creato come operatore in
-                    squadra e iscritto alla stagione in corso; a chi c&rsquo;&egrave; gi&agrave;
-                    vengono riempiti solo i campi vuoti, senza sovrascrivere nulla.
+                    Apre la scheda di ogni tesserato e ne prende nascita, codice fiscale, indirizzo
+                    e recapiti. Chi non c&rsquo;&egrave; viene creato come operatore in squadra e
+                    iscritto alla stagione in corso; a chi c&rsquo;&egrave; gi&agrave; vengono
+                    riempiti solo i campi vuoti, senza sovrascrivere nulla.
                   </p>
                   <p className="mb-4 text-xs text-muted">
                     Sono sole letture: non tocca niente sul portale.
@@ -147,7 +144,8 @@ export default async function TesserePage() {
             {/* il collegamento al portale (credenziali e affiliazione) sta con
                 gli altri collegamenti esterni, in La mia squadra */}
             <Link href="/admin/squadra#collegamenti" className="btn-ghost btn-sm">
-              <Icona nome="collegamento" size={15} /> {collegamento ? 'Collegamento' : 'Collega il portale'}
+              <Icona nome="collegamento" size={15} />{' '}
+              {collegamento ? 'Collegamento' : 'Collega il portale'}
             </Link>
           </div>
         }
@@ -238,7 +236,9 @@ export default async function TesserePage() {
             <CardRiga
               key={t.id}
               card
-              titolo={nomeCompleto(t.user)}
+              titolo={
+                <Persona persona={perAvatar(t.user, t.userId)}>{nomeCompleto(t.user)}</Persona>
+              }
               sottotitolo={
                 <span className="num">
                   {t.codice ?? 'codice da recuperare'} · {t.stagione.nome}
@@ -327,7 +327,6 @@ function Riga({
           ? `letta dal portale il ${fmtDate(tessera.verificatoIl)}`
           : 'non ancora verificata sul portale'}
       </p>
-
     </div>
   );
 }

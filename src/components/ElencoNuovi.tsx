@@ -1,5 +1,6 @@
 'use client';
 
+import { Persona } from './Persona';
 import Link from 'next/link';
 import type { StatoOperatore } from '@prisma/client';
 import { Avatar, Badge, Campo, Elenco, Vuoto } from './ui';
@@ -85,12 +86,20 @@ export function ElencoNuovi({
         ) : (
           <Elenco
             cards={lista.map((n) => (
-              <div
-                key={n.id}
-                className={`card ${n.daLeggere ? 'border-nvg/50' : ''}`}
-              >
+              <div key={n.id} className={`card ${n.daLeggere ? 'border-nvg/50' : ''}`}>
                 <div className="flex items-start gap-3">
-                  <Avatar iniziali={`${n.nome[0] ?? ''}${n.cognome[0] ?? ''}`.toUpperCase()} />
+                  <Persona
+                    persona={{
+                      id: n.id,
+                      nome: n.nome,
+                      cognome: n.cognome,
+                      callsign: n.callsign,
+                      iniziali: `${n.nome[0] ?? ''}${n.cognome[0] ?? ''}`.toUpperCase(),
+                      foto: undefined,
+                    }}
+                    size="base"
+                    soloAvatar
+                  />
                   <div className="min-w-0 flex-1">
                     <Link
                       href={`/admin/operatori/${n.id}`}
@@ -175,6 +184,17 @@ export function ElencoNuovi({
                   {lista.map((n) => (
                     <tr key={n.id}>
                       <td>
+                        <Persona
+                          persona={{
+                            id: n.id,
+                            nome: n.nome,
+                            cognome: n.cognome,
+                            callsign: n.callsign,
+                          }}
+                          size="sm"
+                          soloAvatar
+                          className="mr-2"
+                        />
                         <Link
                           href={`/admin/operatori/${n.id}`}
                           className="font-medium hover:text-nvg"
@@ -245,17 +265,17 @@ export function ElencoNuovi({
                           gli arrivano: va sentito a mano. */}
                       <td className="whitespace-nowrap">
                         <span className="inline-flex items-center gap-1.5">
-                        <span
-                          className={n.avvisi ? 'text-nvg' : 'text-muted/40'}
-                          title={
-                            n.avvisi
-                              ? 'Riceve le notifiche sul telefono'
-                              : 'Niente notifiche: gli avvisi automatici non gli arrivano'
-                          }
-                        >
-                          <Icona nome="avvisi" size={16} />
-                        </span>
-                        <Versione riga={n} />
+                          <span
+                            className={n.avvisi ? 'text-nvg' : 'text-muted/40'}
+                            title={
+                              n.avvisi
+                                ? 'Riceve le notifiche sul telefono'
+                                : 'Niente notifiche: gli avvisi automatici non gli arrivano'
+                            }
+                          >
+                            <Icona nome="avvisi" size={16} />
+                          </span>
+                          <Versione riga={n} />
                         </span>
                       </td>
                       <td className="whitespace-nowrap">
@@ -334,7 +354,6 @@ function Azioni({
           </FormAzione>
         </BottoneModale>
       )}
-
     </>
   );
 }
@@ -360,9 +379,7 @@ function Versione({ riga }: { riga: RigaNuovo }) {
   if (!riga.versione) return null;
   return (
     <span
-      className={`num text-[11px] ${
-        riga.versioneVecchia ? 'text-warn' : 'text-muted'
-      }`}
+      className={`num text-[11px] ${riga.versioneVecchia ? 'text-warn' : 'text-muted'}`}
       title={
         riga.versioneVecchia
           ? 'Sul telefono ha una versione vecchia del gestionale'

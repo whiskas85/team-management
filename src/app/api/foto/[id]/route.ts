@@ -18,7 +18,15 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     where: { id },
     select: { fotoPath: true },
   });
-  if (!utente?.fotoPath) return new NextResponse('Nessuna foto', { status: 404 });
+  // «niente foto» si ricorda per qualche minuto: gli avatar la provano anche
+  // dove non sanno se c'è (components/Persona), e senza cache il browser la
+  // richiederebbe a ogni pagina
+  if (!utente?.fotoPath) {
+    return new NextResponse('Nessuna foto', {
+      status: 404,
+      headers: { 'Cache-Control': 'private, max-age=300' },
+    });
+  }
 
   // ?mini=1: la copia piccola, per avatar ed elenchi
   if (new URL(req.url).searchParams.has('mini')) {

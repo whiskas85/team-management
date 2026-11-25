@@ -1,12 +1,19 @@
 'use client';
 
+import { Persona } from './Persona';
 import Link from 'next/link';
 import { useEffect, useState, useTransition } from 'react';
 import type { StatoOperatore } from '@prisma/client';
 import { BadgeRuolo } from './BadgeRuolo';
 import { Avatar, Badge, Elenco, Vuoto } from './ui';
 import { ListaFiltrata } from './Filtri';
-import { etichettaStato, tonoCertificato, tonoFigt, tonoStato, devePortareCertificato } from '@/lib/domain';
+import {
+  etichettaStato,
+  tonoCertificato,
+  tonoFigt,
+  tonoStato,
+  devePortareCertificato,
+} from '@/lib/domain';
 import { Icona } from './Icona';
 import { umanizza } from '@/lib/format';
 import { assegnaRuolo, eliminaOperatore } from '@/actions/operatori';
@@ -117,7 +124,10 @@ export function ElencoOperatori({
       if (x === null && y === null) return 0;
       if (x === null) return 1;
       if (y === null) return -1;
-      const c = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'it');
+      const c =
+        typeof x === 'number' && typeof y === 'number'
+          ? x - y
+          : String(x).localeCompare(String(y), 'it');
       return ordine.giu ? -c : c;
     });
   };
@@ -251,7 +261,10 @@ export function ElencoOperatori({
       </button>
 
       {/* riquadro di larghezza fissa: il testo cambia, l'ingombro no */}
-      <span className="w-40 shrink-0 truncate pb-2 text-xs text-muted" title={esito.errore ?? esito.ok ?? ''}>
+      <span
+        className="w-40 shrink-0 truncate pb-2 text-xs text-muted"
+        title={esito.errore ?? esito.ok ?? ''}
+      >
         {inCorso ? (
           <span className="text-nvg">applico…</span>
         ) : esito.errore ? (
@@ -375,7 +388,18 @@ export function ElencoOperatori({
               cards={ordinati(lista).map((o) => (
                 <Link key={o.id} href={`/admin/operatori/${o.id}`} className="card block">
                   <div className="flex items-start gap-3">
-                    <Avatar iniziali={`${o.nome[0] ?? ''}${o.cognome[0] ?? ''}`.toUpperCase()} />
+                    <Persona
+                      persona={{
+                        id: o.id,
+                        nome: o.nome,
+                        cognome: o.cognome,
+                        callsign: o.callsign,
+                        iniziali: `${o.nome[0] ?? ''}${o.cognome[0] ?? ''}`.toUpperCase(),
+                        foto: undefined,
+                      }}
+                      size="base"
+                      soloAvatar
+                    />
                     <div className="min-w-0 flex-1">
                       <h3 className="break-words font-medium">
                         {o.cognome} {o.nome}
@@ -431,6 +455,17 @@ export function ElencoOperatori({
                     {ordinati(lista).map((o) => (
                       <tr key={o.id}>
                         <td>
+                          <Persona
+                            persona={{
+                              id: o.id,
+                              nome: o.nome,
+                              cognome: o.cognome,
+                              callsign: o.callsign,
+                            }}
+                            size="sm"
+                            soloAvatar
+                            className="mr-2"
+                          />
                           <Link
                             href={`/admin/operatori/${o.id}`}
                             className="font-medium hover:text-nvg"
@@ -500,64 +535,72 @@ export function ElencoOperatori({
         ) : (
           <Elenco
             cards={ordinati(lista).map((o) => (
-              <div
-                key={o.id}
-                className={`card relative ${scelti.has(o.id) ? 'border-nvg' : ''}`}
-              >
-              {/* il cestino in alto a destra, fuori dal link della scheda: un
+              <div key={o.id} className={`card relative ${scelti.has(o.id) ? 'border-nvg' : ''}`}>
+                {/* il cestino in alto a destra, fuori dal link della scheda: un
                   pulsante dentro un link si preme aprendo la scheda */}
-              {puoEliminare && <div className="absolute right-3 top-3 z-10">{elimina(o)}</div>}
-              {puoAssegnareRuoli && (
-                <label className="mb-2 flex items-center gap-2 text-xs text-muted">
-                  {spunta(o)} seleziona
-                </label>
-              )}
-              <Link href={`/admin/operatori/${o.id}`} className="block">
-                <div className={`flex items-start gap-3 ${puoEliminare ? 'pr-10' : ''}`}>
-                  <Avatar iniziali={`${o.nome[0] ?? ''}${o.cognome[0] ?? ''}`.toUpperCase()} />
-                  <div className="min-w-0 flex-1">
-                    <h3 className="break-words font-medium">
-                      {o.cognome} {o.nome}
-                      {o.callsign && <span className="text-nvg"> · {o.callsign}</span>}
-                    </h3>
-                    <p className="break-all text-xs text-muted">{o.email}</p>
-                    <p className="text-xs text-muted num">
-                      {o.presenze} presenze su {o.adesioni} adesioni
-                    </p>
-                    <p className="text-xs num">
-                      {o.ultimaAttivita ? (
-                        <>
-                          <span className="text-muted">visto {o.ultimaAttivita}</span>
-                          {o.versione && (
-                            <span className={o.versioneVecchia ? 'text-warn' : 'text-muted'}>
-                              {' '}
-                              · v{o.versione}
-                            </span>
-                          )}
-                        </>
-                      ) : (
-                        <span className="text-warn">mai entrato</span>
-                      )}
-                    </p>
+                {puoEliminare && <div className="absolute right-3 top-3 z-10">{elimina(o)}</div>}
+                {puoAssegnareRuoli && (
+                  <label className="mb-2 flex items-center gap-2 text-xs text-muted">
+                    {spunta(o)} seleziona
+                  </label>
+                )}
+                <Link href={`/admin/operatori/${o.id}`} className="block">
+                  <div className={`flex items-start gap-3 ${puoEliminare ? 'pr-10' : ''}`}>
+                    <Persona
+                      persona={{
+                        id: o.id,
+                        nome: o.nome,
+                        cognome: o.cognome,
+                        callsign: o.callsign,
+                        iniziali: `${o.nome[0] ?? ''}${o.cognome[0] ?? ''}`.toUpperCase(),
+                        foto: undefined,
+                      }}
+                      size="base"
+                      soloAvatar
+                    />
+                    <div className="min-w-0 flex-1">
+                      <h3 className="break-words font-medium">
+                        {o.cognome} {o.nome}
+                        {o.callsign && <span className="text-nvg"> · {o.callsign}</span>}
+                      </h3>
+                      <p className="break-all text-xs text-muted">{o.email}</p>
+                      <p className="text-xs text-muted num">
+                        {o.presenze} presenze su {o.adesioni} adesioni
+                      </p>
+                      <p className="text-xs num">
+                        {o.ultimaAttivita ? (
+                          <>
+                            <span className="text-muted">visto {o.ultimaAttivita}</span>
+                            {o.versione && (
+                              <span className={o.versioneVecchia ? 'text-warn' : 'text-muted'}>
+                                {' '}
+                                · v{o.versione}
+                              </span>
+                            )}
+                          </>
+                        ) : (
+                          <span className="text-warn">mai entrato</span>
+                        )}
+                      </p>
+                    </div>
                   </div>
-                </div>
-                <div className="mt-3 flex flex-wrap gap-1.5 border-t border-line pt-3">
-                  <Badge tono={tonoStato[o.stato]}>{etichettaStato[o.stato]}</Badge>
-                  {o.ruoli.map((r) => (
-                    <BadgeRuolo key={r.id} ruolo={r} />
-                  ))}
-                  {mostraCertificato &&
-                    (o.certStato ? (
-                      <Badge tono={tonoCertificato[o.certStato as 'VALIDO']}>
-                        Cert. {umanizza(o.certStato)}
-                      </Badge>
-                    ) : (
-                      // a chi non è atleta il certificato non si chiede: il
-                      // badge rosso gli segnerebbe una mancanza che non ha
-                      devePortareCertificato(o) && <Badge tono="danger">Nessun cert.</Badge>
+                  <div className="mt-3 flex flex-wrap gap-1.5 border-t border-line pt-3">
+                    <Badge tono={tonoStato[o.stato]}>{etichettaStato[o.stato]}</Badge>
+                    {o.ruoli.map((r) => (
+                      <BadgeRuolo key={r.id} ruolo={r} />
                     ))}
-                </div>
-              </Link>
+                    {mostraCertificato &&
+                      (o.certStato ? (
+                        <Badge tono={tonoCertificato[o.certStato as 'VALIDO']}>
+                          Cert. {umanizza(o.certStato)}
+                        </Badge>
+                      ) : (
+                        // a chi non è atleta il certificato non si chiede: il
+                        // badge rosso gli segnerebbe una mancanza che non ha
+                        devePortareCertificato(o) && <Badge tono="danger">Nessun cert.</Badge>
+                      ))}
+                  </div>
+                </Link>
               </div>
             ))}
             tabella={
@@ -581,6 +624,17 @@ export function ElencoOperatori({
                     <tr key={o.id} className={scelti.has(o.id) ? 'bg-nvg/5' : ''}>
                       {puoAssegnareRuoli && <td>{spunta(o)}</td>}
                       <td>
+                        <Persona
+                          persona={{
+                            id: o.id,
+                            nome: o.nome,
+                            cognome: o.cognome,
+                            callsign: o.callsign,
+                          }}
+                          size="sm"
+                          soloAvatar
+                          className="mr-2"
+                        />
                         <Link
                           href={`/admin/operatori/${o.id}`}
                           className="font-medium hover:text-nvg"
@@ -602,9 +656,7 @@ export function ElencoOperatori({
                           {o.ruoli.length === 0 ? (
                             <span className="text-xs text-muted">—</span>
                           ) : (
-                            o.ruoli.map((r) => (
-                              <BadgeRuolo key={r.id} ruolo={r} />
-                            ))
+                            o.ruoli.map((r) => <BadgeRuolo key={r.id} ruolo={r} />)
                           )}
                         </span>
                       </td>

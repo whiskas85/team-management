@@ -1,7 +1,8 @@
+import { Persona } from '@/components/Persona';
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { elencoOperatori } from '@/lib/query';
-import { fmtEuro, nomeCompleto } from '@/lib/format';
+import { fmtEuro, nomeCompleto, perAvatar } from '@/lib/format';
 import { Badge, Campo, Intestazione, Vuoto } from '@/components/ui';
 import { FormAzione } from '@/components/Form';
 import { BottoneModale } from '@/components/Modale';
@@ -134,7 +135,7 @@ export default async function AltreCassePage() {
                           key={g.id}
                           className="flex items-center gap-1 rounded-md border border-line bg-surface2 py-0.5 pl-2.5 pr-1 text-sm"
                         >
-                          {nomeCompleto(g)}
+                          <Persona persona={perAvatar(g)}>{nomeCompleto(g)}</Persona>
                           <BottoneElimina
                             piccolo
                             azione={togliGestore}

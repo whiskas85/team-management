@@ -1,8 +1,9 @@
+import { Persona } from '@/components/Persona';
 import Link from 'next/link';
 import type { Prisma } from '@prisma/client';
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { fmtDateTime, fmtEuro, nomeCompleto } from '@/lib/format';
+import { fmtDateTime, fmtEuro, nomeCompleto, perAvatar } from '@/lib/format';
 import {
   ETICHETTA_ORDINE,
   descriviRiga,
@@ -242,7 +243,9 @@ export default async function OrdiniPage({
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="font-medium">
-                      {nomeCompleto(o.utente)}
+                      <Persona persona={perAvatar(o.utente, o.userId)}>
+                        {nomeCompleto(o.utente)}
+                      </Persona>
                       <span className="num ml-2 text-[11px] text-muted">n. {o.numero}</span>
                     </p>
                     {/* una riga per pezzo, con dentro il suo articolo: chi

@@ -1,6 +1,7 @@
+import { Persona } from '@/components/Persona';
 import Link from 'next/link';
 import { prisma } from '@/lib/db';
-import { fmtDateTime, nomeCompleto } from '@/lib/format';
+import { fmtDateTime, nomeCompleto, perAvatar } from '@/lib/format';
 import { QUANDO, SEGNAPOSTO_CERTIFICATO, type Quando } from '@/lib/email-certificati';
 import { SEGNO_STILE } from '@/lib/email-corpo';
 import { gruppiWhatsapp, statoPonte } from '@/lib/whatsapp';
@@ -73,7 +74,7 @@ export async function SchedaMail() {
       take: 20,
       include: {
         regola: { select: { quando: true, giorni: true, oggetto: true } },
-        certificato: { select: { user: { select: { nome: true, cognome: true } } } },
+        certificato: { select: { user: { select: { id: true, nome: true, cognome: true, callsign: true } } } },
       },
     }),
   ]);
@@ -239,7 +240,7 @@ export async function SchedaMail() {
                 className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-xs"
               >
                 <Badge tono={i.errore ? 'danger' : 'ok'}>{i.errore ? 'errore' : 'partita'}</Badge>
-                <span className="font-medium">{nomeCompleto(i.certificato.user)}</span>
+                <Persona persona={perAvatar(i.certificato.user)} className="font-medium">{nomeCompleto(i.certificato.user)}</Persona>
                 <span className="text-muted">
                   {i.regola.quando === 'SCADENZA'
                     ? `scadenza −${i.regola.giorni}g`
@@ -491,12 +492,7 @@ export async function SchedaLog({ canale, cerca }: { canale?: string; cerca?: st
                 </Badge>
                 {r.errore ? <Badge tono="danger">non partito</Badge> : null}
                 {r.persona ? (
-                  <Link
-                    href={`/admin/operatori/${r.persona.id}`}
-                    className="font-medium hover:text-nvg"
-                  >
-                    {nomeCompleto(r.persona)}
-                  </Link>
+                  <Persona persona={perAvatar(r.persona)} href={`/admin/operatori/${r.persona.id}`} className="font-medium">{nomeCompleto(r.persona)}</Persona>
                 ) : (
                   <span className="font-medium">—</span>
                 )}

@@ -1,10 +1,11 @@
+import { Persona } from '@/components/Persona';
 import { puo } from '@/lib/permessi';
 import { RUOLI_PER_PERMESSI, SELEZIONE_RUOLI } from '@/lib/ruoli';
 import Link from 'next/link';
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { certificatoInScadenza, inRegola, statoEffettivo, devePortareCertificato, eAtleta, soloAtleti } from '@/lib/domain';
-import { fmtDate, fmtDateTime, iniziali, nomeCompleto } from '@/lib/format';
+import { fmtDate, fmtDateTime, iniziali, nomeCompleto, perAvatar } from '@/lib/format';
 import { stagioneAttiva } from '@/lib/stagioni';
 import { VERSIONE } from '@/lib/versione';
 import { versioneSwServita } from '@/lib/versione-sw';
@@ -185,9 +186,7 @@ async function Compleanni() {
             className={`flex items-center gap-3 px-4 py-3 ${p.giorni === 0 ? 'bg-nvg/10' : ''}`}
           >
             <div className="min-w-0 flex-1">
-              <Link href={`/admin/operatori/${p.id}`} className="break-words text-sm hover:text-nvg">
-                {nomeCompleto(p)}
-              </Link>
+              <Persona persona={perAvatar(p)} href={`/admin/operatori/${p.id}`} className="break-words text-sm">{nomeCompleto(p)}</Persona>
               <p className="num text-xs text-muted">
                 {p.anni} anni · {giornoMese.format(p.data)}, ne compie {p.compie}
               </p>
@@ -218,9 +217,7 @@ async function Compleanni() {
             {conData.map((p) => (
               <tr key={p.id} className={p.giorni === 0 ? 'bg-nvg/10' : undefined}>
                 <td>
-                  <Link href={`/admin/operatori/${p.id}`} className="hover:text-nvg">
-                    {nomeCompleto(p)}
-                  </Link>
+                  <Persona persona={perAvatar(p)} href={`/admin/operatori/${p.id}`}>{nomeCompleto(p)}</Persona>
                 </td>
                 <td className="num text-muted">{fmtDate(p.nascita)}</td>
                 <td className="num text-right">{p.anni}</td>
@@ -247,9 +244,7 @@ async function Compleanni() {
           {senzaData.map((p, i) => (
             <span key={p.id}>
               {i > 0 && ', '}
-              <Link href={`/admin/operatori/${p.id}`} className="hover:text-nvg">
-                {nomeCompleto(p)}
-              </Link>
+              <Persona persona={perAvatar(p)} href={`/admin/operatori/${p.id}`}>{nomeCompleto(p)}</Persona>
             </span>
           ))}
           .

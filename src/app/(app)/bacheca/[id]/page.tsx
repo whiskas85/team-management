@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { fmtDate, nomeCompleto } from '@/lib/format';
+import { fmtDate, nomeCompleto, perAvatar } from '@/lib/format';
 import { peso } from '@/lib/allegati';
 import {
   EMOJI_BACHECA,
@@ -79,11 +79,11 @@ export default async function BachecaPage({ params }: { params: Promise<{ id: st
     },
     orderBy: [{ pubblicatoIl: { sort: 'desc', nulls: 'first' } }, { creatoIl: 'desc' }],
     include: {
-      autore: { select: { nome: true, cognome: true, callsign: true } },
+      autore: { select: { id: true, nome: true, cognome: true, callsign: true, fotoPath: true } },
       reazioni: { include: { utente: { select: { nome: true, cognome: true, callsign: true } } } },
       risposte: {
         orderBy: { creataIl: 'asc' },
-        include: { autore: { select: { nome: true, cognome: true, callsign: true } } },
+        include: { autore: { select: { id: true, nome: true, cognome: true, callsign: true, fotoPath: true } } },
       },
       // si leggono sempre, ma escono dalla pagina solo per chi scrive qui
       consegne: { include: { utente: { select: { nome: true, cognome: true, callsign: true } } } },
@@ -107,6 +107,7 @@ export default async function BachecaPage({ params }: { params: Promise<{ id: st
       testo: m.testo,
       banner: m.bannerPath ? indirizzoBanner(m.id) : null,
       autore: chi(m.autore),
+      autorePersona: perAvatar(m.autore, m.autoreId),
       creatoIl: m.creatoIl,
       pubblicatoIl: m.pubblicatoIl,
       modificatoIl: m.modificatoIl,
@@ -127,6 +128,7 @@ export default async function BachecaPage({ params }: { params: Promise<{ id: st
       risposte: m.risposte.map((r) => ({
         id: r.id,
         autore: chi(r.autore),
+        autorePersona: perAvatar(r.autore, r.autoreId),
         testo: r.testo,
         creataIl: r.creataIl,
         mia: r.autoreId === me.id,

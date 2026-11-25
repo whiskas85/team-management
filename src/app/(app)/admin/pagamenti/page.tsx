@@ -1,3 +1,4 @@
+import { Persona } from '@/components/Persona';
 import { puo } from '@/lib/permessi';
 import Link from 'next/link';
 import { AnnullaSegnalazione } from '@/components/AnnullaSegnalazione';
@@ -10,7 +11,7 @@ import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { elencoOperatori } from '@/lib/query';
 import { tonoPagamento } from '@/lib/domain';
-import { fmtDate, fmtEuro, inputDate, nomeCompleto, umanizza } from '@/lib/format';
+import { fmtDate, fmtEuro, inputDate, nomeCompleto, perAvatar, umanizza } from '@/lib/format';
 import { Badge, Campo, Elenco, Intestazione, Statistica, Vuoto } from '@/components/ui';
 import { Conferma, Fisarmonica, FormAzione } from '@/components/Form';
 import { BottoneModale } from '@/components/Modale';
@@ -81,19 +82,19 @@ export default async function AdminPagamentiPage({
       ? DA_GESTIRE
       : filtro === 'aperti'
         ? { status: { in: ['DA_PAGARE', 'PARZIALE'] }, tipo: { not: 'RIMBORSO' } }
-      : filtro === 'scaduti'
-        ? {
-            status: { in: ['DA_PAGARE', 'PARZIALE'] },
-            tipo: { not: 'RIMBORSO' },
-            scadenza: { lt: new Date() },
-          }
-        : filtro === 'rimborsi'
-          ? { tipo: 'RIMBORSO' }
-          : filtro === 'pagati'
-            ? { status: 'PAGATO' }
-            : filtro === 'fuori'
-              ? { status: 'NON_GESTITO' }
-              : {};
+        : filtro === 'scaduti'
+          ? {
+              status: { in: ['DA_PAGARE', 'PARZIALE'] },
+              tipo: { not: 'RIMBORSO' },
+              scadenza: { lt: new Date() },
+            }
+          : filtro === 'rimborsi'
+            ? { tipo: 'RIMBORSO' }
+            : filtro === 'pagati'
+              ? { status: 'PAGATO' }
+              : filtro === 'fuori'
+                ? { status: 'NON_GESTITO' }
+                : {};
 
   const [pagamenti, tutti, operatori, eventi] = await Promise.all([
     prisma.payment.findMany({
@@ -154,14 +155,13 @@ export default async function AdminPagamentiPage({
   const aperti = tutti.filter((p) => p.status === 'DA_PAGARE' || p.status === 'PARZIALE');
   const daIncassare = aperti.reduce((t, p) => t + Number(p.importo) - Number(p.pagato), 0);
   const incassato = tutti.reduce((t, p) => t + Number(p.pagato), 0);
-  const daConfermare = tutti.filter((p) => (p.status === 'DA_PAGARE' || p.status === 'PARZIALE') && p.dichiaratoIl).length;
+  const daConfermare = tutti.filter(
+    (p) => (p.status === 'DA_PAGARE' || p.status === 'PARZIALE') && p.dichiaratoIl,
+  ).length;
   const rimborsiAperti = tutti.filter(
     (p) => p.tipo === 'RIMBORSO' && p.status !== 'PAGATO' && p.status !== 'ANNULLATO',
   );
-  const daRimborsare = rimborsiAperti.reduce(
-    (t, p) => t + Number(p.importo) - Number(p.pagato),
-    0,
-  );
+  const daRimborsare = rimborsiAperti.reduce((t, p) => t + Number(p.importo) - Number(p.pagato), 0);
 
   const perTipo = Object.entries(
     tutti.reduce<Record<string, number>>((acc, p) => {
@@ -272,9 +272,7 @@ export default async function AdminPagamentiPage({
               <input name="note" className="input" />
             </Campo>
           </div>
-          <Invia icona="salva">
-            Registra
-          </Invia>
+          <Invia icona="salva">Registra</Invia>
         </FormAzione>
       </Fisarmonica>
 
@@ -344,117 +342,140 @@ export default async function AdminPagamentiPage({
           {gruppiDellaVista(pagamenti, perData).map((g) => (
             <section key={g.chiave}>
               <TitoloGruppo gruppo={g} />
-        <Elenco
-          cards={g.righe.map((p) => (
-            <CardRiga
-              key={p.id}
-              card
-              titolo={nomeCompleto(p.user)}
-              sottotitolo={
-                <>
-                  <span className="block">{p.descrizione}</span>
-                  {/* di cosa è fatta la quota, quando è composta da più voci */}
-                  {p.note && <span className="block">{p.note}</span>}
-                  <span className="block">
-                    {umanizza(p.tipo)}
-                    {p.scadenza && ` · scadenza ${fmtDate(p.scadenza)}`}
-                  </span>
-                </>
-              }
-              elimina={<EliminaPagamento pagamento={p} />}
-              azioni={
-                <>
-                  {(p.status === 'DA_PAGARE' || p.status === 'PARZIALE') && p.dichiaratoIl && (
-                    <AnnullaSegnalazione id={p.id} descrizione={p.descrizione} />
-                  )}
-                  <AzioniPagamento pagamento={p} metodi={metodi} credito={creditoDi.get(p.userId) ?? 0} />
-                </>
-              }
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                {(p.status === 'DA_PAGARE' || p.status === 'PARZIALE') && p.dichiaratoIl ? (
-                  <Badge tono="info">Da confermare</Badge>
-                ) : (
-                  <Badge tono={tonoPagamento[p.status] ?? 'neutro'}>{umanizza(p.status)}</Badge>
-                )}
-                <span className="num text-sm">
-                  {fmtEuro(Number(p.pagato))} / {fmtEuro(Number(p.importo))}
-                </span>
-              </div>
-            </CardRiga>
-          ))}
-          tabella={
-            <table className="tabella">
-              <thead>
-                <tr>
-                  <th>Giocatore</th>
-                  <th>Voce</th>
-                  <th>Tipo</th>
-                  <th>Scadenza</th>
-                  <th>Importo</th>
-                  <th>Incassato</th>
-                  <th>Stato</th>
-                  <th>Azioni</th>
-                </tr>
-              </thead>
-              <tbody>
-                {g.righe.map((p) => (
-                  <tr key={p.id}>
-                    <td>
-                      <Link
-                        href={`/admin/operatori/${p.user.id}`}
-                        className="font-medium hover:text-nvg"
-                      >
-                        {p.user.cognome} {p.user.nome}
-                      </Link>
-                    </td>
-                    <td>{p.descrizione}</td>
-                    <td className="text-muted">
-                      {umanizza(p.tipo)}
-                      {p.metodo && <span className="block text-[11px]">{p.metodo.nome}</span>}
-                    </td>
-                    <td className="whitespace-nowrap text-muted">{fmtDate(p.scadenza)}</td>
-                    <td className="whitespace-nowrap num">{fmtEuro(Number(p.importo))}</td>
-                    <td className="whitespace-nowrap num text-muted">
-                      {fmtEuro(Number(p.pagato))}
-                    </td>
-                    <td>
-                      {(p.status === 'DA_PAGARE' || p.status === 'PARZIALE') && p.dichiaratoIl ? (
-                        <>
-                          <Badge tono="info">Da confermare</Badge>
-                          <span className="num mt-0.5 block text-[11px] text-muted">
-                            segnalato {fmtDate(p.dichiaratoIl)}
-                          </span>
-                          <LinkAllegatoPagamento pagamento={p} />
-                        </>
-                      ) : (
-                        <>
-                          <Badge tono={tonoPagamento[p.status] ?? 'neutro'}>
-                            {umanizza(p.status)}
-                          </Badge>
-                          {p.pagatoIl && (
-                            <span className="num mt-0.5 block text-[11px] text-muted">
-                              il {fmtDate(p.pagatoIl)}
-                            </span>
+              <Elenco
+                cards={g.righe.map((p) => (
+                  <CardRiga
+                    key={p.id}
+                    card
+                    titolo={
+                      <Persona persona={perAvatar(p.user, p.userId)}>
+                        {nomeCompleto(p.user)}
+                      </Persona>
+                    }
+                    sottotitolo={
+                      <>
+                        <span className="block">{p.descrizione}</span>
+                        {/* di cosa è fatta la quota, quando è composta da più voci */}
+                        {p.note && <span className="block">{p.note}</span>}
+                        <span className="block">
+                          {umanizza(p.tipo)}
+                          {p.scadenza && ` · scadenza ${fmtDate(p.scadenza)}`}
+                        </span>
+                      </>
+                    }
+                    elimina={<EliminaPagamento pagamento={p} />}
+                    azioni={
+                      <>
+                        {(p.status === 'DA_PAGARE' || p.status === 'PARZIALE') &&
+                          p.dichiaratoIl && (
+                            <AnnullaSegnalazione id={p.id} descrizione={p.descrizione} />
                           )}
-                        </>
+                        <AzioniPagamento
+                          pagamento={p}
+                          metodi={metodi}
+                          credito={creditoDi.get(p.userId) ?? 0}
+                        />
+                      </>
+                    }
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      {(p.status === 'DA_PAGARE' || p.status === 'PARZIALE') && p.dichiaratoIl ? (
+                        <Badge tono="info">Da confermare</Badge>
+                      ) : (
+                        <Badge tono={tonoPagamento[p.status] ?? 'neutro'}>
+                          {umanizza(p.status)}
+                        </Badge>
                       )}
-                    </td>
-                    <td className="whitespace-nowrap">
-                      <div className="flex items-center gap-2">
-                        <AzioniPagamento pagamento={p} metodi={metodi} credito={creditoDi.get(p.userId) ?? 0} />
-                        {(p.status === 'DA_PAGARE' || p.status === 'PARZIALE') && p.dichiaratoIl && (
-                          <AnnullaSegnalazione id={p.id} descrizione={p.descrizione} />
-                        )}
-                        <EliminaPagamento pagamento={p} />
-                      </div>
-                    </td>
-                  </tr>
+                      <span className="num text-sm">
+                        {fmtEuro(Number(p.pagato))} / {fmtEuro(Number(p.importo))}
+                      </span>
+                    </div>
+                  </CardRiga>
                 ))}
-              </tbody>
-            </table>
-          }
-        />
+                tabella={
+                  <table className="tabella">
+                    <thead>
+                      <tr>
+                        <th>Giocatore</th>
+                        <th>Voce</th>
+                        <th>Tipo</th>
+                        <th>Scadenza</th>
+                        <th>Importo</th>
+                        <th>Incassato</th>
+                        <th>Stato</th>
+                        <th>Azioni</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {g.righe.map((p) => (
+                        <tr key={p.id}>
+                          <td>
+                            <Persona
+                              persona={perAvatar(p.user, p.userId)}
+                              size="sm"
+                              soloAvatar
+                              className="mr-2"
+                            />
+                            <Link
+                              href={`/admin/operatori/${p.user.id}`}
+                              className="font-medium hover:text-nvg"
+                            >
+                              {p.user.cognome} {p.user.nome}
+                            </Link>
+                          </td>
+                          <td>{p.descrizione}</td>
+                          <td className="text-muted">
+                            {umanizza(p.tipo)}
+                            {p.metodo && <span className="block text-[11px]">{p.metodo.nome}</span>}
+                          </td>
+                          <td className="whitespace-nowrap text-muted">{fmtDate(p.scadenza)}</td>
+                          <td className="whitespace-nowrap num">{fmtEuro(Number(p.importo))}</td>
+                          <td className="whitespace-nowrap num text-muted">
+                            {fmtEuro(Number(p.pagato))}
+                          </td>
+                          <td>
+                            {(p.status === 'DA_PAGARE' || p.status === 'PARZIALE') &&
+                            p.dichiaratoIl ? (
+                              <>
+                                <Badge tono="info">Da confermare</Badge>
+                                <span className="num mt-0.5 block text-[11px] text-muted">
+                                  segnalato {fmtDate(p.dichiaratoIl)}
+                                </span>
+                                <LinkAllegatoPagamento pagamento={p} />
+                              </>
+                            ) : (
+                              <>
+                                <Badge tono={tonoPagamento[p.status] ?? 'neutro'}>
+                                  {umanizza(p.status)}
+                                </Badge>
+                                {p.pagatoIl && (
+                                  <span className="num mt-0.5 block text-[11px] text-muted">
+                                    il {fmtDate(p.pagatoIl)}
+                                  </span>
+                                )}
+                              </>
+                            )}
+                          </td>
+                          <td className="whitespace-nowrap">
+                            <div className="flex items-center gap-2">
+                              <AzioniPagamento
+                                pagamento={p}
+                                metodi={metodi}
+                                credito={creditoDi.get(p.userId) ?? 0}
+                              />
+                              {(p.status === 'DA_PAGARE' || p.status === 'PARZIALE') &&
+                                p.dichiaratoIl && (
+                                  <AnnullaSegnalazione id={p.id} descrizione={p.descrizione} />
+                                )}
+                              <EliminaPagamento pagamento={p} />
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                }
+              />
             </section>
           ))}
         </div>
@@ -568,10 +589,12 @@ function AzioniPagamento({
               <input name="note" className="input" placeholder="Riferimento, numero ricevuta…" />
             </Campo>
 
-            <Invia icona="incassa">{rimborso ? 'Registra l’erogazione' : 'Registra l’incasso'}</Invia>
+            <Invia icona="incassa">
+              {rimborso ? 'Registra l’erogazione' : 'Registra l’incasso'}
+            </Invia>
             <p className="text-xs text-muted">
-              Un importo inferiore al dovuto resta come acconto. Registrato per sbaglio?
-              «Annulla incasso» lo riporta indietro.
+              Un importo inferiore al dovuto resta come acconto. Registrato per sbaglio? «Annulla
+              incasso» lo riporta indietro.
             </p>
           </FormAzione>
         </BottoneModale>

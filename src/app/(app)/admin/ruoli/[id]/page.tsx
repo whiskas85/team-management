@@ -1,3 +1,5 @@
+import { perAvatar } from '@/lib/format';
+import { Persona } from '@/components/Persona';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requirePermesso } from '@/lib/auth';
@@ -111,9 +113,7 @@ export default async function RuoloPage({ params }: { params: Promise<{ id: stri
             <ul className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
               {r.persone.map((p) => (
                 <li key={p.id}>
-                  <Link href={`/admin/operatori/${p.id}`} className="hover:text-nvg">
-                    {p.callsign || `${p.nome} ${p.cognome}`}
-                  </Link>
+                  <Persona persona={perAvatar(p)} href={`/admin/operatori/${p.id}`} />
                 </li>
               ))}
             </ul>

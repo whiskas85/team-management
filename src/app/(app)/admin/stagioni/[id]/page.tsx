@@ -1,3 +1,4 @@
+import { Persona } from '@/components/Persona';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requirePermesso } from '@/lib/auth';
@@ -11,7 +12,7 @@ import {
   tonoStato,
 } from '@/lib/domain';
 import { ETICHETTA_VOCE } from '@/lib/stagioni';
-import { fmtDate, fmtDateTime, fmtEuro, nomeCompleto, umanizza } from '@/lib/format';
+import { fmtDate, fmtDateTime, fmtEuro, nomeCompleto, perAvatar, umanizza } from '@/lib/format';
 import { Badge, Dato, Elenco, Intestazione, Statistica, Vuoto } from '@/components/ui';
 import { BottoneModale } from '@/components/Modale';
 import { AzioneBottone } from '@/components/AzioneBottone';
@@ -31,11 +32,7 @@ function statoStagione(s: { corrente: boolean; chiusa: boolean; fine: Date }, or
 /** In rosa: chi l'iscrizione dell'anno l'ha avuta, anche se ormai scaduta. */
 const IN_ROSA: MembershipStatus[] = ['ATTIVA', 'SCADUTA'];
 
-export default async function SchedaStagionePage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function SchedaStagionePage({ params }: { params: Promise<{ id: string }> }) {
   await requirePermesso('squadra.stagioni');
   const { id } = await params;
   const ora = new Date();
@@ -88,9 +85,7 @@ export default async function SchedaStagionePage({
     .reduce((t, p) => t + Number(p.pagato), 0);
   const daIncassare = tutti
     // le quote gestite fuori per il gestionale sono chiuse: non restano da incassare
-    .filter(
-      (p) => p.tipo !== 'RIMBORSO' && p.status !== 'ANNULLATO' && p.status !== 'NON_GESTITO',
-    )
+    .filter((p) => p.tipo !== 'RIMBORSO' && p.status !== 'ANNULLATO' && p.status !== 'NON_GESTITO')
     .reduce((t, p) => t + Number(p.importo) - Number(p.pagato), 0);
 
   const rosa = stagione.memberships.filter((m) => IN_ROSA.includes(m.status));
@@ -103,10 +98,7 @@ export default async function SchedaStagionePage({
 
   return (
     <>
-      <Link
-        href="/admin/stagioni"
-        className="mb-4 inline-block text-xs text-muted hover:text-nvg"
-      >
+      <Link href="/admin/stagioni" className="mb-4 inline-block text-xs text-muted hover:text-nvg">
         &larr; Stagioni
       </Link>
 
@@ -123,11 +115,7 @@ export default async function SchedaStagionePage({
                 className="btn-ghost btn-sm"
                 larga
               >
-                <RosaStorica
-                  stagioneId={stagione.id}
-                  nome={stagione.nome}
-                  operatori={operatori}
-                />
+                <RosaStorica stagioneId={stagione.id} nome={stagione.nome} operatori={operatori} />
               </BottoneModale>
             )}
 
@@ -326,12 +314,13 @@ export default async function SchedaStagionePage({
               className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-surface px-4 py-2.5"
             >
               <div className="min-w-0">
-                <Link
+                <Persona
+                  persona={perAvatar(t.user, t.userId)}
                   href={`/admin/operatori/${t.user.id}`}
-                  className="font-medium hover:text-nvg"
+                  className="font-medium"
                 >
                   {nomeCompleto(t.user)}
-                </Link>
+                </Persona>
                 <p className="num text-xs text-muted">
                   {t.codice ?? 'codice mancante'}
                   {t.anno ? ` · ${t.anno}` : ''}
@@ -397,20 +386,19 @@ function Iscrizioni({ iscrizioni }: { iscrizioni: Iscrizione[] }) {
           <div key={m.id} className="card">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <Link
+                <Persona
+                  persona={perAvatar(m.user, m.userId)}
                   href={`/admin/operatori/${m.user.id}`}
-                  className="block break-words font-medium hover:text-nvg"
+                  className="break-words font-medium"
                 >
                   {nomeCompleto(m.user)}
-                </Link>
+                </Persona>
                 <p className="text-xs text-muted">
                   {umanizza(m.tipo)}
                   {m.dettaglioQuota ? ` · ${m.dettaglioQuota}` : ''}
                 </p>
               </div>
-              <Badge tono={tonoIscrizione[m.status] ?? 'neutro'}>
-                {umanizza(m.status)}
-              </Badge>
+              <Badge tono={tonoIscrizione[m.status] ?? 'neutro'}>{umanizza(m.status)}</Badge>
             </div>
             {dovuto > 0 && (
               <p className="num mt-2 border-t border-line pt-2 text-xs">
@@ -463,14 +451,10 @@ function Iscrizioni({ iscrizioni }: { iscrizioni: Iscrizione[] }) {
                     {fmtEuro(versato)}
                   </td>
                   <td>
-                    <Badge tono={tonoIscrizione[m.status] ?? 'neutro'}>
-                      {umanizza(m.status)}
-                    </Badge>
+                    <Badge tono={tonoIscrizione[m.status] ?? 'neutro'}>{umanizza(m.status)}</Badge>
                   </td>
                   <td>
-                    <Badge tono={tonoStato[m.user.stato]}>
-                      {etichettaStato[m.user.stato]}
-                    </Badge>
+                    <Badge tono={tonoStato[m.user.stato]}>{etichettaStato[m.user.stato]}</Badge>
                   </td>
                 </tr>
               );
