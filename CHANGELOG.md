@@ -5,6 +5,24 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.73.0 — 26 novembre 2026
+
+### Nuovo
+
+- **Lo storico delle risposte.** Nei partecipanti di un'attività, «ha
+  risposto il …» si apre: ogni volta che la persona ha cambiato idea (ci
+  sono, forse, non ci sono), la nota che ha scritto e quando è stata tolta,
+  con data e ora, dal più recente. Lo scrive il database a ogni cambiamento,
+  da qualunque parte arrivi; per le risposte di prima c'è la data che si
+  conosceva.
+
+### Cambiato
+
+- **Squadre ospiti:** il numero di operatori è grande e sta dentro la card
+  della squadra, accanto al cestino; toccandolo diventa modificabile, − e +
+  salvano subito. «Invita una squadra» sta in alto a destra, sotto il titolo
+  il riepilogo. Diventa la regola per le card con un elenco e un'aggiunta.
+
 ## 3.72.2 — 26 novembre 2026
 
 ### Cambiato

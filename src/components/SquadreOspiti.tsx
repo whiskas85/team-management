@@ -90,13 +90,73 @@ export function SquadreOspiti({
 
   return (
     <div className="card">
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-        <p className="titolo-sezione">Squadre ospiti</p>
-        {ospiti.length > 0 && (
-          <p className="num text-xs text-muted">
-            {totale} operatori annunciati da {ospiti.length}{' '}
-            {ospiti.length === 1 ? 'squadra' : 'squadre'}
-          </p>
+      {/* Card con un elenco e un'aggiunta: il titoletto, sotto il riepilogo,
+          e a destra il pulsante per aggiungere (la regola in CLAUDE.md) */}
+      <div className="mb-3 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="titolo-sezione">Squadre ospiti</p>
+          {ospiti.length > 0 && (
+            <p className="num mt-0.5 text-xs text-muted">
+              {totale} operatori annunciati da {ospiti.length}{' '}
+              {ospiti.length === 1 ? 'squadra' : 'squadre'}
+            </p>
+          )}
+        </div>
+        {puoGestire && (
+          <BottoneModale
+            etichetta="Invita una squadra"
+            icona="aggiungi"
+            titolo="Invita una squadra"
+            className="btn-primary btn-sm shrink-0"
+          >
+            <FormAzione azione={aggiungiSquadraOspite}>
+              <input type="hidden" name="eventId" value={eventId} />
+
+              <p className="text-sm text-muted">
+                Scegline una fra quelle che conosciamo, oppure scrivi il nome di chi non è ancora in
+                anagrafica. Il link si copia dalla riga, appena creata.
+              </p>
+
+              <Campo label="Squadra conosciuta" span>
+                <select name="squadraId" className="input" defaultValue="">
+                  <option value="">— scrivo il nome a mano —</option>
+                  {conosciute.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.nome}
+                      {s.collegata ? ' · gestionale collegato' : ''}
+                    </option>
+                  ))}
+                </select>
+              </Campo>
+
+              {conosciute.some((s) => s.collegata) && (
+                <div className="space-y-2 rounded-md border border-line p-3 text-sm sm:col-span-2">
+                  <p className="text-xs text-muted">
+                    Solo per le squadre col <strong>gestionale collegato</strong>: l’attività arriva
+                    nel loro calendario, fra gli inviti, e si aggiorna da sola.
+                  </p>
+                  <label className="flex items-center gap-2">
+                    <input type="radio" name="accesso" value="VISUALIZZAZIONE" defaultChecked />
+                    La vedono e basta
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <input type="radio" name="accesso" value="GESTIONE" />
+                    Possono anche modificarla
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <input type="checkbox" name="invitaAltri" />
+                    Possono invitare altre squadre
+                  </label>
+                </div>
+              )}
+
+              <Campo label="Oppure il nome" span>
+                <input name="nome" className="input" placeholder="Come si chiamano" />
+              </Campo>
+
+              <Invia icona="invita">Crea l’invito</Invia>
+            </FormAzione>
+          </BottoneModale>
         )}
       </div>
 
@@ -154,28 +214,29 @@ export function SquadreOspiti({
                     ? 'non ha ancora risposto'
                     : o.operatori === 0
                       ? `ha detto che non vengono · ${o.rispostoIl}`
-                      : `${o.operatori} operatori · ${o.rispostoIl}`
+                      : // chi gestisce ha già il numero grande accanto
+                        puoGestire
+                        ? `aggiornato ${o.rispostoIl}`
+                        : `${o.operatori} operatori · ${o.rispostoIl}`
               }
               elimina={
                 puoGestire && (
-                  <BottoneElimina
-                    azione={togliSquadraOspite}
-                    valori={{ id: o.id }}
-                    conferma={`Togliere "${o.nome}" dagli ospiti? Il loro link smette di funzionare.`}
-                    etichetta={`Togli ${o.nome} dagli ospiti`}
-                  />
+                  // il numero sta nella card, grande, accanto al cestino: è
+                  // la cosa per cui la riga esiste
+                  <span className="flex items-start gap-3">
+                    <ContaOperatori id={o.id} nome={o.nome} iniziale={o.operatori} />
+                    <BottoneElimina
+                      azione={togliSquadraOspite}
+                      valori={{ id: o.id }}
+                      conferma={`Togliere "${o.nome}" dagli ospiti? Il loro link smette di funzionare.`}
+                      etichetta={`Togli ${o.nome} dagli ospiti`}
+                    />
+                  </span>
                 )
               }
               azioni={
                 puoGestire ? (
                   <>
-                    {/* Il numero si può scrivere anche da qui: il referente
-                        spesso lo dice in chat o al telefono, e pretendere che
-                        apra il link per forza lascerebbe il conteggio a metà
-                        per un formalismo. − e + salvano subito, il numero
-                        scritto a mano appena si smette di scrivere. */}
-                    <ContaOperatori id={o.id} nome={o.nome} iniziale={o.operatori} />
-
                     {/* il link è di quella squadra: mandarlo è il gesto per cui
                         questa riga esiste — tranne per le collegate, che
                         l'attività la ricevono nel loro gestionale */}
@@ -263,64 +324,6 @@ export function SquadreOspiti({
               )}
             </CardRiga>
           ))}
-        </div>
-      )}
-
-      {puoGestire && (
-        <div className="piede mt-4">
-          <BottoneModale
-            etichetta="Invita una squadra"
-            icona="aggiungi"
-            titolo="Invita una squadra"
-          >
-            <FormAzione azione={aggiungiSquadraOspite}>
-              <input type="hidden" name="eventId" value={eventId} />
-
-              <p className="text-sm text-muted">
-                Scegline una fra quelle che conosciamo, oppure scrivi il nome di chi non è ancora in
-                anagrafica. Il link si copia dalla riga, appena creata.
-              </p>
-
-              <Campo label="Squadra conosciuta" span>
-                <select name="squadraId" className="input" defaultValue="">
-                  <option value="">— scrivo il nome a mano —</option>
-                  {conosciute.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.nome}
-                      {s.collegata ? ' · gestionale collegato' : ''}
-                    </option>
-                  ))}
-                </select>
-              </Campo>
-
-              {conosciute.some((s) => s.collegata) && (
-                <div className="space-y-2 rounded-md border border-line p-3 text-sm sm:col-span-2">
-                  <p className="text-xs text-muted">
-                    Solo per le squadre col <strong>gestionale collegato</strong>: l’attività arriva
-                    nel loro calendario, fra gli inviti, e si aggiorna da sola.
-                  </p>
-                  <label className="flex items-center gap-2">
-                    <input type="radio" name="accesso" value="VISUALIZZAZIONE" defaultChecked />
-                    La vedono e basta
-                  </label>
-                  <label className="flex items-center gap-2">
-                    <input type="radio" name="accesso" value="GESTIONE" />
-                    Possono anche modificarla
-                  </label>
-                  <label className="flex items-center gap-2">
-                    <input type="checkbox" name="invitaAltri" />
-                    Possono invitare altre squadre
-                  </label>
-                </div>
-              )}
-
-              <Campo label="Oppure il nome" span>
-                <input name="nome" className="input" placeholder="Come si chiamano" />
-              </Campo>
-
-              <Invia icona="invita">Crea l’invito</Invia>
-            </FormAzione>
-          </BottoneModale>
         </div>
       )}
     </div>

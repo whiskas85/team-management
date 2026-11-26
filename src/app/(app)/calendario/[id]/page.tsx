@@ -32,6 +32,7 @@ import {
 } from '@/lib/eventi-condivisi';
 import { AllegatiEvento } from '@/components/AllegatiEvento';
 import { Persona } from '@/components/Persona';
+import { StoricoRisposte } from '@/components/StoricoRisposte';
 import { personaVisibile } from '@/lib/format';
 import { SchedeCondivise, SoloInScheda, TranneInScheda } from '@/components/SchedeCondivise';
 import { NESSUNA_QUOTA } from '@/lib/quote';
@@ -832,6 +833,19 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
   const inMano = tieneInMano(me, evento.referenti, 'calendario.condividi');
   const faAppello = tieneInMano(me, evento.referenti, 'calendario.appello');
   const gestisceAllegati = tieneInMano(me, evento.referenti, 'calendario.allegati');
+  // lo storico delle risposte (lo scrive il database a ogni cambiamento):
+  // si apre dalla riga «ha risposto il …» di ognuno
+  const storico = new Map<string, { cosa: string; note: string | null; quando: Date }[]>();
+  for (const v of await prisma.storicoRisposta.findMany({
+    where: { eventId: evento.id },
+    orderBy: { quando: 'desc' },
+    select: { userId: true, cosa: true, note: true, quando: true },
+  })) {
+    const sue = storico.get(v.userId) ?? [];
+    sue.push(v);
+    storico.set(v.userId, sue);
+  }
+
   const allegati = evento.allegati.map((a) => ({
     id: a.id,
     titolo: a.titolo,
@@ -2368,23 +2382,27 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                                 La data è sempre quella dell'ultima volta che ha
                                 toccato la risposta — se l'ha cambiata, è quando
                                 l'ha cambiata. */}
-                            <span className="mr-auto text-[11px] text-muted">
-                              {/* A appello fatto quando ha risposto non
-                                  interessa più a nessuno: la domanda «verrà?»
-                                  ha avuto la sua risposta sul campo, ed è il
-                                  badge qui accanto. */}
-                              {r.presente !== null ? null : aggiuntoDalloStaff(r) ? (
-                                <>
-                                  aggiunto dallo staff ·{' '}
-                                  <span className="num">{fmtDateTime(r.respondedAt)}</span>
-                                </>
-                              ) : (
-                                <>
-                                  ha risposto il{' '}
-                                  <span className="num">{fmtDateTime(r.respondedAt)}</span>
-                                </>
-                              )}
-                            </span>
+                            {/* Toccandola si apre lo storico: ogni volta che
+                                ha cambiato idea (o la nota), e quando. Chi ha
+                                detto «ci sono», poi «forse», poi di nuovo «ci
+                                sono» la sera prima è un'altra storia da chi ha
+                                risposto una volta sola. */}
+                            <StoricoRisposte
+                              voci={storico.get(r.userId) ?? []}
+                              riassunto={
+                                r.presente !== null ? null : aggiuntoDalloStaff(r) ? (
+                                  <>
+                                    aggiunto dallo staff ·{' '}
+                                    <span className="num">{fmtDateTime(r.respondedAt)}</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    ha risposto il{' '}
+                                    <span className="num">{fmtDateTime(r.respondedAt)}</span>
+                                  </>
+                                )
+                              }
+                            />
 
                             {/* Nota al volo su questa persona in questa attività.
                                 Nasce già legata a tutte e due: è il momento in cui

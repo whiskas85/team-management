@@ -357,6 +357,8 @@ model User {
   gettoniConsegnati     GettoneAccesso[]        @relation("GettoniCreati")
   allegatiCaricati      AllegatoEvento[]        @relation("AllegatiCaricati")
 
+  storicoRisposte StoricoRisposta[] @relation("StoricoRisposte")
+
   @@index([stato])
 }
 
@@ -1391,6 +1393,7 @@ model Event {
   noteInterne Nota[]
   commenti    CommentoEvento[]
   miPiace     MiPiaceEvento[]
+  storicoRisposte StoricoRisposta[]
   debriefing  Debriefing?
   /// Le quote che vanno ad altre casse, oltre a quella del club.
   quoteCasse  QuotaCassa[]
@@ -1438,6 +1441,25 @@ model Event {
   allegati     AllegatoEvento[] @relation("AllegatiEvento")
 
   @@index([inizio])
+}
+
+/// Lo storico delle risposte a un'attività: ogni volta che una risposta nasce,
+/// cambia (ci sono, forse, non ci sono, la nota) o viene tolta. Lo scrive il
+/// database (trigger «storico_risposta» su EventRsvp, migrazione
+/// 20270113_storico_risposte): così nessun cambiamento sfugge, da qualunque
+/// parte del gestionale arrivi.
+model StoricoRisposta {
+  id      String   @id @default(dbgenerated("(gen_random_uuid())::text"))
+  eventId String
+  event   Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId  String
+  user    User     @relation("StoricoRisposte", fields: [userId], references: [id], onDelete: Cascade)
+  /// PRESENTE, FORSE, ASSENTE, o TOLTO quando la risposta è stata cancellata.
+  cosa    String
+  note    String?
+  quando  DateTime @default(now())
+
+  @@index([eventId, userId, quando])
 }
 
 model EventRsvp {

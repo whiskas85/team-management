@@ -34,3 +34,11 @@ Indicazioni fisse di chi gestisce il gestionale: valgono per ogni modifica.
   con un'altezza massima. Quello che deve restare in vista mentre si scorre
   (la barra delle schede) sta fermo con `sticky`, non in un'area che scorre per
   conto suo.
+- **Card con un elenco e un'aggiunta: il pulsante sta in alto a destra.** In
+  cima il titoletto (`titolo-sezione`), sotto il riepilogo come sottotitolo
+  («5 operatori annunciati da 2 squadre»), e a destra, sulla stessa riga, il
+  pulsante per aggiungere («Invita una squadra», «Aggiungi»). Non in un piede
+  in fondo all'elenco. Esempio: `components/SquadreOspiti.tsx`.
+- **I numeri da cambiare si cambiano lì dove si leggono.** Un numero grande,
+  non una casella: − e + salvano subito, toccandolo diventa modificabile e si
+  salva da solo. Niente pulsante «Segna/Salva» accanto (`ContaOperatori`).
