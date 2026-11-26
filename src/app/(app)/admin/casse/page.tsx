@@ -56,7 +56,9 @@ export default async function AltreCassePage() {
     return {
       aperti: aperti.length,
       daIncassare: aperti.reduce((t, p) => t + Number(p.importo) - Number(p.pagato), 0),
-      daConfermare: suoi.filter((p) => (p.status === 'DA_PAGARE' || p.status === 'PARZIALE') && p.dichiaratoIl).length,
+      daConfermare: suoi.filter(
+        (p) => (p.status === 'DA_PAGARE' || p.status === 'PARZIALE') && p.dichiaratoIl,
+      ).length,
       incassato: suoi.reduce((t, p) => t + Number(p.pagato), 0),
     };
   };
@@ -85,9 +87,9 @@ export default async function AltreCassePage() {
 
       <p className="mb-5 rounded-md border border-line bg-surface2 px-4 py-3 text-xs text-muted">
         La cassa del club resta quella di sempre, in <strong className="text-ink">Cassa</strong> e{' '}
-        <strong className="text-ink">Pagamenti</strong>. Qui ci sono le altre: i soldi che
-        finiscono lì non passano dal club e non pesano sul suo saldo, e li conferma solo chi le
-        gestisce. Da qui si vede quanto lavorano, non chi ha pagato.
+        <strong className="text-ink">Pagamenti</strong>. Qui ci sono le altre: i soldi che finiscono
+        lì non passano dal club e non pesano sul suo saldo, e li conferma solo chi le gestisce. Da
+        qui si vede quanto lavorano, non chi ha pagato.
       </p>
 
       {casse.length === 0 ? (
@@ -123,7 +125,45 @@ export default async function AltreCassePage() {
 
                 {/* ------------------------------------------ chi la gestisce */}
                 <div className="mt-4 border-t border-line pt-3">
-                  <p className="titolo-sezione mb-2">Chi la gestisce</p>
+                  <div className="mb-2 flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="titolo-sezione">Chi la gestisce</p>
+                      {c.gestori.length > 0 && (
+                        <p className="mt-0.5 text-[11px] text-muted">
+                          {c.gestori.length === 1
+                            ? '1 persona conferma i pagamenti'
+                            : `${c.gestori.length} persone confermano i pagamenti`}
+                        </p>
+                      )}
+                    </div>
+                    {abilitabili.length > 0 && (
+                      <BottoneModale
+                        etichetta="Abilita una persona"
+                        icona="aggiungi"
+                        titolo={`Chi gestisce «${c.nome}»`}
+                        className="btn-ghost btn-sm shrink-0"
+                      >
+                        <FormAzione azione={abilitaGestore}>
+                          <input type="hidden" name="cassaId" value={c.id} />
+                          <Campo label="Persona *" span>
+                            <select name="userId" className="input" defaultValue="" required>
+                              <option value="">— scegli —</option>
+                              {abilitabili.map((p) => (
+                                <option key={p.id} value={p.id}>
+                                  {p.cognome} {p.nome}
+                                  {p.callsign ? ` · ${p.callsign}` : ''}
+                                </option>
+                              ))}
+                            </select>
+                          </Campo>
+                          <p className="mt-2 text-xs text-muted">
+                            Potrà confermare i pagamenti che finiscono in questa cassa.
+                          </p>
+                          <Invia icona="aggiungi">Abilita</Invia>
+                        </FormAzione>
+                      </BottoneModale>
+                    )}
+                  </div>
                   {c.gestori.length === 0 ? (
                     <p className="mb-2 text-xs text-warn">
                       Nessuno: i pagamenti che finiscono qui non li può confermare nessuno.
@@ -146,23 +186,6 @@ export default async function AltreCassePage() {
                         </span>
                       ))}
                     </div>
-                  )}
-                  {abilitabili.length > 0 && (
-                    <FormAzione azione={abilitaGestore} className="flex flex-wrap items-end gap-2">
-                      <input type="hidden" name="cassaId" value={c.id} />
-                      <select name="userId" className="input max-w-xs" defaultValue="">
-                        <option value="">— abilita una persona —</option>
-                        {abilitabili.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.cognome} {p.nome}
-                            {p.callsign ? ` · ${p.callsign}` : ''}
-                          </option>
-                        ))}
-                      </select>
-                      <Invia icona="aggiungi" className="btn-ghost btn-sm">
-                        Abilita
-                      </Invia>
-                    </FormAzione>
                   )}
                 </div>
 
@@ -194,8 +217,8 @@ export default async function AltreCassePage() {
                         <span>
                           Attiva
                           <span className="block text-[11px] text-muted">
-                            Spenta non riceve quote nuove; chi la gestisce continua a vedere
-                            quelle che ci sono.
+                            Spenta non riceve quote nuove; chi la gestisce continua a vedere quelle
+                            che ci sono.
                           </span>
                         </span>
                       </label>

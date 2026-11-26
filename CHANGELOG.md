@@ -5,6 +5,27 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.73.1 — 26 novembre 2026
+
+### Migliorato
+
+- **Il pulsante per aggiungere sta in alto a destra, in tutte le card con un
+  elenco.** Come per le squadre ospiti: titoletto, sotto il riepilogo, e a
+  destra il pulsante.
+  - **Casse → Chi la gestisce:** «Abilita una persona» apre una finestra con la
+    scelta, al posto della tendina sotto l'elenco; sotto il titolo, quante
+    persone confermano i pagamenti.
+  - **Magazzino → riordini:** «Aggiungi riga» accanto al numero del riordino;
+    in fondo restano Paga, Ricevi la merce e Annulla. Nel riepilogo, quante
+    righe ha.
+  - **Viaggio → Itinerario:** «Aggiungi ritrovo» accanto al titolo, non più
+    fuori dalla card.
+  - **Viaggio → A bordo:** «Invita» accanto al titolo, con sotto passeggeri e
+    posti liberi; l'interruttore Privata / Visibile a chi viene scende sulla
+    riga della spiegazione.
+  - **Profilo → Come essere pagato:** «Aggiungi metodo» in cima, accanto a «I
+    tuoi metodi», non più in fondo.
+
 ## 3.73.0 — 26 novembre 2026
 
 ### Nuovo

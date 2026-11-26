@@ -255,7 +255,9 @@ export default async function MagazzinoPage() {
                 // non c'è nessun prezzo da confrontare col costo
                 const prezzo = a.vetrina.find((v) => v.attiva)?.prezzo ?? null;
                 const margine =
-                  a.conto.costoMedio === null || prezzo === null ? null : prezzo - a.conto.costoMedio;
+                  a.conto.costoMedio === null || prezzo === null
+                    ? null
+                    : prezzo - a.conto.costoMedio;
                 return (
                   <tr key={a.id}>
                     <td>
@@ -364,8 +366,20 @@ export default async function MagazzinoPage() {
                       aperto il {fmtDate(r.creatoIl)}
                       {r.creatoDa ? ` da ${nomeCompleto(r.creatoDa)}` : ''}
                       {r.fornitore ? ` · ${r.fornitore}` : ''}
+                      {` · ${r.righe.length === 1 ? '1 riga' : `${r.righe.length} righe`}`}
                     </p>
                   </div>
+                  {r.stato === 'APERTO' && (
+                    <BottoneModale
+                      etichetta="Aggiungi riga"
+                      icona="aggiungi"
+                      titolo={`Riga sul riordino ${r.numero}`}
+                      className="btn-ghost btn-sm shrink-0"
+                      larga
+                    >
+                      <FormRigaRiordino riordinoId={r.id} articoli={scaffale} />
+                    </BottoneModale>
+                  )}
                   {r.stato !== 'RICEVUTO' && !r.movimentoId && (
                     <div className="-mr-1 -mt-1 shrink-0">
                       <BottoneElimina
@@ -387,10 +401,7 @@ export default async function MagazzinoPage() {
                     <li key={riga.id} className="flex items-center justify-between gap-2">
                       <span>
                         {riga.quantita} × {riga.articolo.nome}
-                        <span className="text-muted">
-                          {' '}
-                          a {fmtEuro(Number(riga.costoUnitario))}
-                        </span>
+                        <span className="text-muted"> a {fmtEuro(Number(riga.costoUnitario))}</span>
                       </span>
                       {r.stato === 'APERTO' && (
                         <BottoneElimina
@@ -411,15 +422,6 @@ export default async function MagazzinoPage() {
                 <div className="piede">
                   {r.stato === 'APERTO' && (
                     <>
-                      <BottoneModale
-                        etichetta="Aggiungi riga"
-                        icona="aggiungi"
-                        titolo={`Riga sul riordino ${r.numero}`}
-                        className="btn-ghost btn-sm"
-                        larga
-                      >
-                        <FormRigaRiordino riordinoId={r.id} articoli={scaffale} />
-                      </BottoneModale>
                       <BottoneModale
                         etichetta="Paga"
                         icona="incassa"

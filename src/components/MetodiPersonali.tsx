@@ -47,13 +47,37 @@ function CampiMetodo({ metodo }: { metodo?: Metodo }) {
 export function MetodiPersonali({ metodi, userId }: { metodi: Metodo[]; userId?: string }) {
   return (
     <div className="space-y-3">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="titolo-sezione">I tuoi metodi</p>
+          <p className="mt-0.5 text-[11px] text-muted">
+            {metodi.length === 0
+              ? 'nessuno indicato'
+              : metodi.length === 1
+                ? '1 metodo'
+                : `${metodi.length} metodi`}
+          </p>
+        </div>
+        <BottoneModale
+          etichetta="Aggiungi metodo"
+          icona="aggiungi"
+          titolo="Nuovo metodo per essere pagato"
+          className="btn-ghost btn-sm shrink-0"
+        >
+          <FormAzione azione={salvaMetodoPersonale} className="space-y-4">
+            {userId && <input type="hidden" name="userId" value={userId} />}
+            <CampiMetodo />
+            <Invia icona="salva">Aggiungi</Invia>
+          </FormAzione>
+        </BottoneModale>
+      </div>
       <p className="text-sm text-muted">
         Come vuoi essere pagato quando la squadra ti deve dei soldi: un rimborso, una spesa che hai
         anticipato. Chi registra l’uscita in cassa li vede, con i link per pagarti.
       </p>
       <p className="text-xs text-muted">
-        Dal telefono Android, con l’app installata: nell’app di PayPal, Satispay o della banca
-        premi «Condividi» sul tuo link o IBAN e scegli questa app — arrivi qui con il modulo già
+        Dal telefono Android, con l’app installata: nell’app di PayPal, Satispay o della banca premi
+        «Condividi» sul tuo link o IBAN e scegli questa app — arrivi qui con il modulo già
         compilato.
       </p>
       {metodi.length === 0 ? (
@@ -99,18 +123,6 @@ export function MetodiPersonali({ metodi, userId }: { metodi: Metodo[]; userId?:
           ))}
         </div>
       )}
-      <BottoneModale
-        etichetta="Aggiungi metodo"
-        icona="aggiungi"
-        titolo="Nuovo metodo per essere pagato"
-        className="btn-ghost btn-sm"
-      >
-        <FormAzione azione={salvaMetodoPersonale} className="space-y-4">
-          {userId && <input type="hidden" name="userId" value={userId} />}
-          <CampiMetodo />
-          <Invia icona="salva">Aggiungi</Invia>
-        </FormAzione>
-      </BottoneModale>
     </div>
   );
 }

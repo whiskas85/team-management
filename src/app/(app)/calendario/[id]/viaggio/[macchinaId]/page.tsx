@@ -385,21 +385,59 @@ export default async function ViaggioPage({
           <div className="card">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <p className="titolo-sezione">Itinerario</p>
-              {guida && tutto && (
-                <a href={tutto} target="_blank" rel="noreferrer" className="btn-primary btn-sm">
-                  <Icona nome="naviga" size={14} /> Tutto il viaggio in Maps
-                </a>
-              )}
-              {!guida && miaMeta && (
-                <a
-                  href={linkNaviga(miaMeta)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="btn-primary btn-sm"
-                >
-                  <Icona nome="naviga" size={14} /> Naviga al tuo punto
-                </a>
-              )}
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                {guida && m.modo === 'RITROVO' && (
+                  <BottoneModale
+                    etichetta="Aggiungi ritrovo"
+                    icona="aggiungi"
+                    titolo="Nuovo punto di ritrovo"
+                    className="btn-ghost btn-sm"
+                  >
+                    <FormAzione azione={aggiungiTappa}>
+                      <input type="hidden" name="id" value={m.id} />
+                      <CercaLuogo
+                        nome="luogo"
+                        etichetta="Indirizzo"
+                        segnaposto="Scrivi l'indirizzo o incolla il link di Maps"
+                        aiuto="Incollando il link di Maps il nome del posto si scrive da solo."
+                        nomePosto={{ nome: 'nome', segnaposto: 'es. Bar Puccini' }}
+                      />
+                      <Campo label="A che ora">
+                        <GiornoOra name="ora" giorno={giornoViaggio} />
+                      </Campo>
+                      {saliti.length > 0 && (
+                        <fieldset>
+                          <legend className="label">Chi si trova qui</legend>
+                          <Spunte
+                            persone={saliti.map((p) => ({
+                              id: p.userId,
+                              nome: nomeCompleto(p.user),
+                              // il primo ritrovo li prende tutti; i successivi chi è rimasto senza
+                              scelto: !p.tappaId,
+                            }))}
+                          />
+                        </fieldset>
+                      )}
+                      <Invia icona="salva">Aggiungi</Invia>
+                    </FormAzione>
+                  </BottoneModale>
+                )}
+                {guida && tutto && (
+                  <a href={tutto} target="_blank" rel="noreferrer" className="btn-primary btn-sm">
+                    <Icona nome="naviga" size={14} /> Tutto il viaggio in Maps
+                  </a>
+                )}
+                {!guida && miaMeta && (
+                  <a
+                    href={linkNaviga(miaMeta)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn-primary btn-sm"
+                  >
+                    <Icona nome="naviga" size={14} /> Naviga al tuo punto
+                  </a>
+                )}
+              </div>
             </div>
 
             {/* Il modo si sceglie qui, dove si vedono le tappe e chi ci sale. */}
@@ -570,43 +608,6 @@ export default async function ViaggioPage({
               </p>
             )}
           </div>
-
-          {guida && m.modo === 'RITROVO' && (
-            <BottoneModale
-              etichetta="Aggiungi un punto di ritrovo"
-              icona="aggiungi"
-              titolo="Nuovo punto di ritrovo"
-              className="btn-ghost btn-sm"
-            >
-              <FormAzione azione={aggiungiTappa}>
-                <input type="hidden" name="id" value={m.id} />
-                <CercaLuogo
-                  nome="luogo"
-                  etichetta="Indirizzo"
-                  segnaposto="Scrivi l'indirizzo o incolla il link di Maps"
-                  aiuto="Incollando il link di Maps il nome del posto si scrive da solo."
-                  nomePosto={{ nome: 'nome', segnaposto: 'es. Bar Puccini' }}
-                />
-                <Campo label="A che ora">
-                  <GiornoOra name="ora" giorno={giornoViaggio} />
-                </Campo>
-                {saliti.length > 0 && (
-                  <fieldset>
-                    <legend className="label">Chi si trova qui</legend>
-                    <Spunte
-                      persone={saliti.map((p) => ({
-                        id: p.userId,
-                        nome: nomeCompleto(p.user),
-                        // il primo ritrovo li prende tutti; i successivi chi è rimasto senza
-                        scelto: !p.tappaId,
-                      }))}
-                    />
-                  </fieldset>
-                )}
-                <Invia icona="salva">Aggiungi</Invia>
-              </FormAzione>
-            </BottoneModale>
-          )}
         </div>
       )}
 
@@ -614,8 +615,43 @@ export default async function ViaggioPage({
       {scheda === 'bordo' && (
         <div className="space-y-4">
           <div className="card">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <p className="titolo-sezione">A bordo</p>
+            <div className="mb-3 flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="titolo-sezione">A bordo</p>
+                <p className="mt-0.5 text-[11px] text-muted">
+                  {saliti.length === 1 ? '1 passeggero' : `${saliti.length} passeggeri`}
+                  {m.posti != null && ` · ${Math.max(0, m.posti - saliti.length)} posti liberi`}
+                </p>
+              </div>
+              {guida && aperta && (
+                <BottoneModale
+                  etichetta="Invita"
+                  icona="invita"
+                  titolo="Chi porti?"
+                  className="btn-primary btn-sm"
+                >
+                  <FormAzione azione={invitaPasseggeri}>
+                    <input type="hidden" name="id" value={m.id} />
+                    <p className="text-xs text-muted">
+                      In cima chi porti più spesso, poi chi all’attività viene.
+                      {m.posti != null && ` Posti liberi: ${Math.max(0, m.posti - saliti.length)}.`}
+                    </p>
+                    <ScegliPersone
+                      persone={proposte
+                        .filter((p) => !giaQui.has(p.id))
+                        .map((p) => ({
+                          id: p.id,
+                          nome: p.nome,
+                          sotto: p.sotto,
+                          spento: p.occupato,
+                        }))}
+                    />
+                    <Invia icona="invita">Manda gli inviti</Invia>
+                  </FormAzione>
+                </BottoneModale>
+              )}
+            </div>
+            <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1.5">
               {/* privata è il solito: la vede solo chi è invitato */}
               <div className="inline-flex rounded-lg border border-line p-0.5">
                 {(
@@ -643,16 +679,18 @@ export default async function ViaggioPage({
                   ) : null,
                 )}
               </div>
+              <p className="text-xs text-muted">
+                {m.pubblica
+                  ? 'La vede chi viene all’attività, e può chiederti un posto.'
+                  : 'La vedono solo gli invitati e chi è a bordo.'}
+              </p>
             </div>
-            <p className="mb-3 text-xs text-muted">
-              {m.pubblica
-                ? 'La vede chi viene all’attività, e può chiederti un posto.'
-                : 'La vedono solo gli invitati e chi è a bordo.'}
-            </p>
             <ul className="divide-y divide-line">
               <li className="flex flex-wrap items-center gap-2 py-2 text-sm">
                 <span className="flex-1">
-                  <Persona persona={perAvatar(m.autista, m.autistaId)}>{nomeCompleto(m.autista)}</Persona>{' '}
+                  <Persona persona={perAvatar(m.autista, m.autistaId)}>
+                    {nomeCompleto(m.autista)}
+                  </Persona>{' '}
                   <span className="text-xs text-muted">· guida</span>
                 </span>
               </li>
@@ -761,29 +799,6 @@ export default async function ViaggioPage({
               </div>
             )}
           </div>
-
-          {guida && aperta && (
-            <BottoneModale
-              etichetta="Invita"
-              icona="invita"
-              titolo="Chi porti?"
-              className="btn-primary btn-sm"
-            >
-              <FormAzione azione={invitaPasseggeri}>
-                <input type="hidden" name="id" value={m.id} />
-                <p className="text-xs text-muted">
-                  In cima chi porti più spesso, poi chi all’attività viene.
-                  {m.posti != null && ` Posti liberi: ${Math.max(0, m.posti - saliti.length)}.`}
-                </p>
-                <ScegliPersone
-                  persone={proposte
-                    .filter((p) => !giaQui.has(p.id))
-                    .map((p) => ({ id: p.id, nome: p.nome, sotto: p.sotto, spento: p.occupato }))}
-                />
-                <Invia icona="invita">Manda gli inviti</Invia>
-              </FormAzione>
-            </BottoneModale>
-          )}
         </div>
       )}
 
