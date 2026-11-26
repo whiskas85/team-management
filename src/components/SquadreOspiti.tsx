@@ -221,32 +221,49 @@ export function SquadreOspiti({
                         : `${o.operatori} operatori · ${o.rispostoIl}`
               }
               elimina={
-                puoGestire && (
+                (puoGestire || puoCondividere) && (
                   // il numero sta nella card, grande, accanto al cestino: è
-                  // la cosa per cui la riga esiste
-                  <span className="flex items-start gap-3">
-                    <ContaOperatori
-                      nome={o.nome}
-                      iniziale={o.operatori}
-                      azione={segnaOperatoriOspite}
-                      valori={{ id: o.id }}
-                    />
-                    <BottoneElimina
-                      azione={togliSquadraOspite}
-                      valori={{ id: o.id }}
-                      conferma={`Togliere "${o.nome}" dagli ospiti? Il loro link smette di funzionare.`}
-                      etichetta={`Togli ${o.nome} dagli ospiti`}
-                    />
+                  // la cosa per cui la riga esiste. Il link da mandare sta
+                  // qui in alto con loro: da solo, sotto, faceva una fascia
+                  // vuota per un pulsante
+                  <span className="flex items-start gap-2 sm:gap-3">
+                    {puoGestire && (
+                      <ContaOperatori
+                        nome={o.nome}
+                        iniziale={o.operatori}
+                        azione={segnaOperatoriOspite}
+                        valori={{ id: o.id }}
+                      />
+                    )}
+                    <span className="flex flex-col gap-1.5 sm:flex-row sm:gap-3">
+                      {/* le collegate l'attività la ricevono nel loro gestionale */}
+                      {(puoGestire ? !o.collegata : puoCondividere) && (
+                        <CondividiEvento
+                          indirizzo={o.link}
+                          etichetta={`Condividi il link di ${o.nome}`}
+                        />
+                      )}
+                      {puoGestire && (
+                        <BottoneElimina
+                          azione={togliSquadraOspite}
+                          valori={{ id: o.id }}
+                          conferma={`Togliere "${o.nome}" dagli ospiti? Il loro link smette di funzionare.`}
+                          etichetta={`Togli ${o.nome} dagli ospiti`}
+                        />
+                      )}
+                    </span>
                   </span>
                 )
               }
               azioni={
-                puoGestire ? (
+                // sotto solo quello che riguarda le collegate: i permessi e
+                // gli incassi da confermare
+                puoGestire &&
+                o.collegata &&
+                (o.risposta !== 'RIFIUTATA' ||
+                  (o.puoConfermare && (o.daConfermare ?? []).length > 0)) ? (
                   <>
-                    {/* il link è di quella squadra: mandarlo è il gesto per cui
-                        questa riga esiste — tranne per le collegate, che
-                        l'attività la ricevono nel loro gestionale */}
-                    {o.collegata && o.risposta !== 'RIFIUTATA' && (
+                    {o.risposta !== 'RIFIUTATA' && (
                       <BottoneModale
                         etichetta="Permessi"
                         icona="chiave"
@@ -285,8 +302,7 @@ export function SquadreOspiti({
                         </FormAzione>
                       </BottoneModale>
                     )}
-                    {o.collegata &&
-                      o.puoConfermare &&
+                    {o.puoConfermare &&
                       (o.daConfermare ?? []).map((v, i, tutti) => (
                         <FormAzione key={v.id} azione={confermaIncassoOspite} className="contents">
                           <input type="hidden" name="id" value={v.id} />
@@ -297,21 +313,7 @@ export function SquadreOspiti({
                           </Invia>
                         </FormAzione>
                       ))}
-                    {!o.collegata && (
-                      <CondividiEvento
-                        indirizzo={o.link}
-                        etichetta={`Condividi il link di ${o.nome}`}
-                      />
-                    )}
                   </>
-                ) : puoCondividere ? (
-                  /* Chi non gestisce ma tiene in mano l'attività può solo
-                     rimandare il link: è il gesto che gli tocca quando una
-                     squadra dice di non averlo ricevuto. */
-                  <CondividiEvento
-                    indirizzo={o.link}
-                    etichetta={`Condividi il link di ${o.nome}`}
-                  />
                 ) : undefined
               }
             >

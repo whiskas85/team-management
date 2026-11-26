@@ -1646,7 +1646,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
       )}
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
+        <div className="min-w-0 space-y-6 lg:col-span-2">
           <div className="card">
             {/* Quando, in grande e per primo, come nell'invito delle squadre
                 ospiti: il giorno e l'ora sono quello che si sbaglia, e in due

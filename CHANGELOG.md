@@ -5,6 +5,21 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.74.1 — 26 novembre 2026
+
+### Migliorato
+
+- **Squadre ospiti: niente fascia grigia per un pulsante solo.** Il pulsante
+  per mandare il link sta in alto, accanto al numero e al cestino; sotto
+  resta una fascia solo per le squadre collegate (permessi, incassi da
+  confermare). Sul telefono condividi e cestino stanno uno sopra l'altro.
+
+### Corretto
+
+- **Pagina dell'attività sul telefono:** la colonna principale poteva
+  allargarsi oltre lo schermo (la card delle squadre ospiti sbordava a
+  destra). Adesso resta larga quanto lo schermo.
+
 ## 3.74.0 — 26 novembre 2026
 
 ### Nuovo
