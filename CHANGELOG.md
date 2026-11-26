@@ -5,6 +5,16 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.74.4 — 26 novembre 2026
+
+### Corretto
+
+- **La notifica delle visite alla demo dice di cosa parla.** Prima diceva
+  «Qualcuno ha aperto la demo · Ha aperto il link», che si confondeva coi
+  link delle squadre ospiti. Adesso il titolo è «Portale demo» e il testo
+  «Qualcuno ha aperto demoportal.zerodarkteam.it, da telefono» o «Qualcuno è
+  entrato nella demo come Admin, da computer».
+
 ## 3.74.3 — 26 novembre 2026
 
 ### Migliorato

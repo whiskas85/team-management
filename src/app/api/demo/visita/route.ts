@@ -86,11 +86,13 @@ export async function POST(req: Request) {
     void avvisa(
       chi.map((u) => u.id),
       {
-        titolo: cosa === 'ENTRATO' ? 'Qualcuno prova la demo' : 'Qualcuno ha aperto la demo',
+        // si dice sempre «portale demo»: «ha aperto il link» da solo si
+        // confondeva coi link delle squadre ospiti
+        titolo: 'Portale demo',
         testo:
           (cosa === 'ENTRATO'
-            ? `È entrato come ${figura ?? 'un personaggio'}`
-            : 'Ha aperto il link') +
+            ? `Qualcuno è entrato nella demo come ${figura ?? 'un personaggio'}`
+            : `Qualcuno ha aperto ${new URL(process.env.INDIRIZZO_DEMO || 'https://demoportal.zerodarkteam.it').host}`) +
           (dispositivo ? `, da ${dispositivo.split(' · ')[0]}` : '') +
           '.',
         url: '/admin/demo',
