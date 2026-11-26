@@ -26,11 +26,11 @@ export async function presentatiDemo(_prev: StatoForm, fd: FormData): Promise<St
   if (!nome || !cognome) return { errore: 'Scrivi nome e cognome.' };
   if (telefono.replace(/\D/g, '').length < 6) return { errore: 'Il telefono non sembra completo.' };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { errore: 'L’email non sembra giusta.' };
-  if (fd.get('consenso') !== 'si') {
-    return { errore: 'Per entrare serve il permesso di ricontattarti.' };
-  }
+  // facoltativo: si entra anche senza, e chi riceve i dati sa che non deve
+  // chiamarlo
+  const contattabile = fd.get('consenso') === 'si';
 
-  const ospite = { nome, cognome, telefono, email, squadra };
+  const ospite = { nome, cognome, telefono, email, squadra, contattabile };
   await scriviOspite(ospite);
   await segnalaVisita('PRESENTATO', undefined, ospite);
   redirect('/login');

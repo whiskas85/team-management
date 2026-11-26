@@ -31,6 +31,8 @@ export type OspiteDemo = {
   telefono: string;
   email: string;
   squadra: string | null;
+  /** Ha spuntato «potete ricontattarmi». */
+  contattabile: boolean;
 };
 
 export const COOKIE_OSPITE = 'zd_demo_ospite';
@@ -47,6 +49,8 @@ export async function leggiOspite(): Promise<OspiteDemo | null> {
       telefono: String(o.telefono).slice(0, 30),
       email: String(o.email).slice(0, 120),
       squadra: o.squadra ? String(o.squadra).slice(0, 80) : null,
+      // fino al 3.75.0 la spunta era obbligatoria: chi non ce l'ha l'aveva data
+      contattabile: o.contattabile !== false,
     };
   } catch {
     return null;

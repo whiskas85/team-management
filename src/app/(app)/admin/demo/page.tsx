@@ -44,6 +44,9 @@ export default async function DemoPage() {
     provenienza: string | null;
     nome: string | null;
     squadra: string | null;
+    telefono: string | null;
+    email: string | null;
+    contattabile: boolean | null;
   };
   const perVisitatore = new Map<string, Persona>();
   for (const v of visite) {
@@ -57,11 +60,17 @@ export default async function DemoPage() {
       provenienza: v.provenienza,
       nome: null,
       squadra: null,
+      telefono: null,
+      email: null,
+      contattabile: null,
     };
     p.ultima = v.quando;
     if (v.nome) {
       p.nome = `${v.nome} ${v.cognome ?? ''}`.trim();
       p.squadra = v.squadra;
+      p.telefono = v.telefono;
+      p.email = v.email;
+      p.contattabile = v.contattabile;
     }
     if (v.cosa === 'ENTRATO') {
       p.entrato = true;
@@ -80,6 +89,7 @@ export default async function DemoPage() {
     nome: string;
     telefono: string | null;
     squadra: string | null;
+    contattabile: boolean;
     prima: Date;
     ultima: Date;
     giorni: Set<string>;
@@ -93,6 +103,7 @@ export default async function DemoPage() {
       nome: '',
       telefono: null,
       squadra: null,
+      contattabile: true,
       prima: v.quando,
       ultima: v.quando,
       giorni: new Set<string>(),
@@ -101,6 +112,8 @@ export default async function DemoPage() {
     c.nome = `${v.nome ?? ''} ${v.cognome ?? ''}`.trim() || c.nome;
     c.telefono = v.telefono ?? c.telefono;
     c.squadra = v.squadra ?? c.squadra;
+    // vale l'ultima scelta che ha fatto
+    if (v.contattabile !== null) c.contattabile = v.contattabile;
     c.ultima = v.quando;
     c.giorni.add(v.quando.toISOString().slice(0, 10));
     if (v.figura) c.figure.add(v.figura);
@@ -154,7 +167,7 @@ export default async function DemoPage() {
         <Statistica
           etichetta="Si sono presentati"
           valore={elencoContatti.length}
-          dettaglio="negli ultimi 90 giorni"
+          dettaglio={`${elencoContatti.filter((c) => c.contattabile).length} si fanno ricontattare`}
           tono={elencoContatti.length > 0 ? 'ok' : 'neutro'}
         />
         <Statistica
@@ -182,7 +195,7 @@ export default async function DemoPage() {
             {elencoContatti.length === 1
               ? '1 persona si è presentata'
               : `${elencoContatti.length} persone si sono presentate`}{' '}
-            per provare la demo · hanno dato il permesso di essere ricontattate
+            per provare la demo
           </p>
           <ul className="mt-3 divide-y divide-line">
             {elencoContatti.map((c) => (
@@ -198,6 +211,9 @@ export default async function DemoPage() {
                   <p className="text-[11px] text-muted">
                     {[c.telefono, c.email].filter(Boolean).join(' · ')}
                   </p>
+                  <p className="mt-1">
+                    <Consenso si={c.contattabile} />
+                  </p>
                   <p className="mt-1 text-[11px] text-muted">
                     {c.giorni.size === 1
                       ? `il ${fmtDateTime(c.prima)}`
@@ -207,12 +223,15 @@ export default async function DemoPage() {
                       : ' · non è ancora entrato'}
                   </p>
                 </div>
-                <AzioniContatto
-                  telefono={c.telefono}
-                  email={c.email}
-                  nome={c.nome.split(' ')[0] || undefined}
-                  compatto
-                />
+                {/* chi non vuole essere ricontattato non si chiama */}
+                {c.contattabile && (
+                  <AzioniContatto
+                    telefono={c.telefono}
+                    email={c.email}
+                    nome={c.nome.split(' ')[0] || undefined}
+                    compatto
+                  />
+                )}
               </li>
             ))}
           </ul>
@@ -247,6 +266,11 @@ export default async function DemoPage() {
                       <span className="text-muted"> → {fmtTime(p.ultima)}</span>
                     )}
                   </p>
+                  {p.nome && (
+                    <p className="text-[11px] text-muted">
+                      {[p.telefono, p.email].filter(Boolean).join(' · ')}
+                    </p>
+                  )}
                   <p className="text-[11px] text-muted">
                     {[p.dispositivo, p.provenienza && `arrivato da ${p.provenienza}`]
                       .filter(Boolean)
@@ -254,6 +278,7 @@ export default async function DemoPage() {
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
+                  {p.contattabile !== null && <Consenso si={p.contattabile} />}
                   {p.entrato ? (
                     p.figure.map((f) => (
                       <Badge key={f} tono="ok">
@@ -272,5 +297,14 @@ export default async function DemoPage() {
         </div>
       )}
     </>
+  );
+}
+
+/** Se ha accettato di essere ricontattato: il primo dato da guardare. */
+function Consenso({ si }: { si: boolean }) {
+  return si ? (
+    <Badge tono="ok">accetta di essere ricontattato</Badge>
+  ) : (
+    <Badge tono="danger">non vuole essere ricontattato</Badge>
   );
 }

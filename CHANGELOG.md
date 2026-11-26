@@ -5,6 +5,19 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.75.1 — 26 novembre 2026
+
+### Migliorato
+
+- **Visite alla demo: chi accetta di essere ricontattato.** Nel modulo della
+  demo la spunta «Potete ricontattarmi» diventa facoltativa, e si registra
+  cosa ha scelto. Nei Contatti e in ogni riga delle visite: nome e cognome,
+  telefono, email e «accetta di essere ricontattato» o, in rosso, «non vuole
+  essere ricontattato». A chi non vuole non si mostrano Chiama, WhatsApp ed
+  Email; la notifica lo dice. Nel riquadro «Si sono presentati», quanti si
+  fanno ricontattare. Chi si era presentato prima l'aveva accettato per forza
+  (la spunta era obbligatoria).
+
 ## 3.75.0 — 26 novembre 2026
 
 ### Nuovo

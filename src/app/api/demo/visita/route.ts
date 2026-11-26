@@ -72,6 +72,8 @@ export async function POST(req: Request) {
     telefono: testo(corpo?.telefono, 30),
     email: testo(corpo?.email, 120)?.toLowerCase() ?? null,
     squadra: testo(corpo?.squadra, 80),
+    // «potete ricontattarmi»: solo per chi si è presentato
+    contattabile: corpo?.nome ? corpo?.contattabile !== false : null,
   };
   await prisma.visitaDemo.create({
     data: {
@@ -117,7 +119,8 @@ export async function POST(req: Request) {
         titolo: 'Portale demo',
         testo:
           (cosa === 'PRESENTATO'
-            ? `${chi_} si è presentato e sta provando la demo`
+            ? `${chi_} si è presentato e sta provando la demo` +
+              (contatto.contattabile === false ? ' (non vuole essere ricontattato)' : '')
             : cosa === 'ENTRATO'
               ? `${chi_} è entrato nella demo come ${figura ?? 'un personaggio'}`
               : `${chi_} ha aperto ${new URL(process.env.INDIRIZZO_DEMO || 'https://demoportal.zerodarkteam.it').host}`) +

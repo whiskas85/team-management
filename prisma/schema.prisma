@@ -3464,6 +3464,8 @@ model VisitaDemo {
   email       String?
   /// la sua squadra di softair, se l'ha scritta
   squadra     String?
+  /// ha spuntato «potete ricontattarmi» (vuoto: non si è presentato)
+  contattabile Boolean?
 
   @@index([quando])
   @@index([visitatore])

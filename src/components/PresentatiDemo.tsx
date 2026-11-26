@@ -49,13 +49,16 @@ export function PresentatiDemo({ contatto }: { contatto: string }) {
           </Campo>
         </div>
         <label className="flex items-start gap-2 text-xs text-muted">
-          <input type="checkbox" name="consenso" value="si" required className="mt-0.5" />
+          <input type="checkbox" name="consenso" value="si" className="mt-0.5" />
           <span>
-            Potete ricontattarmi su questi recapiti per parlarmi del gestionale. I dati li riceve
-            solo chi lo ha creato ({contatto}), non si usano per altro e non si passano a nessuno;
-            per farli cancellare basta scrivere a quell’indirizzo.
+            Potete ricontattarmi su questi recapiti per parlarmi del gestionale (facoltativo).
           </span>
         </label>
+        <p className="text-[11px] text-muted">
+          I dati li riceve solo chi ha creato il gestionale ({contatto}), per sapere chi l’ha
+          provato: non si usano per altro e non si passano a nessuno. Per farli cancellare basta
+          scrivere a quell’indirizzo.
+        </p>
         <Invia icona="freccia">Continua</Invia>
       </FormAzione>
     </div>
