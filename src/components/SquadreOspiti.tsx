@@ -1,4 +1,5 @@
 import { BottoneElimina, CardRiga } from './CardRiga';
+import { ContaOperatori } from './ContaOperatori';
 import { ContoFraSquadre } from './ContoFraSquadre';
 import { CondividiEvento } from './CondividiEvento';
 import { BottoneModale } from './Modale';
@@ -9,7 +10,6 @@ import {
   aggiungiSquadraOspite,
   cambiaPermessiOspite,
   confermaIncassoOspite,
-  segnaOperatoriOspite,
   togliSquadraOspite,
 } from '@/actions/ospiti';
 
@@ -102,8 +102,8 @@ export function SquadreOspiti({
 
       {ospiti.length === 0 ? (
         <p className="text-sm text-muted">
-          Nessuna squadra di fuori. Invitandone una si ottiene un link da mandare al loro
-          referente: vedrà quando, dove e in quanti siamo, e dirà in quanti vengono.
+          Nessuna squadra di fuori. Invitandone una si ottiene un link da mandare al loro referente:
+          vedrà quando, dove e in quanti siamo, e dirà in quanti vengono.
         </p>
       ) : (
         <div className="space-y-2">
@@ -144,15 +144,17 @@ export function SquadreOspiti({
                           : 'Gestionale collegato',
                         o.accesso === 'GESTIONE' ? 'possono modificarla' : null,
                         o.invitaAltri ? 'possono invitare altre squadre' : null,
-                        ...(o.daConfermare ?? []).map((v) => `segnalato ${v.testo} · da confermare`),
+                        ...(o.daConfermare ?? []).map(
+                          (v) => `segnalato ${v.testo} · da confermare`,
+                        ),
                       ]
                         .filter(Boolean)
                         .join(' · ')
                   : o.operatori === null
-                  ? 'non ha ancora risposto'
-                  : o.operatori === 0
-                    ? `ha detto che non vengono · ${o.rispostoIl}`
-                    : `${o.operatori} operatori · ${o.rispostoIl}`
+                    ? 'non ha ancora risposto'
+                    : o.operatori === 0
+                      ? `ha detto che non vengono · ${o.rispostoIl}`
+                      : `${o.operatori} operatori · ${o.rispostoIl}`
               }
               elimina={
                 puoGestire && (
@@ -170,27 +172,9 @@ export function SquadreOspiti({
                     {/* Il numero si può scrivere anche da qui: il referente
                         spesso lo dice in chat o al telefono, e pretendere che
                         apra il link per forza lascerebbe il conteggio a metà
-                        per un formalismo. */}
-                    <FormAzione
-                      azione={segnaOperatoriOspite}
-                      className="flex items-center gap-1.5"
-                    >
-                      <input type="hidden" name="id" value={o.id} />
-                      <input
-                        name="operatori"
-                        type="number"
-                        inputMode="numeric"
-                        min={0}
-                        max={500}
-                        defaultValue={o.operatori ?? ''}
-                        placeholder="—"
-                        aria-label={`Operatori di ${o.nome}`}
-                        className="input num h-8 w-20 text-sm"
-                      />
-                      <Invia icona="salva" className="btn-ghost btn-sm">
-                        Segna
-                      </Invia>
-                    </FormAzione>
+                        per un formalismo. − e + salvano subito, il numero
+                        scritto a mano appena si smette di scrivere. */}
+                    <ContaOperatori id={o.id} nome={o.nome} iniziale={o.operatori} />
 
                     {/* il link è di quella squadra: mandarlo è il gesto per cui
                         questa riga esiste — tranne per le collegate, che
@@ -284,13 +268,17 @@ export function SquadreOspiti({
 
       {puoGestire && (
         <div className="piede mt-4">
-          <BottoneModale etichetta="Invita una squadra" icona="aggiungi" titolo="Invita una squadra">
+          <BottoneModale
+            etichetta="Invita una squadra"
+            icona="aggiungi"
+            titolo="Invita una squadra"
+          >
             <FormAzione azione={aggiungiSquadraOspite}>
               <input type="hidden" name="eventId" value={eventId} />
 
               <p className="text-sm text-muted">
-                Scegline una fra quelle che conosciamo, oppure scrivi il nome di chi non è ancora
-                in anagrafica. Il link si copia dalla riga, appena creata.
+                Scegline una fra quelle che conosciamo, oppure scrivi il nome di chi non è ancora in
+                anagrafica. Il link si copia dalla riga, appena creata.
               </p>
 
               <Campo label="Squadra conosciuta" span>

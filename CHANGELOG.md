@@ -5,6 +5,15 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.72.2 — 26 novembre 2026
+
+### Cambiato
+
+- **Squadre ospiti: − e + al posto di «Segna».** Il numero di operatori si
+  cambia coi pulsanti, che salvano subito (premuti di fila salvano una volta
+  sola, quando ci si ferma), o scrivendolo: si salva da solo appena si smette
+  di scrivere, o con Invio. Una spunta accanto dice che è salvato.
+
 ## 3.72.1 — 25 novembre 2026
 
 ### Corretto
