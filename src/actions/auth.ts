@@ -1,5 +1,6 @@
 'use server';
 
+import { segnalaVisita } from '@/lib/demo-visite';
 import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/db';
 import { CALLSIGN_PRESO, callsignOccupato } from '@/lib/callsign';
@@ -144,6 +145,8 @@ export async function accessoDebug(_prev: StatoForm, fd: FormData): Promise<Stat
     if (!f) return { errore: 'Personaggio sconosciuto.' };
     const id = await ripristinaFigura(f);
     await createSession(id, false);
+    // lo si racconta al gestionale vero: la demo stanotte si svuota
+    await segnalaVisita('ENTRATO', f.etichetta);
     redirect('/dashboard');
   }
   // L'admin di prova non c'è sempre: nel test sul server l'admin di partenza
@@ -397,7 +400,7 @@ async function ripristinaFigura(f: FiguraDemo) {
       callsign: f.callsign,
       telefono: f.telefono,
       // una password che nessuno sa: si entra solo dal pulsante
-      passwordHash: await hashPassword(randomBytes(24).toString("base64url")),
+      passwordHash: await hashPassword(randomBytes(24).toString('base64url')),
       consensoImmagini: true,
       ruoli: { connect: f.roles.map((chiave) => ({ chiave })) },
     },

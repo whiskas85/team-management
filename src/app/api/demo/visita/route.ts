@@ -1,0 +1,103 @@
+import { createHash, timingSafeEqual } from 'crypto';
+import { NextResponse } from 'next/server';
+import { prisma } from '@/lib/db';
+import { avvisa } from '@/lib/push';
+import { chiPuo } from '@/lib/ruoli';
+
+export const dynamic = 'force-dynamic';
+
+/**
+ * Il portale demo racconta chi lo sta provando (lib/demo-visite).
+ *
+ * Esiste solo dove c'è DEMO_CHIAVE, cioè nel nostro gestionale: il deploy la
+ * crea qui e la copia nella demo. Altrove risponde 404 come una pagina che
+ * non c'è.
+ *
+ * Una persona che ricarica la pagina di accesso non è una visita in più: le
+ * aperture dello stesso visitatore nella stessa ora non si ripetono. La
+ * notifica parte alla prima traccia di un visitatore, e di nuovo quando entra
+ * davvero con un personaggio la prima volta: «ha aperto il link» e «ci sta
+ * giocando» sono due notizie diverse.
+ */
+
+const impronta = (s: string) => createHash('sha256').update(s).digest();
+
+function autorizzata(req: Request): boolean {
+  const chiave = process.env.DEMO_CHIAVE;
+  if (!chiave) return false;
+  const data = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ?? '';
+  // si confrontano le impronte: stessa lunghezza, e il tempo non dice niente
+  return timingSafeEqual(impronta(data), impronta(chiave));
+}
+
+const testo = (v: unknown, max: number) =>
+  typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null;
+
+export async function POST(req: Request) {
+  if (!process.env.DEMO_CHIAVE) return new NextResponse(null, { status: 404 });
+  if (!autorizzata(req)) return new NextResponse(null, { status: 401 });
+
+  const corpo = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  const cosa = corpo?.cosa === 'ENTRATO' ? 'ENTRATO' : corpo?.cosa === 'APERTO' ? 'APERTO' : null;
+  const visitatore = testo(corpo?.visitatore, 32);
+  if (!cosa || !visitatore || !/^[0-9a-f]+$/.test(visitatore)) {
+    return NextResponse.json({ errore: 'visita non valida' }, { status: 400 });
+  }
+  const figura = cosa === 'ENTRATO' ? testo(corpo?.figura, 40) : null;
+
+  const precedenti = await prisma.visitaDemo.findMany({
+    where: { visitatore },
+    select: { cosa: true, quando: true },
+    orderBy: { quando: 'desc' },
+  });
+  // ricaricare la pagina di accesso non conta
+  if (
+    cosa === 'APERTO' &&
+    precedenti.some((p) => p.cosa === 'APERTO' && p.quando.getTime() > Date.now() - 3600_000)
+  ) {
+    return NextResponse.json({ ok: true, contata: false });
+  }
+
+  const dispositivo = testo(corpo?.dispositivo, 80);
+  await prisma.visitaDemo.create({
+    data: {
+      visitatore,
+      cosa,
+      figura,
+      dispositivo,
+      provenienza: testo(corpo?.provenienza, 100),
+    },
+  });
+
+  // un anno basta: le visite più vecchie non dicono più niente
+  if (Math.random() < 0.02) {
+    await prisma.visitaDemo
+      .deleteMany({ where: { quando: { lt: new Date(Date.now() - 365 * 86400_000) } } })
+      .catch(() => {});
+  }
+
+  const prima = precedenti.length === 0;
+  const primoIngresso = cosa === 'ENTRATO' && !precedenti.some((p) => p.cosa === 'ENTRATO');
+  if (prima || primoIngresso) {
+    const chi = await prisma.user.findMany({
+      where: { ...chiPuo('sistema.demo'), stato: { not: 'DISABILITATO' } },
+      select: { id: true },
+    });
+    void avvisa(
+      chi.map((u) => u.id),
+      {
+        titolo: cosa === 'ENTRATO' ? 'Qualcuno prova la demo' : 'Qualcuno ha aperto la demo',
+        testo:
+          (cosa === 'ENTRATO'
+            ? `È entrato come ${figura ?? 'un personaggio'}`
+            : 'Ha aperto il link') +
+          (dispositivo ? `, da ${dispositivo.split(' · ')[0]}` : '') +
+          '.',
+        url: '/admin/demo',
+        tag: `demo-${visitatore}`,
+      },
+    );
+  }
+
+  return NextResponse.json({ ok: true, contata: true });
+}

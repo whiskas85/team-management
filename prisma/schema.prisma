@@ -3437,3 +3437,24 @@ model ServerPosta {
   erroreProva     String?
   aggiornatoIl    DateTime  @updatedAt
 }
+
+/// Chi ha provato il portale demo. Lo racconta la demo stessa (lib/demo-visite)
+/// a questo gestionale: lei ogni notte si svuota, qui resta. Niente indirizzi
+/// né nomi: `visitatore` è un'impronta che cambia ogni giorno, buona solo a
+/// dire «è sempre lo stesso browser» nella stessa giornata.
+model VisitaDemo {
+  id          String   @id @default(cuid())
+  quando      DateTime @default(now())
+  visitatore  String
+  /// APERTO (ha aperto il link) o ENTRATO (è entrato con un personaggio)
+  cosa        String
+  /// il personaggio con cui è entrato (Admin, Segreteria, …)
+  figura      String?
+  /// telefono, tablet o computer, e il browser
+  dispositivo String?
+  /// da dove arrivava il link (il sito, se il browser lo dice)
+  provenienza String?
+
+  @@index([quando])
+  @@index([visitatore])
+}

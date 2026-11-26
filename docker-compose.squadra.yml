@@ -55,6 +55,8 @@ services:
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+      # solo il nostro: la chiave con cui il portale demo racconta le visite
+      DEMO_CHIAVE: ${DEMO_CHIAVE:-}
       # chi è, finché non lo scrive in «La mia squadra»
       NOME_SQUADRA: ${NOME_SQUADRA:-}
       NOME_GESTIONALE: ${NOME_GESTIONALE:-}

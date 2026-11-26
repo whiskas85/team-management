@@ -873,6 +873,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       },
     ],
   );
+  // le visite alla demo: solo nel nostro gestionale, che la demo avvisa
+  if (process.env.DEMO_CHIAVE) {
+    comando.push([
+      'sistema.demo',
+      { href: '/admin/demo', label: 'Visite alla demo', icona: 'grafici', gruppo: 'sistema' },
+    ]);
+  }
   for (const [k, v] of comando) if (puo(utente, k as ChiavePermesso)) voci.push(v);
 
   // I preferiti di chi sta guardando: solo gli indirizzi, nell'ordine che ha

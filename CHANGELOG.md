@@ -5,6 +5,32 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.74.0 — 26 novembre 2026
+
+### Nuovo
+
+- **Chi prova la demo.** In Sistema → «Visite alla demo» (solo nel nostro
+  gestionale): chi ha aperto il portale demo, quando, da che dispositivo e da
+  dove arrivava il link, e con quali personaggi è entrato; in cima visitatori
+  della settimana, dei 90 giorni, quanti sono entrati e il personaggio più
+  scelto. Alla prima visita di qualcuno arriva una notifica («Qualcuno ha
+  aperto la demo»), e un'altra quando entra davvero con un personaggio.
+  - La demo si svuota ogni notte: è lei che lo racconta subito al gestionale
+    vero, con una chiave che il rilascio crea qui e copia di là.
+  - Niente nomi né indirizzi: un visitatore è «lo stesso browser nella stessa
+    giornata», un'impronta che il giorno dopo cambia. Chi ricarica la pagina
+    non conta due volte, e le anteprime dei link (WhatsApp, Telegram, i
+    social) e i motori di ricerca non contano.
+  - Permesso nuovo nel catalogo: «Visite al portale demo» (Sistema), per
+    l'admin.
+
+### Migliorato
+
+- **Il numero di operatori dal link del referente.** Al posto della casella
+  con «Aggiorna il numero»: il numero grande al centro, − e + ai lati che
+  salvano da soli, e toccando il numero lo si scrive (si salva con Invio o
+  uscendo). Lo stesso componente delle squadre ospiti, in grande.
+
 ## 3.73.1 — 26 novembre 2026
 
 ### Migliorato

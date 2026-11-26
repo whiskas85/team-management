@@ -554,6 +554,13 @@ export const CATALOGO: Area[] = [
             titolo: 'Siti collegati (contatti dal sito)',
             preset: [A],
           },
+          {
+            chiave: 'sistema.demo',
+            titolo: 'Visite al portale demo',
+            spiega:
+              'Chi ha aperto la demo e con quale personaggio è entrato, con una notifica alla prima visita.',
+            preset: [A],
+          },
         ],
       },
     ],

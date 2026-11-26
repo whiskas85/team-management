@@ -343,6 +343,23 @@ cron_demo() {
   fi
 }
 
+# La demo racconta chi la prova al nostro gestionale (lib/demo-visite): la
+# chiave la crea il rilascio della produzione (squadra-server.sh) e qui si
+# copia, a ogni rilascio, così se cambia di là cambia anche qui.
+chiave_demo() {
+  [ "$ISTANZA" = demo ] || return 0
+  local nostra=/opt/squadra-zerodark/.env.squadra
+  local k
+  k=$(grep -m1 '^DEMO_CHIAVE=' "$nostra" 2>/dev/null | cut -d= -f2- || true)
+  if [ -z "$k" ]; then
+    echo "== Visite della demo: manca ancora la chiave della produzione (la crea il suo rilascio)"
+    return 0
+  fi
+  sed -i -e '/^DEMO_CHIAVE=/d' -e '/^DEMO_AVVISA=/d' "$TEST/.env.test"
+  (umask 077; printf 'DEMO_AVVISA=https://ops.zerodarkteam.it\nDEMO_CHIAVE=%s\n' "$k" >> "$TEST/.env.test")
+  echo "== Visite della demo: raccontate a ops.zerodarkteam.it"
+}
+
 # ---------------------------------------------------------------- comandi
 
 rilascia() {
@@ -351,6 +368,7 @@ rilascia() {
   codice "$ramo"
   configurazione
   dominio
+  chiave_demo
   notifiche
   echo "== Ricostruzione"
   zdt up -d --build

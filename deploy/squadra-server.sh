@@ -490,6 +490,11 @@ rilascia() {
   if ! grep -q '^SEGRETO_WHATSAPP=' "$ENV"; then
     (umask 077; echo "SEGRETO_WHATSAPP=$(casuale 16)" >> "$ENV")
   fi
+  # il nostro riceve le visite del portale demo (api/demo/visita): la chiave
+  # nasce qui, e il rilascio della demo (test-server.sh) la copia di là
+  if [ "$SQUADRA" = "$NOSTRA" ] && ! grep -q '^DEMO_CHIAVE=' "$ENV"; then
+    (umask 077; echo "DEMO_CHIAVE=$(casuale 24)" >> "$ENV")
+  fi
   # le squadre nate prima delle versioni fissate: si fermano a quella di adesso
   if ! grep -q '^VERSIONE=' "$ENV"; then
     (umask 077; echo "VERSIONE=$(versione_corrente)" >> "$ENV")

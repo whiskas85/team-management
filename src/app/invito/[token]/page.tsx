@@ -10,9 +10,7 @@ import { MappaPunti } from '@/components/MappaPunti';
 import { SelettoreChiaroScuro } from '@/components/SelettoreChiaroScuro';
 import { temaPagina } from '@/lib/tema-server';
 import { Naviga } from '@/components/Naviga';
-import { FormAzione } from '@/components/Form';
-import { Invia } from '@/components/Bottone';
-import { Campo } from '@/components/ui';
+import { ContaOperatori } from '@/components/ContaOperatori';
 import { rispondiInvito } from '@/actions/ospiti';
 import { Icona } from '@/components/Icona';
 import { ReferentiEvento } from '@/components/ReferentiEvento';
@@ -38,11 +36,7 @@ export const dynamic = 'force-dynamic';
  * può cambiare quante volte si vuole fino al giorno prima: una squadra che
  * cresce o cala è la normalità.
  */
-export default async function PaginaInvito({
-  params,
-}: {
-  params: Promise<{ token: string }>;
-}) {
+export default async function PaginaInvito({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
 
   const ospite = await prisma.squadraOspite.findUnique({
@@ -102,8 +96,7 @@ export default async function PaginaInvito({
    */
   if (e.status === 'CREATA') notFound();
 
-  const finita =
-    e.status === 'CONCLUSA' || (e.fine ?? e.inizio) < new Date();
+  const finita = e.status === 'CONCLUSA' || (e.fine ?? e.inizio) < new Date();
   const annullata = e.status === 'ANNULLATA';
   const chiuso = finita || annullata;
 
@@ -206,16 +199,19 @@ export default async function PaginaInvito({
         <div className="card mt-4">
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
             <p className="titolo-sezione">Ritrovo</p>
-            {e.oraRitrovo && (
-              <p className="num text-sm text-nvg">ore {fmtTime(e.oraRitrovo)}</p>
-            )}
+            {e.oraRitrovo && <p className="num text-sm text-nvg">ore {fmtTime(e.oraRitrovo)}</p>}
           </div>
 
           {duePunti ? (
             <MappaPunti
               punti={[
                 { ...duePunti.ritrovo, etichetta: 'Ritrovo', lettera: 'R', colore: '#e8590c' },
-                { ...duePunti.parcheggio, etichetta: 'Parcheggio', lettera: 'P', colore: '#1c64d8' },
+                {
+                  ...duePunti.parcheggio,
+                  etichetta: 'Parcheggio',
+                  lettera: 'P',
+                  colore: '#1c64d8',
+                },
               ]}
             />
           ) : (
@@ -336,30 +332,22 @@ export default async function PaginaInvito({
       ) : (
         <>
           <div className="card mt-4">
-            <FormAzione azione={rispondiInvito}>
-              <input type="hidden" name="token" value={token} />
-              <Campo label="Quanti operatori portate">
-                <input
-                  name="operatori"
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  max={500}
-                  required
-                  defaultValue={ospite.operatori ?? ''}
-                  className="input"
-                  placeholder="es. 8"
-                />
-              </Campo>
-              <p className="text-xs text-muted">
-                Si può cambiare quante volte serve: basta tornare su questo link. Se alla fine non
-                venite, scrivete <strong className="text-ink">0</strong> — saperlo ci serve quanto
-                saperlo il contrario.
-              </p>
-              <Invia icona="salva">
-                {ospite.operatori === null ? `Dillo a ${m.nome}` : 'Aggiorna il numero'}
-              </Invia>
-            </FormAzione>
+            {/* il numero grande, − e +: salva da solo, toccandolo si scrive */}
+            <p className="label text-center">Quanti operatori portate</p>
+            <div className="mt-3">
+              <ContaOperatori
+                nome={ospite.nome}
+                iniziale={ospite.operatori}
+                azione={rispondiInvito}
+                valori={{ token }}
+                grande
+              />
+            </div>
+            <p className="mt-4 text-center text-xs text-muted">
+              Si salva da solo. Si può cambiare quante volte serve: basta tornare su questo link. Se
+              alla fine non venite, mettete <strong className="text-ink">0</strong> — saperlo ci
+              serve quanto saperlo il contrario.
+            </p>
           </div>
         </>
       )}

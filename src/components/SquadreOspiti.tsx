@@ -10,6 +10,7 @@ import {
   aggiungiSquadraOspite,
   cambiaPermessiOspite,
   confermaIncassoOspite,
+  segnaOperatoriOspite,
   togliSquadraOspite,
 } from '@/actions/ospiti';
 
@@ -224,7 +225,12 @@ export function SquadreOspiti({
                   // il numero sta nella card, grande, accanto al cestino: è
                   // la cosa per cui la riga esiste
                   <span className="flex items-start gap-3">
-                    <ContaOperatori id={o.id} nome={o.nome} iniziale={o.operatori} />
+                    <ContaOperatori
+                      nome={o.nome}
+                      iniziale={o.operatori}
+                      azione={segnaOperatoriOspite}
+                      valori={{ id: o.id }}
+                    />
                     <BottoneElimina
                       azione={togliSquadraOspite}
                       valori={{ id: o.id }}

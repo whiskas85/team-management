@@ -69,6 +69,9 @@ services:
       DEBUG_LOGIN: "1"
       # test, o demo per il portale da far provare agli esterni (lib/demo.ts)
       AMBIENTE: ${AMBIENTE:-test}
+      # solo la demo: dove racconta chi la prova (lib/demo-visite), e con che chiave
+      DEMO_AVVISA: ${DEMO_AVVISA:-}
+      DEMO_CHIAVE: ${DEMO_CHIAVE:-}
       UPLOAD_DIR: /data/uploads
       SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:?serve un'email per l'admin di partenza}
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?serve una password per l'admin di partenza}

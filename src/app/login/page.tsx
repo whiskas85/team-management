@@ -6,6 +6,7 @@ import { AccessoRapido, type Figura } from '@/components/AccessoRapido';
 import { VERSIONE } from '@/lib/versione';
 import { inDemo, inTest } from '@/lib/ambiente';
 import { FIGURE_DEMO } from '@/lib/demo';
+import { segnalaVisita } from '@/lib/demo-visite';
 import { CONTATTO_SVILUPPATORE } from '@/components/BannerPortale';
 import { redirect } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth';
@@ -105,9 +106,14 @@ export default async function LoginPage({
   // è disegnato per le nove lettere di ZERO DARK: un nome più lungo si rimpicciolisce
   const stileTitolo =
     titolo.length > 9
-      ? { fontSize: `clamp(1.2rem, ${((8.5 * 9) / titolo.length).toFixed(2)}vw, ${((6 * 9) / titolo.length).toFixed(2)}rem)` }
+      ? {
+          fontSize: `clamp(1.2rem, ${((8.5 * 9) / titolo.length).toFixed(2)}vw, ${((6 * 9) / titolo.length).toFixed(2)}rem)`,
+        }
       : undefined;
   const debug = process.env.DEBUG_LOGIN === '1';
+  // nella demo: qualcuno ha aperto il link (il gestionale vero lo conta una
+  // volta per persona, anche se ricarica)
+  if (inDemo) await segnalaVisita('APERTO');
 
   // chi arriva da un link di accesso che non vale più: si dice cosa è
   // successo, invece di lasciarlo davanti a un modulo che non aspettava
@@ -123,7 +129,8 @@ export default async function LoginPage({
       'un’app collegata')
     : null;
   const avvisoLink = {
-    usato: 'Quel link era già stato usato: vale una volta sola. Entra con la tua password, o fattene mandare un altro.',
+    usato:
+      'Quel link era già stato usato: vale una volta sola. Entra con la tua password, o fattene mandare un altro.',
     scaduto: 'Quel link è scaduto. Entra con la tua password, o fattene mandare un altro.',
     sconosciuto: 'Quel link non è valido: forse è stato copiato a metà.',
   }[accesso ?? ''];
@@ -140,7 +147,9 @@ export default async function LoginPage({
       tono: inTest || inDemo ? 'warn' : 'ok',
       essenziale: true,
     },
-    ...(debug ? [{ testo: 'ACCESSO RAPIDO DI PROVA', esito: 'ATTIVO', tono: 'warn' as const }] : []),
+    ...(debug
+      ? [{ testo: 'ACCESSO RAPIDO DI PROVA', esito: 'ATTIVO', tono: 'warn' as const }]
+      : []),
   ];
 
   return (
