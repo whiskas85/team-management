@@ -5,6 +5,17 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.74.2 — 26 novembre 2026
+
+### Migliorato
+
+- **Lo storico delle risposte si apre sempre.** Accanto a «ha risposto il …»
+  c'è sempre il contatore («1 risposta», «3 risposte»), chiuso di partenza:
+  toccandolo si vedono tutti i cambiamenti (ci sono, forse, non ci sono, la
+  nota) con data e ora. Prima si apriva solo con almeno due risposte.
+  - Lo storico si registra dal 26 novembre 2026: per chi aveva risposto prima
+    resta solo l'ultima risposta, e in fondo lo si dice.
+
 ## 3.74.1 — 26 novembre 2026
 
 ### Migliorato
