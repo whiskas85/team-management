@@ -9,8 +9,39 @@ import type { StatoOperatore } from '@prisma/client';
 import { requireUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { elencoOperatori } from '@/lib/query';
-import { NOTA_AGGIUNTO_STAFF, etichettaEvento, etichettaRisposta, eAtleta, etichettaVisibilita, inRegola, idoneoAl, idoneoPer, inRipiego, finoA, scadeCertificatoValido, inSquadra, etichettaAssegnazione, occupaPosto, schierato, isContatto, serveCertificato, soloAtleti, tonoAssegnazione, tonoEvento, tonoRsvp, vedeAttivitaSquadra } from '@/lib/domain';
-import { comeChiamare, fmtDate, fmtDateTime, fmtEuro, fmtTime, nomeCompleto, umanizza } from '@/lib/format';
+import {
+  NOTA_AGGIUNTO_STAFF,
+  etichettaEvento,
+  etichettaRisposta,
+  eAtleta,
+  etichettaVisibilita,
+  inRegola,
+  idoneoAl,
+  idoneoPer,
+  inRipiego,
+  finoA,
+  scadeCertificatoValido,
+  inSquadra,
+  etichettaAssegnazione,
+  occupaPosto,
+  schierato,
+  isContatto,
+  serveCertificato,
+  soloAtleti,
+  tonoAssegnazione,
+  tonoEvento,
+  tonoRsvp,
+  vedeAttivitaSquadra,
+} from '@/lib/domain';
+import {
+  comeChiamare,
+  fmtDate,
+  fmtDateTime,
+  fmtEuro,
+  fmtTime,
+  nomeCompleto,
+  umanizza,
+} from '@/lib/format';
 import { listinoAttivo, quotaPer } from '@/lib/quote';
 import { stagioniAperte } from '@/lib/stagioni';
 import { Avatar, Badge, Blocco, Campo, Dato, Intestazione, Vuoto } from '@/components/ui';
@@ -182,7 +213,11 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
       },
       // il resoconto della giornata, se qualcuno l'ha scritto
       debriefing: {
-        include: { autore: { select: { id: true, nome: true, cognome: true, callsign: true, fotoPath: true } } },
+        include: {
+          autore: {
+            select: { id: true, nome: true, cognome: true, callsign: true, fotoPath: true },
+          },
+        },
       },
       giornaliere: true,
       // tutte le quote: quella del club e quelle delle altre casse
@@ -453,54 +488,55 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
     : terminata
       ? 'border-warn bg-warn/20 text-warn'
       : evento.status === 'RILASCIATA'
-      ? 'border-nvg/50 bg-nvg/15 text-nvg'
-      : bozza
-        ? 'border-warn/50 bg-warn/15 text-warn'
-        : evento.status === 'ANNULLATA'
-          ? 'border-danger/50 bg-danger/15 text-danger'
-          : 'border-line bg-surface2 text-muted';
+        ? 'border-nvg/50 bg-nvg/15 text-nvg'
+        : bozza
+          ? 'border-warn/50 bg-warn/15 text-warn'
+          : evento.status === 'ANNULLATA'
+            ? 'border-danger/50 bg-danger/15 text-danger'
+            : 'border-line bg-surface2 text-muted';
 
-  const [campi, tipologie, operatoriGrezzi, listino, stagioni] = tl || modifica
-    ? await Promise.all([
-        // teniamo anche la voce già collegata, se nel frattempo è stata
-        // archiviata: modificando l'attività non deve sparire
-        modifica
-          ? prisma.field.findMany({
-              where: { OR: [{ attivo: true }, { id: evento.fieldId ?? '' }] },
-              orderBy: { nome: 'asc' },
-            })
-          : Promise.resolve([]),
-        admin
-          ? prisma.tipoAttivita.findMany({
-              where: { OR: [{ attivo: true }, { id: evento.tipoId ?? '' }] },
-              orderBy: [{ ordine: 'asc' }, { nome: 'asc' }],
-              select: { id: true, nome: true, attivo: true, soloInterno: true },
-            })
-          : Promise.resolve([]),
-        // Nuovi compresi, anche sull'attività di sola squadra: lì restano
-        // nascosti finché chi schiera non decide di forzarne uno, ma per
-        // poterlo fare devono esserci. Chi non è in squadra vede la squadra.
-        prisma.user.findMany({
-          where: inSquadra(me.stato)
-            ? { stato: { notIn: ['DISABILITATO', 'RIFIUTATO'] } }
-            : { stato: { in: ['SQUADRA', 'SOSPESO'] } },
-          orderBy: [{ cognome: 'asc' }, { nome: 'asc' }],
-          select: {
-            id: true,
-            nome: true,
-            cognome: true,
-            callsign: true,
-            stato: true,
-            ruoli: RUOLI_PER_PERMESSI,
-            certificates: { select: { status: true, scadeIl: true } },
-          },
-        }),
-        // serve solo al modulo di modifica, che è dell'admin
-        admin ? listinoAttivo() : Promise.resolve([]),
-        // le stagioni servono al modulo: un’attività si può spostare in quella dopo
-        admin ? stagioniAperte() : Promise.resolve([]),
-      ])
-    : [[], [], [], [], [], []];
+  const [campi, tipologie, operatoriGrezzi, listino, stagioni] =
+    tl || modifica
+      ? await Promise.all([
+          // teniamo anche la voce già collegata, se nel frattempo è stata
+          // archiviata: modificando l'attività non deve sparire
+          modifica
+            ? prisma.field.findMany({
+                where: { OR: [{ attivo: true }, { id: evento.fieldId ?? '' }] },
+                orderBy: { nome: 'asc' },
+              })
+            : Promise.resolve([]),
+          admin
+            ? prisma.tipoAttivita.findMany({
+                where: { OR: [{ attivo: true }, { id: evento.tipoId ?? '' }] },
+                orderBy: [{ ordine: 'asc' }, { nome: 'asc' }],
+                select: { id: true, nome: true, attivo: true, soloInterno: true },
+              })
+            : Promise.resolve([]),
+          // Nuovi compresi, anche sull'attività di sola squadra: lì restano
+          // nascosti finché chi schiera non decide di forzarne uno, ma per
+          // poterlo fare devono esserci. Chi non è in squadra vede la squadra.
+          prisma.user.findMany({
+            where: inSquadra(me.stato)
+              ? { stato: { notIn: ['DISABILITATO', 'RIFIUTATO'] } }
+              : { stato: { in: ['SQUADRA', 'SOSPESO'] } },
+            orderBy: [{ cognome: 'asc' }, { nome: 'asc' }],
+            select: {
+              id: true,
+              nome: true,
+              cognome: true,
+              callsign: true,
+              stato: true,
+              ruoli: RUOLI_PER_PERMESSI,
+              certificates: { select: { status: true, scadeIl: true } },
+            },
+          }),
+          // serve solo al modulo di modifica, che è dell'admin
+          admin ? listinoAttivo() : Promise.resolve([]),
+          // le stagioni servono al modulo: un’attività si può spostare in quella dopo
+          admin ? stagioniAperte() : Promise.resolve([]),
+        ])
+      : [[], [], [], [], [], []];
 
   const gia = new Set(evento.rsvps.map((r) => r.userId));
 
@@ -606,7 +642,11 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
         nome: nomeCompleto(r.user),
         pagato: sue.reduce((t, p) => t + Number(p.pagato), 0),
         dettaglio:
-          sue.length > 1 ? sue.map((p) => `${fmtEuro(Number(p.pagato))} ${p.cassa?.nome ?? 'al club'}`).join(' · ') : '',
+          sue.length > 1
+            ? sue
+                .map((p) => `${fmtEuro(Number(p.pagato))} ${p.cassa?.nome ?? 'al club'}`)
+                .join(' · ')
+            : '',
         tutte: sue.length > 0 && sue.every((p) => casseMie.has(p.cassaId)),
       };
     })
@@ -711,9 +751,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
   // a mano nel codice vorrebbe dire cambiarlo il giorno che arriva un dominio.
   const intestazioni = await headers();
   const host = intestazioni.get('host');
-  const origine = host
-    ? `${intestazioni.get('x-forwarded-proto') ?? 'http'}://${host}`
-    : '';
+  const origine = host ? `${intestazioni.get('x-forwarded-proto') ?? 'http'}://${host}` : '';
   const indirizzoPagina = `${origine}/calendario/${evento.id}`;
 
   // Le squadre di fuori: chi le invita ne sceglie una fra quelle conosciute o
@@ -834,10 +872,12 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
   const faAppello = tieneInMano(me, evento.referenti, 'calendario.appello');
   const gestisceAllegati = tieneInMano(me, evento.referenti, 'calendario.allegati');
   // lo storico delle risposte (lo scrive il database a ogni cambiamento):
-  // si apre dalla riga «ha risposto il …» di ognuno
+  // si apre dalla riga «ha risposto il …» di ognuno. Lo vede l'admin e chi è
+  // referente di questa attività: agli altri resta la riga di sempre
+  const vedeStorico = tieneInMano(me, evento.referenti, 'calendario.storico');
   const storico = new Map<string, { cosa: string; note: string | null; quando: Date }[]>();
   for (const v of await prisma.storicoRisposta.findMany({
-    where: { eventId: evento.id },
+    where: { eventId: vedeStorico ? evento.id : '__nessuno__' },
     orderBy: { quando: 'desc' },
     select: { userId: true, cosa: true, note: true, quando: true },
   })) {
@@ -862,8 +902,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
     // PDF e HTML si aprono fuori, in una pagina nuova, col lettore del
     // telefono. Il Markdown no: è un documento scritto qui, e il suo lettore
     // è la pagina del gestionale
-    aperturaEsterna:
-      genereAllegato(a.mimeType) === 'md' ? null : linkEsternoAllegato(a.id, me.id),
+    aperturaEsterna: genereAllegato(a.mimeType) === 'md' ? null : linkEsternoAllegato(a.id, me.id),
   }));
 
   // Le tipologie segnate come riunione: se non ce n'è nessuna il pulsante non
@@ -970,10 +1009,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
    * calendario non la guarda nessuno.
    */
   /** Le altre attività della stessa giornata, dette per nome. */
-  const insieme = [
-    ...(evento.collegatoA ? [evento.collegatoA] : []),
-    ...evento.collegate,
-  ];
+  const insieme = [...(evento.collegatoA ? [evento.collegatoA] : []), ...evento.collegate];
 
   const collegabili = (
     await prisma.event.findMany({
@@ -1026,8 +1062,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
   const dove = evento.field
     ? {
         nome: evento.field.nome,
-        indirizzo:
-          [evento.field.indirizzo, evento.field.citta].filter(Boolean).join(', ') || null,
+        indirizzo: [evento.field.indirizzo, evento.field.citta].filter(Boolean).join(', ') || null,
         nota: evento.field.squadra ? `gestito da ${evento.field.squadra.nome}` : null,
       }
     : evento.luogo
@@ -1089,8 +1124,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
    * Sono **totali**: la quota dell'attività più tutte le casse che ci sono
    * attaccate, perché è quello che esce dal portafoglio di chi viene.
    */
-  const tariffaInterni =
-    costo + evento.quoteCasse.reduce((t, q) => t + Number(q.importo), 0);
+  const tariffaInterni = costo + evento.quoteCasse.reduce((t, q) => t + Number(q.importo), 0);
   const tariffaEsterni =
     (quotaEsterni ?? costo) +
     evento.quoteCasse.reduce(
@@ -1110,16 +1144,12 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
 
   // squadra e ospiti restano separati: hanno adempimenti diversi (i nuovi vanno
   // assicurati con la giornaliera) e mescolarli nasconde chi manca di cosa
-  const dividi = (
-    chiave: string,
-    titolo: string,
-    colore: string,
-    righe: Riga[],
-  ) => {
+  const dividi = (chiave: string, titolo: string, colore: string, righe: Riga[]) => {
     const squadra = righe.filter(diSquadra);
     const nuovi = righe.filter((r) => !diSquadra(r));
     if (nuovi.length === 0) return [{ chiave, titolo, colore, righe: squadra }];
-    if (squadra.length === 0) return [{ chiave: `${chiave}-n`, titolo: `${titolo} · nuovi`, colore, righe: nuovi }];
+    if (squadra.length === 0)
+      return [{ chiave: `${chiave}-n`, titolo: `${titolo} · nuovi`, colore, righe: nuovi }];
     return [
       { chiave, titolo: `${titolo} · squadra`, colore, righe: squadra },
       { chiave: `${chiave}-n`, titolo: `${titolo} · nuovi`, colore, righe: nuovi },
@@ -1301,9 +1331,9 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
             {evento.status === 'RILASCIATA' &&
               evento.chiusuraIscrizioni &&
               evento.chiusuraIscrizioni > new Date() && (
-              <ContoAllaRovescia scadenza={evento.chiusuraIscrizioni.toISOString()} />
-            )}
-{/* Il team leader può sistemare la logistica: è lui che il sabato sera
+                <ContoAllaRovescia scadenza={evento.chiusuraIscrizioni.toISOString()} />
+              )}
+            {/* Il team leader può sistemare la logistica: è lui che il sabato sera
                 scopre che il campo ha cambiato ingresso, e farglielo chiedere
                 all'admin vuol dire che la squadra lo saprà il giorno dopo.
                 Quote, posti e destinatari restano di chi gestisce il
@@ -1319,136 +1349,136 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                 larga
               >
                 <SchedeCondivise>
-                <FormAzione azione={salvaEvento}>
-                  <FormEvento
-                    squadra={rosa}
-                    referenti={referentiScelti}
-                    giorni={giorniEvento.length}
-                    campi={campi}
-                    tipologie={tipologie}
-                    listino={listino}
-                    stagioneId={evento.stagioneId}
-                    stagioni={stagioni}
-                    evento={evento}
-                    casse={casseAttive}
-                    collegabili={collegabili}
-                    soloLogistica={!admin}
-                    soloInterno={evento.tipo?.soloInterno ?? false}
-                    condivisaDa={organizzatore && !gestita ? organizzatore.nome : undefined}
-                    gestitaCon={organizzatore && gestita ? organizzatore.nome : undefined}
-                    // un nuovo forzato su un'attività di squadra ha bisogno del
-                    // suo prezzo: senza, la card esterni resterebbe nascosta
-                    conNuovi={evento.rsvps.some((r) => !vedeAttivitaSquadra(r.user.stato))}
-                    schedeEsterne={
-                      admin
-                        ? [
-                            ...(gestisceAllegati
-                              ? [
-                                  {
-                                    chiave: 'allegati',
-                                    titolo: allegati.length
-                                      ? `Allegati · ${allegati.length}`
-                                      : 'Allegati',
-                                  },
-                                ]
-                              : []),
-                            ...(puo(me, 'calendario.elimina')
-                              ? [{ chiave: 'elimina', titolo: 'Elimina' }]
-                              : []),
-                          ]
-                        : undefined
-                    }
-                  />
-                  <TranneInScheda chiave={['allegati', 'elimina']}>
-                    <Invia icona="salva">Salva modifiche</Invia>
-                  </TranneInScheda>
-                </FormAzione>
-                {/* Gli allegati sono una scheda della modifica, come «Dove»: chi
+                  <FormAzione azione={salvaEvento}>
+                    <FormEvento
+                      squadra={rosa}
+                      referenti={referentiScelti}
+                      giorni={giorniEvento.length}
+                      campi={campi}
+                      tipologie={tipologie}
+                      listino={listino}
+                      stagioneId={evento.stagioneId}
+                      stagioni={stagioni}
+                      evento={evento}
+                      casse={casseAttive}
+                      collegabili={collegabili}
+                      soloLogistica={!admin}
+                      soloInterno={evento.tipo?.soloInterno ?? false}
+                      condivisaDa={organizzatore && !gestita ? organizzatore.nome : undefined}
+                      gestitaCon={organizzatore && gestita ? organizzatore.nome : undefined}
+                      // un nuovo forzato su un'attività di squadra ha bisogno del
+                      // suo prezzo: senza, la card esterni resterebbe nascosta
+                      conNuovi={evento.rsvps.some((r) => !vedeAttivitaSquadra(r.user.stato))}
+                      schedeEsterne={
+                        admin
+                          ? [
+                              ...(gestisceAllegati
+                                ? [
+                                    {
+                                      chiave: 'allegati',
+                                      titolo: allegati.length
+                                        ? `Allegati · ${allegati.length}`
+                                        : 'Allegati',
+                                    },
+                                  ]
+                                : []),
+                              ...(puo(me, 'calendario.elimina')
+                                ? [{ chiave: 'elimina', titolo: 'Elimina' }]
+                                : []),
+                            ]
+                          : undefined
+                      }
+                    />
+                    <TranneInScheda chiave={['allegati', 'elimina']}>
+                      <Invia icona="salva">Salva modifiche</Invia>
+                    </TranneInScheda>
+                  </FormAzione>
+                  {/* Gli allegati sono una scheda della modifica, come «Dove»: chi
                     sistema l'attività sistema anche il book. Il contenuto sta
                     fuori dal modulo dell'attività (un modulo non ne contiene un
                     altro, e ogni allegato si salva da sé): la scheda lo mostra
                     e nasconde «Salva modifiche», che con loro non c'entra. */}
-                {/* chi sistema solo luoghi e titolo ha un modulo senza schede:
+                  {/* chi sistema solo luoghi e titolo ha un modulo senza schede:
                     lì gli allegati stanno sotto, in una sezione */}
-                {gestisceAllegati && admin && (
-                  <SoloInScheda chiave="allegati">
-                    <AllegatiEvento
-                      eventId={evento.id}
-                      allegati={allegati}
-                      puoGestire
-                      conOspiti={evento.ospiti.length > 0}
-                      dentro="scheda"
-                    />
-                  </SoloInScheda>
-                )}
-                {gestisceAllegati && !admin && (
-                  <div className="mt-5 border-t border-line pt-3">
-                    <AllegatiEvento
-                      eventId={evento.id}
-                      allegati={allegati}
-                      puoGestire
-                      conOspiti={evento.ospiti.length > 0}
-                      dentro="scheda"
-                    />
-                  </div>
-                )}
-                {/* Eliminare è l'ultima cosa che si fa a un'attività, e sta in
+                  {gestisceAllegati && admin && (
+                    <SoloInScheda chiave="allegati">
+                      <AllegatiEvento
+                        eventId={evento.id}
+                        allegati={allegati}
+                        puoGestire
+                        conOspiti={evento.ospiti.length > 0}
+                        dentro="scheda"
+                      />
+                    </SoloInScheda>
+                  )}
+                  {gestisceAllegati && !admin && (
+                    <div className="mt-5 border-t border-line pt-3">
+                      <AllegatiEvento
+                        eventId={evento.id}
+                        allegati={allegati}
+                        puoGestire
+                        conOspiti={evento.ospiti.length > 0}
+                        dentro="scheda"
+                      />
+                    </div>
+                  )}
+                  {/* Eliminare è l'ultima cosa che si fa a un'attività, e sta in
                     fondo alla sua modifica: fra i cambi di stato stava accanto
                     a gesti di tutti i giorni, e non è un passo indietro ma una
                     cancellazione. Solo l'admin, e con conferma. */}
-                {/* Eliminare ha la sua scheda: è l'ultima cosa che si fa a
+                  {/* Eliminare ha la sua scheda: è l'ultima cosa che si fa a
                     un'attività, e in fondo a ogni scheda stava accanto a
                     «Salva modifiche», dove si legge di sfuggita. Lì si spiega
                     cosa si perde, e il pulsante dice quello che fa. */}
-                {puo(me, 'calendario.elimina') && admin && (
-                  <SoloInScheda chiave="elimina">
-                    <div className="space-y-4">
-                      <div className="rounded-md border border-danger/40 bg-danger/10 px-4 py-3 text-sm">
-                        <p className="font-semibold text-danger">
-                          Eliminare «{evento.titolo}» la cancella per sempre.
-                        </p>
-                        <p className="mt-2">Insieme all’attività spariscono tutti i suoi dati:</p>
-                        <ul className="mt-1 list-disc space-y-0.5 pl-5">
-                          <li>le adesioni raccolte e l’appello;</li>
-                          <li>gli allegati e il debriefing;</li>
-                          <li>commenti, «mi piace» e note;</li>
-                          <li>macchine e passaggi;</li>
-                          <li>le squadre ospiti invitate e le quote dell’attività.</li>
-                        </ul>
-                        <p className="mt-2 text-xs text-muted">
-                          I pagamenti già registrati restano nelle casse, senza più l’attività
-                          accanto. Le squadre collegate la vedono sparire dal loro calendario.
-                          Non si torna indietro.
-                        </p>
+                  {puo(me, 'calendario.elimina') && admin && (
+                    <SoloInScheda chiave="elimina">
+                      <div className="space-y-4">
+                        <div className="rounded-md border border-danger/40 bg-danger/10 px-4 py-3 text-sm">
+                          <p className="font-semibold text-danger">
+                            Eliminare «{evento.titolo}» la cancella per sempre.
+                          </p>
+                          <p className="mt-2">Insieme all’attività spariscono tutti i suoi dati:</p>
+                          <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                            <li>le adesioni raccolte e l’appello;</li>
+                            <li>gli allegati e il debriefing;</li>
+                            <li>commenti, «mi piace» e note;</li>
+                            <li>macchine e passaggi;</li>
+                            <li>le squadre ospiti invitate e le quote dell’attività.</li>
+                          </ul>
+                          <p className="mt-2 text-xs text-muted">
+                            I pagamenti già registrati restano nelle casse, senza più l’attività
+                            accanto. Le squadre collegate la vedono sparire dal loro calendario. Non
+                            si torna indietro.
+                          </p>
+                        </div>
+                        <div className="pt-1">
+                          <AzioneBottone
+                            azione={eliminaEvento}
+                            valori={{ id: evento.id }}
+                            icona="elimina"
+                            className="btn-danger"
+                            conferma={`Eliminare definitivamente «${evento.titolo}» con tutti i suoi dati? Non si torna indietro.`}
+                          >
+                            Elimina attività
+                          </AzioneBottone>
+                        </div>
                       </div>
-                      <div className="pt-1">
-                      <AzioneBottone
+                    </SoloInScheda>
+                  )}
+                  {/* chi ha solo «Luoghi e titolo» non ha le schede */}
+                  {puo(me, 'calendario.elimina') && !admin && (
+                    <div className="mt-6 flex items-center justify-between gap-3 border-t border-line pt-4">
+                      <p className="text-xs text-muted">
+                        Cancella l’attività con tutti i suoi dati. Non si torna indietro.
+                      </p>
+                      <BottoneElimina
                         azione={eliminaEvento}
                         valori={{ id: evento.id }}
-                        icona="elimina"
-                        className="btn-danger"
-                        conferma={`Eliminare definitivamente «${evento.titolo}» con tutti i suoi dati? Non si torna indietro.`}
-                      >
-                        Elimina attività
-                      </AzioneBottone>
-                      </div>
+                        conferma={`Eliminare definitivamente «${evento.titolo}» con tutti i suoi dati?`}
+                        etichetta="Elimina attività"
+                      />
                     </div>
-                  </SoloInScheda>
-                )}
-                {/* chi ha solo «Luoghi e titolo» non ha le schede */}
-                {puo(me, 'calendario.elimina') && !admin && (
-                  <div className="mt-6 flex items-center justify-between gap-3 border-t border-line pt-4">
-                    <p className="text-xs text-muted">
-                      Cancella l’attività con tutti i suoi dati. Non si torna indietro.
-                    </p>
-                    <BottoneElimina
-                      azione={eliminaEvento}
-                      valori={{ id: evento.id }}
-                      conferma={`Eliminare definitivamente «${evento.titolo}» con tutti i suoi dati?`}
-                      etichetta="Elimina attività"
-                    />
-                  </div>
-                )}
+                  )}
                 </SchedeCondivise>
               </BottoneModale>
             )}
@@ -1571,7 +1601,8 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                 <span className="num">{fmtDateTime(evento.appelloIl)}</span>
                 {evento.appelloDa &&
                   ` da ${comeChiamare(evento.appelloDa, { incarico: false, diSquadra: true }).nome}`}{' '}
-                (<span className="num">
+                (
+                <span className="num">
                   {daAppello.filter((r) => r.presente).length}/{daAppello.length}
                 </span>{' '}
                 presenti):{' '}
@@ -1614,10 +1645,10 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
             {evento.status === 'INVITATA'
               ? 'Invito di un’altra squadra: accettalo o rifiutalo qui sopra. Nessuno lo vede ancora.'
               : bozza
-              ? 'Bozza: non è ancora visibile agli operatori e non accetta adesioni.'
-              : evento.status === 'ANNULLATA'
-                ? 'Attività annullata: le adesioni sono chiuse.'
-                : 'Attività conclusa: restano solo le presenze registrate.'}
+                ? 'Bozza: non è ancora visibile agli operatori e non accetta adesioni.'
+                : evento.status === 'ANNULLATA'
+                  ? 'Attività annullata: le adesioni sono chiuse.'
+                  : 'Attività conclusa: restano solo le presenze registrate.'}
           </span>
           {/* Il rilascio sta dentro al messaggio che dice che è una bozza: è
               la prima cosa che si legge aprendola, ed è lì che viene da farlo.
@@ -1929,7 +1960,9 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                           )}
                           {mioTotale > 0 && (
                             <p>
-                              <strong className="text-ink">La tua quota: {fmtEuro(mioTotale)}</strong>
+                              <strong className="text-ink">
+                                La tua quota: {fmtEuro(mioTotale)}
+                              </strong>
                               .{' '}
                               {mioConvocato
                                 ? 'Sei convocato: il posto è tuo, diventa tuo davvero al saldo.'
@@ -1990,7 +2023,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                 mandarlo a qualcuno. Sul telefono si apre il foglio di
                 condivisione del sistema — dove va a finire lo decide chi
                 condivide, non il gestionale. */}
-{/* Una bozza non si condivide: chi riceve il link non vedrebbe niente, e
+            {/* Una bozza non si condivide: chi riceve il link non vedrebbe niente, e
                 mandare un indirizzo che si apre solo per chi gestisce il calendario
                 è un modo per farsi richiamare. Da rilasciata in poi sì, anche a
                 cose fatte — di una giocata finita si manda volentieri il racconto.
@@ -2011,8 +2044,8 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
               <div className="piede mt-5 justify-between">
                 <p className="text-[11px] text-muted">
                   {evento.status === 'RILASCIATA'
-                      ? 'Manda l’attività a qualcuno: il link apre questa pagina, sempre aggiornata.'
-                      : 'Il link apre questa pagina: quello che c’è scritto resta.'}
+                    ? 'Manda l’attività a qualcuno: il link apre questa pagina, sempre aggiornata.'
+                    : 'Il link apre questa pagina: quello che c’è scritto resta.'}
                 </p>
                 <div className="flex flex-wrap items-center justify-end gap-2">
                   {/* I passi di stato stanno qui, in fondo, accanto al
@@ -2035,10 +2068,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                     />
                   )}
                   {!bozza && (
-                    <CondividiEvento
-                      indirizzo={indirizzoPagina}
-                      etichetta="Condividi l’attività"
-                    />
+                    <CondividiEvento indirizzo={indirizzoPagina} etichetta="Condividi l’attività" />
                   )}
                 </div>
               </div>
@@ -2089,292 +2119,319 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
               ripiegato — dentro ci sono anche quote e assicurazioni — e si
               apre se serve. Agli altri resta com'è. */}
           {!bozza && (
-          <Ripiegabile
-            chiuso={faAppello && terminata && iniziata}
-            titolo={`Risposte, quote e assicurazioni · ${evento.rsvps.length}`}
-          >
-          <div id="partecipanti" className="scroll-mt-24">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              {/* Il conto sta in cima e si legge da lontano: è il dato per cui
+            <Ripiegabile
+              chiuso={faAppello && terminata && iniziata}
+              titolo={`Risposte, quote e assicurazioni · ${evento.rsvps.length}`}
+            >
+              <div id="partecipanti" className="scroll-mt-24">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  {/* Il conto sta in cima e si legge da lontano: è il dato per cui
                   si apre un'attività, e in grigio piccolo si leggeva come una
                   didascalia. */}
-              <ContaRisposte
-                presenti={presenti.length}
-                forse={forse.length}
-                assenti={assenti.length}
-                silenziosi={silenziosi}
-                inGiocata={inGiocata}
-              />
+                  <ContaRisposte
+                    presenti={presenti.length}
+                    forse={forse.length}
+                    assenti={assenti.length}
+                    silenziosi={silenziosi}
+                    inGiocata={inGiocata}
+                  />
 
-              <div className="flex flex-wrap gap-2">
-                {cedenti.length > 0 && (
-                  <BottoneModale
-                    etichetta="Cedi una quota"
-                    icona="pagamenti"
-                    titolo="Cedi una quota"
-                    className="btn-ghost btn-sm"
-                  >
-                    <CediQuota eventId={evento.id} cedenti={cedenti} riceventi={riceventi} />
-                  </BottoneModale>
-                )}
-                {tl && aggiungiPartecipanti(false)}
-              </div>
-            </div>
-
-            {evento.rsvps.length === 0 ? (
-              <Vuoto testo="Nessuna risposta ancora." />
-            ) : (
-              <div className="space-y-5">
-                {gruppi.map((g) =>
-                  g.righe.length === 0 ? null : (
-                    <div key={g.chiave}>
-                      <p
-                        className={`mb-2 text-[11px] font-semibold uppercase tracking-[0.06em] ${g.colore}`}
+                  <div className="flex flex-wrap gap-2">
+                    {cedenti.length > 0 && (
+                      <BottoneModale
+                        etichetta="Cedi una quota"
+                        icona="pagamenti"
+                        titolo="Cedi una quota"
+                        className="btn-ghost btn-sm"
                       >
-                        {g.titolo} · {g.righe.length}
-                      </p>
-                      <div className="space-y-2">
-                        {g.righe.map((r) => (
-                          <div
-                            key={r.id}
-                            /* Lo schema di tutte le card: in alto chi è, col cestino
+                        <CediQuota eventId={evento.id} cedenti={cedenti} riceventi={riceventi} />
+                      </BottoneModale>
+                    )}
+                    {tl && aggiungiPartecipanti(false)}
+                  </div>
+                </div>
+
+                {evento.rsvps.length === 0 ? (
+                  <Vuoto testo="Nessuna risposta ancora." />
+                ) : (
+                  <div className="space-y-5">
+                    {gruppi.map((g) =>
+                      g.righe.length === 0 ? null : (
+                        <div key={g.chiave}>
+                          <p
+                            className={`mb-2 text-[11px] font-semibold uppercase tracking-[0.06em] ${g.colore}`}
+                          >
+                            {g.titolo} · {g.righe.length}
+                          </p>
+                          <div className="space-y-2">
+                            {g.righe.map((r) => (
+                              <div
+                                key={r.id}
+                                /* Lo schema di tutte le card: in alto chi è, col cestino
                                rosso alla sua altezza a destra; sotto, a destra, quello
                                che si fa. Il nome non si stringe più per far posto ai
                                pulsanti: se è lungo va a capo. */
-                            className="rounded-lg border border-line bg-surface p-3 [--pad:0.75rem]"
-                          >
-                            <div className="flex min-w-0 items-start gap-2">
-                            {/* l'avatar apre la scheda rapida (recapiti compresi,
+                                className="rounded-lg border border-line bg-surface p-3 [--pad:0.75rem]"
+                              >
+                                <div className="flex min-w-0 items-start gap-2">
+                                  {/* l'avatar apre la scheda rapida (recapiti compresi,
                                 se chi guarda li può vedere) */}
-                            <Persona
-                              persona={personaVisibile(r.user, {
-                                incarico: vedeNuovi,
-                                diSquadra: vedeAttivitaSquadra(r.user.stato),
-                              })}
-                              size="md"
-                              soloAvatar
-                            />
-                            <div className="min-w-0 flex-1">
-                              {/* Si apre la scheda di chi si ha diritto di vedere,
+                                  <Persona
+                                    persona={personaVisibile(r.user, {
+                                      incarico: vedeNuovi,
+                                      diSquadra: vedeAttivitaSquadra(r.user.stato),
+                                    })}
+                                    size="md"
+                                    soloAvatar
+                                  />
+                                  <div className="min-w-0 flex-1">
+                                    {/* Si apre la scheda di chi si ha diritto di vedere,
                                   e la regola è la stessa di ogni altro elenco: fra
                                   compagni di squadra ci si apre a vicenda, mentre
                                   la scheda di un contatto la apre solo chi lo segue
                                   — comando, amministrazione, segreteria. Al team
                                   leader resta il nome e basta: in campo gli serve
                                   sapere chi c'è, non chi sia. */}
-                              {profiloDi(r.user) ? (
-                                <Link
-                                  href={profiloDi(r.user)!}
-                                  className="block break-words text-sm hover:text-nvg"
-                                >
-                                  {nomeDi(r.user)}
-                                </Link>
-                              ) : (
-                                <p className="break-words text-sm">{nomeDi(r.user)}</p>
-                              )}
-                              {/* Una riga sola sotto il nome, così l'elenco resta
+                                    {profiloDi(r.user) ? (
+                                      <Link
+                                        href={profiloDi(r.user)!}
+                                        className="block break-words text-sm hover:text-nvg"
+                                      >
+                                        {nomeDi(r.user)}
+                                      </Link>
+                                    ) : (
+                                      <p className="break-words text-sm">{nomeDi(r.user)}</p>
+                                    )}
+                                    {/* Una riga sola sotto il nome, così l'elenco resta
                                   regolare: la nota riguarda questa attività e
                                   viene prima del motto, che è sempre lì.
                                   «Aggiunto dallo staff» invece non è una nota di
                                   nessuno — è il modo in cui quella riga è nata —
                                   e sta in fondo con la data, dove si racconta da
                                   dove viene la risposta. */}
-                              {r.note && !aggiuntoDalloStaff(r) ? (
-                                <p className="break-words text-xs text-muted">{r.note}</p>
-                              ) : (
-                                r.user.frase && (
-                                  <p className="break-words text-xs italic text-muted/80">
-                                    {r.user.frase}
-                                  </p>
-                                )
-                              )}
+                                    {r.note && !aggiuntoDalloStaff(r) ? (
+                                      <p className="break-words text-xs text-muted">{r.note}</p>
+                                    ) : (
+                                      r.user.frase && (
+                                        <p className="break-words text-xs italic text-muted/80">
+                                          {r.user.frase}
+                                        </p>
+                                      )
+                                    )}
 
-                              {/* Soldi e polizze sotto il nome, non in fila con i
+                                    {/* Soldi e polizze sotto il nome, non in fila con i
                                   pulsanti: sono cose da leggere e non da premere,
                                   e messe in riga con «Nota» e «Presente» erano una
                                   fila di etichette da decifrare. Se non c'è niente
                                   da dire, la riga non occupa spazio. */}
-                              <div className="mt-1.5 flex flex-wrap items-center gap-1.5 empty:hidden">
-                                {/* il certificato: chi organizza lo vede su tutti,
+                                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5 empty:hidden">
+                                      {/* il certificato: chi organizza lo vede su tutti,
                                     ognuno sul suo. Solo per chi ha detto «ci sono» o
                                     «forse»: chi non viene non deve niente */}
-                                {(puo(me, 'calendario.coperture') || tl || r.userId === me.id) &&
-                                  r.status !== 'ASSENTE' &&
-                                  (() => {
-                                    const c = certificatoPer(r);
-                                    if (c === 'ok') return null;
-                                    if (c === 'ripiego') {
-                                      return (
-                                        <Badge tono="info">senza certificato · con polizza</Badge>
-                                      );
-                                    }
-                                    const scade = scadenzaDi(r);
-                                    return c === 'scade' ? (
-                                      <Badge tono="warn">
-                                        certificato scade {scade ? `il ${fmtDate(scade)}` : 'prima'}
-                                      </Badge>
-                                    ) : (
-                                      <Badge tono="danger">senza certificato · non partecipa</Badge>
-                                    );
-                                  })()}
-                                {(puo(me, 'calendario.coperture') || tl || r.userId === me.id) &&
-                                  r.noleggio &&
-                                  (r.noleggio === 'CONFERMATO' ? (
-                                    <Badge tono="info">kit a noleggio</Badge>
-                                  ) : (
-                                    <Badge tono="warn">kit richiesto</Badge>
-                                  ))}
-                                {/* la quota può esserci anche su un'attività gratis:
+                                      {(puo(me, 'calendario.coperture') ||
+                                        tl ||
+                                        r.userId === me.id) &&
+                                        r.status !== 'ASSENTE' &&
+                                        (() => {
+                                          const c = certificatoPer(r);
+                                          if (c === 'ok') return null;
+                                          if (c === 'ripiego') {
+                                            return (
+                                              <Badge tono="info">
+                                                senza certificato · con polizza
+                                              </Badge>
+                                            );
+                                          }
+                                          const scade = scadenzaDi(r);
+                                          return c === 'scade' ? (
+                                            <Badge tono="warn">
+                                              certificato scade{' '}
+                                              {scade ? `il ${fmtDate(scade)}` : 'prima'}
+                                            </Badge>
+                                          ) : (
+                                            <Badge tono="danger">
+                                              senza certificato · non partecipa
+                                            </Badge>
+                                          );
+                                        })()}
+                                      {(puo(me, 'calendario.coperture') ||
+                                        tl ||
+                                        r.userId === me.id) &&
+                                        r.noleggio &&
+                                        (r.noleggio === 'CONFERMATO' ? (
+                                          <Badge tono="info">kit a noleggio</Badge>
+                                        ) : (
+                                          <Badge tono="warn">kit richiesto</Badge>
+                                        ))}
+                                      {/* la quota può esserci anche su un'attività gratis:
                                     i nuovi pagano la loro tariffa fissa */}
-                                {/* Il badge guarda la quota **di quella persona**, non
+                                      {/* Il badge guarda la quota **di quella persona**, non
                                     il costo dell'attività: dove c'è la formazione una
                                     riserva non deve niente, e vedersi scritto "quota da
                                     saldare" senza avere nessun pagamento era falso. */}
-                {/* Tre situazioni, non due: «dichiarata» sta in mezzo, ed è
+                                      {/* Tre situazioni, non due: «dichiarata» sta in mezzo, ed è
                                     quella che spiega perché uno si può assicurare pur non
                                     risultando ancora incassato. */}
-                                {vedeQuoteAltrui &&
-                                  quoteDi(r.userId).length > 0 &&
-                                  (() => {
-                                    // tutte le sue quote insieme: il club e le altre casse
-                                    const qs = quoteDi(r.userId);
-                                    const aperte = qs.filter((q) => !quotaChiusa(q.status));
-                                    if (aperte.length === 0) {
-                                      return qs.every((q) => q.status === 'NON_GESTITO') ? (
-                                        <Badge tono="neutro">gestita fuori</Badge>
-                                      ) : (
-                                        <Badge tono="ok">
-                                          {qs.length > 1 ? 'quote saldate' : 'quota saldata'}
-                                        </Badge>
-                                      );
-                                    }
-                                    // Polizza e quota separate: la polizza è quello che
-                                    // paga la copertura (le casse con le voci «paga la
-                                    // polizza», per chi viene da fuori; la cassa della
-                                    // polizza di ripiego, per chi è senza certificato),
-                                    // la quota tutto il resto. Chi è in squadra ha la
-                                    // tessera: per lui non c'è polizza.
-                                    const casseSue = inRipiegoR(r)
-                                      ? new Set([...cassePolizza, polizzaRipiego?.cassaId ?? ''])
-                                      : !diSquadra(r)
-                                        ? cassePolizza
-                                        : new Set<string>();
-                                    const polizza = quotePerPolizza(aperte, casseSue);
-                                    const quota = aperte.filter((q) => !polizza.includes(q));
-                                    const badge = (gruppo: typeof aperte, nome: 'polizza' | 'quota') =>
-                                      gruppo.length === 0 ? null : gruppo.every((q) => q.dichiaratoIl) ? (
-                                        <Badge key={nome} tono="info">
-                                          {nome} dichiarata
-                                        </Badge>
-                                      ) : (
-                                        <Badge key={nome} tono="warn">
-                                          {nome} da saldare
-                                        </Badge>
-                                      );
-                                    return (
-                                      <>
-                                        {badge(polizza, 'polizza')}
-                                        {badge(quota, 'quota')}
-                                      </>
-                                    );
-                                  })()}
+                                      {vedeQuoteAltrui &&
+                                        quoteDi(r.userId).length > 0 &&
+                                        (() => {
+                                          // tutte le sue quote insieme: il club e le altre casse
+                                          const qs = quoteDi(r.userId);
+                                          const aperte = qs.filter((q) => !quotaChiusa(q.status));
+                                          if (aperte.length === 0) {
+                                            return qs.every((q) => q.status === 'NON_GESTITO') ? (
+                                              <Badge tono="neutro">gestita fuori</Badge>
+                                            ) : (
+                                              <Badge tono="ok">
+                                                {qs.length > 1 ? 'quote saldate' : 'quota saldata'}
+                                              </Badge>
+                                            );
+                                          }
+                                          // Polizza e quota separate: la polizza è quello che
+                                          // paga la copertura (le casse con le voci «paga la
+                                          // polizza», per chi viene da fuori; la cassa della
+                                          // polizza di ripiego, per chi è senza certificato),
+                                          // la quota tutto il resto. Chi è in squadra ha la
+                                          // tessera: per lui non c'è polizza.
+                                          const casseSue = inRipiegoR(r)
+                                            ? new Set([
+                                                ...cassePolizza,
+                                                polizzaRipiego?.cassaId ?? '',
+                                              ])
+                                            : !diSquadra(r)
+                                              ? cassePolizza
+                                              : new Set<string>();
+                                          const polizza = quotePerPolizza(aperte, casseSue);
+                                          const quota = aperte.filter((q) => !polizza.includes(q));
+                                          const badge = (
+                                            gruppo: typeof aperte,
+                                            nome: 'polizza' | 'quota',
+                                          ) =>
+                                            gruppo.length === 0 ? null : gruppo.every(
+                                                (q) => q.dichiaratoIl,
+                                              ) ? (
+                                              <Badge key={nome} tono="info">
+                                                {nome} dichiarata
+                                              </Badge>
+                                            ) : (
+                                              <Badge key={nome} tono="warn">
+                                                {nome} da saldare
+                                              </Badge>
+                                            );
+                                          return (
+                                            <>
+                                              {badge(polizza, 'polizza')}
+                                              {badge(quota, 'quota')}
+                                            </>
+                                          );
+                                        })()}
 
-                                {/* Copertura: chi non ha l'annuale valida gioca con la
+                                      {/* Copertura: chi non ha l'annuale valida gioca con la
                                     giornaliera, e la giornaliera vale fino alle 24
                                     del suo giorno. Un'attività di due giorni ne
                                     vuole due, e ognuna si fa quando serve — non
                                     tutte insieme e non da sola: chi viene solo il
                                     sabato, la domenica non va coperto. */}
-                                {/* Solo chi ha confermato di venire. Per un "forse" la
+                                      {/* Solo chi ha confermato di venire. Per un "forse" la
                                     giornaliera non si fa: consuma una polizza vera, la paga
                                     il club e non torna indietro. Il pulsante ricompare
                                     quando passa a "ci sono". */}
-                                {vedeCoperture &&
-                                  r.status === 'PRESENTE' &&
-                                  (() => {
-                                    const giorniScoperti = giorniEvento.filter((giorno) =>
-                                      serveAssicurarlo(r, giorno),
-                                    );
-                                    if (giorniScoperti.length === 0) return null;
+                                      {vedeCoperture &&
+                                        r.status === 'PRESENTE' &&
+                                        (() => {
+                                          const giorniScoperti = giorniEvento.filter((giorno) =>
+                                            serveAssicurarlo(r, giorno),
+                                          );
+                                          if (giorniScoperti.length === 0) return null;
 
-                                    // La polizza la paga il club e non torna indietro:
-                                    // prima si incassa. Chi ha dichiarato il pagamento
-                                    // passa, ci ha messo la faccia. Contano le quote con
-                                    // le voci che pagano la polizza. Finché non si può,
-                                    // il pulsante non c'è e basta: una riga che spiega
-                                    // perché manca era una scritta in più su ogni card,
-                                    // e il pulsante compare da solo quando serve.
-                                    const copribile = quotePerPolizza(
-                                      quoteDi(r.userId),
-                                      // in ripiego la polizza è nella quota della sua cassa
-                                      inRipiegoR(r)
-                                        ? new Set([...cassePolizza, polizzaRipiego?.cassaId ?? ''])
-                                        : cassePolizza,
-                                    ).every((q) => quotaOnorata(q));
+                                          // La polizza la paga il club e non torna indietro:
+                                          // prima si incassa. Chi ha dichiarato il pagamento
+                                          // passa, ci ha messo la faccia. Contano le quote con
+                                          // le voci che pagano la polizza. Finché non si può,
+                                          // il pulsante non c'è e basta: una riga che spiega
+                                          // perché manca era una scritta in più su ogni card,
+                                          // e il pulsante compare da solo quando serve.
+                                          const copribile = quotePerPolizza(
+                                            quoteDi(r.userId),
+                                            // in ripiego la polizza è nella quota della sua cassa
+                                            inRipiegoR(r)
+                                              ? new Set([
+                                                  ...cassePolizza,
+                                                  polizzaRipiego?.cassaId ?? '',
+                                                ])
+                                              : cassePolizza,
+                                          ).every((q) => quotaOnorata(q));
 
-                                    return (
-                                      <span className="flex flex-wrap items-center gap-1.5">
-                                        {giorniScoperti.map((giorno) => {
-                                          const g = giornaliere.get(`${r.userId}|${giorno}`);
-                                          const stato = g?.stato ?? 'NON_ASSICURATO';
-                                          const quando = etichettaGiorno(giorno);
                                           return (
-                                            <span key={giorno} className="flex items-center gap-1.5">
-                                              <Badge tono={TONO_ASSICURAZIONE[stato]}>
-                                                {piuGiorni ? `${quando} · ` : ''}
-                                                {ETICHETTA_ASSICURAZIONE[stato]}
-                                                {g?.codice ? ` · ${g.codice}` : ''}
-                                              </Badge>
-                                              {copribile && stato !== 'ASSICURATO' && (
-                                                <BottoneModale
-                                                  etichetta={piuGiorni ? `Assicura ${quando}` : 'Assicura'}
-                                                  icona="tessera"
-                                                  titolo={`Giornaliera per ${nomeDi(r.user)} · ${quando}`}
-                                                  className="btn-ghost btn-sm"
-                                                >
-                                                  <FormGiornaliera
-                                                    userId={r.userId}
-                                                    eventId={evento.id}
-                                                    nome={nomeDi(r.user)}
-                                                    giorno={giorno}
-                                                  />
-                                                </BottoneModale>
-                                              )}
+                                            <span className="flex flex-wrap items-center gap-1.5">
+                                              {giorniScoperti.map((giorno) => {
+                                                const g = giornaliere.get(`${r.userId}|${giorno}`);
+                                                const stato = g?.stato ?? 'NON_ASSICURATO';
+                                                const quando = etichettaGiorno(giorno);
+                                                return (
+                                                  <span
+                                                    key={giorno}
+                                                    className="flex items-center gap-1.5"
+                                                  >
+                                                    <Badge tono={TONO_ASSICURAZIONE[stato]}>
+                                                      {piuGiorni ? `${quando} · ` : ''}
+                                                      {ETICHETTA_ASSICURAZIONE[stato]}
+                                                      {g?.codice ? ` · ${g.codice}` : ''}
+                                                    </Badge>
+                                                    {copribile && stato !== 'ASSICURATO' && (
+                                                      <BottoneModale
+                                                        etichetta={
+                                                          piuGiorni
+                                                            ? `Assicura ${quando}`
+                                                            : 'Assicura'
+                                                        }
+                                                        icona="tessera"
+                                                        titolo={`Giornaliera per ${nomeDi(r.user)} · ${quando}`}
+                                                        className="btn-ghost btn-sm"
+                                                      >
+                                                        <FormGiornaliera
+                                                          userId={r.userId}
+                                                          eventId={evento.id}
+                                                          nome={nomeDi(r.user)}
+                                                          giorno={giorno}
+                                                        />
+                                                      </BottoneModale>
+                                                    )}
+                                                  </span>
+                                                );
+                                              })}
                                             </span>
                                           );
-                                        })}
-                                      </span>
-                                    );
-                                  })()}
-                              </div>
-                            </div>
-                            {/* Fatto l'appello la riga si congela: di quella
+                                        })()}
+                                    </div>
+                                  </div>
+                                  {/* Fatto l'appello la riga si congela: di quella
                                 persona non si dice più «forse viene», si dice
                                 se c'era. Togliere il cestino non è nascondere
                                 un comando, è dire che quel gesto non ha più
                                 senso — cancellarla cancellerebbe una presenza
                                 registrata, cioè un pezzo di storia della
                                 giornata. */}
-                            {tl && r.presente === null && (
-                              <div className="-mr-1 -mt-0.5 shrink-0">
-                                <BottoneElimina
-                                  azione={rimuoviPartecipante}
-                                  valori={{ rsvpId: r.id }}
-                                  conferma={`Rimuovere ${r.user.nome} dall’attività?`}
-                                  etichetta={`Rimuovi ${nomeDi(r.user)} dall’attività`}
-                                />
-                              </div>
-                            )}
-                            </div>
+                                  {tl && r.presente === null && (
+                                    <div className="-mr-1 -mt-0.5 shrink-0">
+                                      <BottoneElimina
+                                        azione={rimuoviPartecipante}
+                                        valori={{ rsvpId: r.id }}
+                                        conferma={`Rimuovere ${r.user.nome} dall’attività?`}
+                                        etichetta={`Rimuovi ${nomeDi(r.user)} dall’attività`}
+                                      />
+                                    </div>
+                                  )}
+                                </div>
 
-                            {/* Sotto, allineato a destra, quello che si fa: la
+                                {/* Sotto, allineato a destra, quello che si fa: la
                                 nota e lo stato su un piano, lo schieramento — che
                                 si tocca e ritocca finché la formazione non torna
                                 — su quello dopo. Il cestino non è qui ma in alto,
                                 lontano dal pollice che schiera. */}
-                            <div className="piede flex-col items-end">
-                            <div className="flex w-full flex-wrap items-center justify-end gap-2">
-                            {/* Da dove viene questa riga, e di quando è.
+                                <div className="piede flex-col items-end">
+                                  <div className="flex w-full flex-wrap items-center justify-end gap-2">
+                                    {/* Da dove viene questa riga, e di quando è.
                                 «Ha risposto il 18 set, 14:32» è la domanda che
                                 si fa chi organizza il sabato sera: uno che ha
                                 detto «ci sono» a luglio e non si è più fatto
@@ -2382,73 +2439,80 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                                 La data è sempre quella dell'ultima volta che ha
                                 toccato la risposta — se l'ha cambiata, è quando
                                 l'ha cambiata. */}
-                            {/* Toccandola si apre lo storico: ogni volta che
+                                    {/* Toccandola si apre lo storico: ogni volta che
                                 ha cambiato idea (o la nota), e quando. Chi ha
                                 detto «ci sono», poi «forse», poi di nuovo «ci
                                 sono» la sera prima è un'altra storia da chi ha
                                 risposto una volta sola. */}
-                            <StoricoRisposte
-                              voci={storico.get(r.userId) ?? []}
-                              riassunto={
-                                r.presente !== null ? null : aggiuntoDalloStaff(r) ? (
-                                  <>
-                                    aggiunto dallo staff ·{' '}
-                                    <span className="num">{fmtDateTime(r.respondedAt)}</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    ha risposto il{' '}
-                                    <span className="num">{fmtDateTime(r.respondedAt)}</span>
-                                  </>
-                                )
-                              }
-                            />
+                                    <StoricoRisposte
+                                      voci={storico.get(r.userId) ?? []}
+                                      riassunto={
+                                        r.presente !== null ? null : aggiuntoDalloStaff(r) ? (
+                                          <>
+                                            aggiunto dallo staff ·{' '}
+                                            <span className="num">
+                                              {fmtDateTime(r.respondedAt)}
+                                            </span>
+                                          </>
+                                        ) : (
+                                          <>
+                                            ha risposto il{' '}
+                                            <span className="num">
+                                              {fmtDateTime(r.respondedAt)}
+                                            </span>
+                                          </>
+                                        )
+                                      }
+                                    />
 
-                            {/* Nota al volo su questa persona in questa attività.
+                                    {/* Nota al volo su questa persona in questa attività.
                                 Nasce già legata a tutte e due: è il momento in cui
                                 ci si ricorda cos'è successo, e chiederlo dopo dalla
                                 scheda vuol dire riscrivere anche dov'era. */}
-                            {scrivoNote &&
-                              (() => {
-                                const sue = notePerPersona(r.user.id);
-                                return (
-                                  <BottoneModale
-                                    /* il numero sul pulsante dice se su questa
+                                    {scrivoNote &&
+                                      (() => {
+                                        const sue = notePerPersona(r.user.id);
+                                        return (
+                                          <BottoneModale
+                                            /* il numero sul pulsante dice se su questa
                                        persona c'è già qualcosa da rileggere,
                                        senza doverlo aprire per scoprirlo */
-                                    etichetta={sue.length ? `Nota · ${sue.length}` : 'Nota'}
-                                    icona="bozza"
-                                    titolo={`Nota su ${nomeDi(r.user)}`}
-                                    className="btn-ghost btn-sm"
-                                    larga
-                                  >
-                                    <FormNota
-                                      persone={persone}
-                                      userId={r.user.id}
-                                      eventId={evento.id}
-                                      precedenti={sue}
-                                    />
-                                  </BottoneModale>
-                                );
-                              })()}
+                                            etichetta={sue.length ? `Nota · ${sue.length}` : 'Nota'}
+                                            icona="bozza"
+                                            titolo={`Nota su ${nomeDi(r.user)}`}
+                                            className="btn-ghost btn-sm"
+                                            larga
+                                          >
+                                            <FormNota
+                                              persone={persone}
+                                              userId={r.user.id}
+                                              eventId={evento.id}
+                                              precedenti={sue}
+                                            />
+                                          </BottoneModale>
+                                        );
+                                      })()}
 
-                            {/* La risposta non si ripete sulla card: la dice già il
+                                    {/* La risposta non si ripete sulla card: la dice già il
                                 gruppo in cui sta — «Presenti», «Forse», «Non ci
                                 sono» — e un «Presente» sotto il titolo «Presenti»
                                 è solo una parola in più da leggere. Resta il
                                 verdetto dell'appello, che invece è un'informazione
                                 nuova: c'era davvero, o no. */}
-                            {r.presente !== null && (
-                              <Badge tono={statoDiFatto(r).tono}>{statoDiFatto(r).testo}</Badge>
-                            )}
+                                    {r.presente !== null && (
+                                      <Badge tono={statoDiFatto(r).tono}>
+                                        {statoDiFatto(r).testo}
+                                      </Badge>
+                                    )}
+                                  </div>
 
-                            </div>
-
-                            {/* lo schieramento, su una riga sua */}
-                            {r.presente === null && tl && schieraQuesta && r.status === 'PRESENTE' && (
-                              <div className="flex flex-wrap items-center justify-end gap-1">
-
-                                {/* Chi è dentro si può scambiare con una riserva:
+                                  {/* lo schieramento, su una riga sua */}
+                                  {r.presente === null &&
+                                    tl &&
+                                    schieraQuesta &&
+                                    r.status === 'PRESENTE' && (
+                                      <div className="flex flex-wrap items-center justify-end gap-1">
+                                        {/* Chi è dentro si può scambiare con una riserva:
 
                                     uno si fa male il giorno prima e la formazione
 
@@ -2458,140 +2522,84 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
 
                                     club l'ha incassata. */}
 
-                                {(r.assegnazione === 'TITOLARE' ||
-
-                                  r.assegnazione === 'CONVOCATO') &&
-
-                                  riserve.length > 0 && (
-
-                                    <BottoneModale
-
-                                      etichetta="Sostituisci"
-
-                                      icona="squadra"
-
-                                      titolo={`Chi entra al posto di ${nomeDi(r.user)}?`}
-
-                                      className="rounded border border-line px-2 py-1 text-[11px] text-muted hover:border-nvgdim hover:text-ink"
-
-                                    >
-
-                                      <div className="space-y-2">
-
-                                        {riserve.map((s) => (
-
-                                          <div
-
-                                            key={s.id}
-
-                                            className="flex items-center justify-between gap-3 rounded-lg border border-line bg-surface px-3 py-2"
-
-                                          >
-
-                                            <span className="min-w-0 break-words text-sm">
-
-                                              {nomeDi(s.user)}
-
-                                            </span>
-
-                                            <AzioneBottone
-
-                                              azione={scambiaTitolare}
-
-                                              valori={{ rsvpId: r.id, conRsvpId: s.id }}
-
+                                        {(r.assegnazione === 'TITOLARE' ||
+                                          r.assegnazione === 'CONVOCATO') &&
+                                          riserve.length > 0 && (
+                                            <BottoneModale
+                                              etichetta="Sostituisci"
                                               icona="squadra"
-
-                                              className="btn-primary btn-sm"
-
+                                              titolo={`Chi entra al posto di ${nomeDi(r.user)}?`}
+                                              className="rounded border border-line px-2 py-1 text-[11px] text-muted hover:border-nvgdim hover:text-ink"
                                             >
+                                              <div className="space-y-2">
+                                                {riserve.map((s) => (
+                                                  <div
+                                                    key={s.id}
+                                                    className="flex items-center justify-between gap-3 rounded-lg border border-line bg-surface px-3 py-2"
+                                                  >
+                                                    <span className="min-w-0 break-words text-sm">
+                                                      {nomeDi(s.user)}
+                                                    </span>
 
-                                              Fai entrare
+                                                    <AzioneBottone
+                                                      azione={scambiaTitolare}
+                                                      valori={{ rsvpId: r.id, conRsvpId: s.id }}
+                                                      icona="squadra"
+                                                      className="btn-primary btn-sm"
+                                                    >
+                                                      Fai entrare
+                                                    </AzioneBottone>
+                                                  </div>
+                                                ))}
+                                              </div>
+                                            </BottoneModale>
+                                          )}
 
-                                            </AzioneBottone>
-
-                                          </div>
-
+                                        {(
+                                          ['TITOLARE', 'TOC', 'RISERVA', 'NON_ASSEGNATO'] as const
+                                        ).map((a) => (
+                                          <AzioneBottone
+                                            key={a}
+                                            azione={schiera}
+                                            valori={{ rsvpId: r.id, assegnazione: a }}
+                                            className={`rounded border px-2 py-1 text-[11px] transition-colors ${
+                                              r.assegnazione === a ||
+                                              (a === 'TITOLARE' && r.assegnazione === 'CONVOCATO')
+                                                ? a === 'TITOLARE'
+                                                  ? 'border-nvg bg-nvg/15 text-nvg'
+                                                  : a === 'TOC'
+                                                    ? 'border-info bg-info/15 text-info'
+                                                    : a === 'RISERVA'
+                                                      ? 'border-warn bg-warn/15 text-warn'
+                                                      : 'border-line bg-surface2 text-muted'
+                                                : 'border-line text-muted hover:border-nvgdim'
+                                            }`}
+                                          >
+                                            {a === 'NON_ASSEGNATO'
+                                              ? '—'
+                                              : a === 'TITOLARE' && r.assegnazione === 'CONVOCATO'
+                                                ? 'Convocato'
+                                                : etichettaAssegnazione[a]}
+                                          </AzioneBottone>
                                         ))}
-
                                       </div>
-
-                                    </BottoneModale>
-
-                                  )}
-
-
-                                {(['TITOLARE', 'TOC', 'RISERVA', 'NON_ASSEGNATO'] as const).map((a) => (
-
-                                  <AzioneBottone
-
-                                    key={a}
-
-                                    azione={schiera}
-
-                                    valori={{ rsvpId: r.id, assegnazione: a }}
-
-                                    className={`rounded border px-2 py-1 text-[11px] transition-colors ${
-
-                                      r.assegnazione === a ||
-
-                                      (a === 'TITOLARE' && r.assegnazione === 'CONVOCATO')
-
-                                        ? a === 'TITOLARE'
-
-                                          ? 'border-nvg bg-nvg/15 text-nvg'
-
-                                          : a === 'TOC'
-
-                                            ? 'border-info bg-info/15 text-info'
-
-                                            : a === 'RISERVA'
-
-                                              ? 'border-warn bg-warn/15 text-warn'
-
-                                              : 'border-line bg-surface2 text-muted'
-
-                                        : 'border-line text-muted hover:border-nvgdim'
-
-                                    }`}
-
-                                  >
-
-                                    {a === 'NON_ASSEGNATO'
-
-                                      ? '—'
-
-                                      : a === 'TITOLARE' && r.assegnazione === 'CONVOCATO'
-
-                                        ? 'Convocato'
-
-                                        : etichettaAssegnazione[a]}
-
-                                  </AzioneBottone>
-
-                                ))}
-
+                                    )}
+                                </div>
                               </div>
-
-                            )}
-                            </div>
+                            ))}
                           </div>
-                        ))}
-                      </div>
-                    </div>
-                  ),
+                        </div>
+                      ),
+                    )}
+                  </div>
                 )}
               </div>
-            )}
-          </div>
-          </Ripiegabile>
+            </Ripiegabile>
           )}
 
           {/* ------------------------------------------------ debriefing */}
           {/* letto qui è letto: il testo è tutto in pagina */}
-          {evento.debriefing?.pubblicato && (
-            <SegnaDebriefingLetti ids={[evento.debriefing.id]} />
-          )}
+          {evento.debriefing?.pubblicato && <SegnaDebriefingLetti ids={[evento.debriefing.id]} />}
           <Debriefing
             eventId={evento.id}
             debriefing={evento.debriefing}
@@ -2605,17 +2613,17 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
               commentare una cosa che non esiste ancora è solo un invito a
               parlare da soli. */}
           {!bozza && (
-          <Social
-            eventId={evento.id}
-            commenti={commenti as Commento[]}
-            miPiace={miPiace.map((m) => ({
-              nome: comeChiamare(m.utente, { incarico: false, diSquadra: true }).nome,
-            }))}
-            mioMiPiace={mioMiPiace != null}
-            ioSono={me.id}
-            chiSono={comeChiamare(me, { incarico: false, diSquadra: true }).nome}
-            puoModerare={puo(me, 'chat.modera')}
-          />
+            <Social
+              eventId={evento.id}
+              commenti={commenti as Commento[]}
+              miPiace={miPiace.map((m) => ({
+                nome: comeChiamare(m.utente, { incarico: false, diSquadra: true }).nome,
+              }))}
+              mioMiPiace={mioMiPiace != null}
+              ioSono={me.id}
+              chiSono={comeChiamare(me, { incarico: false, diSquadra: true }).nome}
+              puoModerare={puo(me, 'chat.modera')}
+            />
           )}
 
           {/* ------------------------------------------------ note private */}
@@ -2700,175 +2708,177 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
               o non c'eri — è scritto sulla riga dei partecipanti, ed è un fatto,
               non una scelta ancora da fare. */}
           {!conclusa && (
-          <div className="card">
-            <p className="titolo-sezione mb-3">
-              {schieraQuesta ? 'La tua disponibilità' : 'La tua adesione'}
-            </p>
-
-            {fuoriDalLibro ? (
-              <p className="text-sm text-muted">
-                A questa non ti segni: non sei nel <strong className="text-ink">libro atleti</strong>,
-                e il libro è chi scende in campo. Resti del club come tutti gli altri — se è un
-                errore, l’admin ti dà il ruolo atleta e da lì ti segni come chiunque.
+            <div className="card">
+              <p className="titolo-sezione mb-3">
+                {schieraQuesta ? 'La tua disponibilità' : 'La tua adesione'}
               </p>
-            ) : !certificatoOk ? (
-              <div className="space-y-3">
-                <div className="rounded-md border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger">
-                  Non puoi segnarti: il certificato medico manca o non è più valido.
+
+              {fuoriDalLibro ? (
+                <p className="text-sm text-muted">
+                  A questa non ti segni: non sei nel{' '}
+                  <strong className="text-ink">libro atleti</strong>, e il libro è chi scende in
+                  campo. Resti del club come tutti gli altri — se è un errore, l’admin ti dà il
+                  ruolo atleta e da lì ti segni come chiunque.
+                </p>
+              ) : !certificatoOk ? (
+                <div className="space-y-3">
+                  <div className="rounded-md border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger">
+                    Non puoi segnarti: il certificato medico manca o non è più valido.
+                  </div>
+                  <Link href="/certificati" className="btn-primary w-full btn-sm">
+                    Carica il certificato
+                  </Link>
                 </div>
-                <Link href="/certificati" className="btn-primary w-full btn-sm">
-                  Carica il certificato
-                </Link>
-              </div>
-            ) : chiuso && evento.status === 'RILASCIATA' ? (
-              // attiva, ma non ci si segna più: il badge al posto dei pulsanti,
-              // e sotto quello che avevi risposto, se l'avevi fatto
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <BadgeIscrizioniChiuse />
-                  {mio && (
-                    <span className="text-sm text-muted">
-                      Avevi risposto:{' '}
-                      <Badge tono={tonoRsvp[mio.status]}>{etichettaRisposta[mio.status]}</Badge>
-                    </span>
+              ) : chiuso && evento.status === 'RILASCIATA' ? (
+                // attiva, ma non ci si segna più: il badge al posto dei pulsanti,
+                // e sotto quello che avevi risposto, se l'avevi fatto
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <BadgeIscrizioniChiuse />
+                    {mio && (
+                      <span className="text-sm text-muted">
+                        Avevi risposto:{' '}
+                        <Badge tono={tonoRsvp[mio.status]}>{etichettaRisposta[mio.status]}</Badge>
+                      </span>
+                    )}
+                  </div>
+                  {/* segnarsi no, ma dire che non si viene sì */}
+                  {mio?.status !== 'ASSENTE' && (
+                    <>
+                      <p className="text-xs text-muted">
+                        Non ti puoi più segnare, ma se hai un contrattempo puoi ancora dire che non
+                        ci sei.
+                      </p>
+                      <AdesioneEvento
+                        eventId={evento.id}
+                        scelta={mio?.status ?? null}
+                        nota={mio?.note ?? null}
+                        pieno={pieno}
+                        soloNo
+                      />
+                    </>
                   )}
                 </div>
-                {/* segnarsi no, ma dire che non si viene sì */}
-                {mio?.status !== 'ASSENTE' && (
-                  <>
-                    <p className="text-xs text-muted">
-                      Non ti puoi più segnare, ma se hai un contrattempo puoi ancora dire che non
-                      ci sei.
-                    </p>
-                    <AdesioneEvento
-                      eventId={evento.id}
-                      scelta={mio?.status ?? null}
-                      nota={mio?.note ?? null}
-                      pieno={pieno}
-                      soloNo
-                    />
-                  </>
-                )}
-              </div>
-            ) : chiuso ? (
-              <p className="text-sm text-muted">
-                {bozza
-                  ? 'Attività in bozza: non è ancora stata rilasciata.'
-                  : evento.status === 'ANNULLATA'
-                    ? evento.motivoAnnullamento
-                      ? `Attività annullata: ${evento.motivoAnnullamento}`
-                      : 'Attività annullata.'
-                    : 'Le adesioni sono chiuse.'}
-              </p>
-            ) : (
-              <>
-                {mioCertScade && (
-                  <div className="mb-3 rounded-md border border-warn/40 bg-warn/10 px-3 py-2.5 text-sm text-warn">
-                    Il tuo certificato medico scade
-                    {mioCertScade instanceof Date ? ` il ${fmtDate(mioCertScade)}` : ''}, prima
-                    di questa attività. Puoi segnarti, ma senza rinnovarlo quel giorno non
-                    potrai partecipare.{' '}
-                    <Link href="/certificati" className="underline">
-                      Carica il nuovo
-                    </Link>
-                  </div>
-                )}
-                {mioRipiego && (
-                  <div className="mb-3 rounded-md border border-info/40 bg-info/10 px-3 py-2.5 text-sm text-info">
-                    Il tuo certificato medico non copre questa attività: puoi partecipare con la
-                    polizza giornaliera
-                    {ripiego ? ` (${fmtEuro(ripiego)})` : ''}, che si aggiunge alla quota. Ti
-                    assicuriamo quando l’hai pagata o hai segnalato il pagamento.{' '}
-                    <Link href="/certificati" className="underline">
-                      Oppure carica il certificato
-                    </Link>
-                  </div>
-                )}
-                <AdesioneEvento
-                  eventId={evento.id}
-                  scelta={mio?.status ?? null}
-                  nota={mio?.note ?? null}
-                  pieno={pieno}
-                  kit={kitMio}
-                />
-                {schieraQuesta && (
-                  <p className="mt-3 text-xs text-muted">
-                    {mio?.assegnazione && mio.assegnazione !== 'NON_ASSEGNATO' ? (
-                      <span className="text-nvg">
-                        Il TL ti ha schierato come {umanizza(mio.assegnazione).toLowerCase()}.
-                      </span>
-                    ) : (
-                      'Qui dichiari la disponibilità: alla gara partecipa chi il TL schiera come titolare.'
-                    )}
-                  </p>
-                )}
-
-                {mioCosto > 0 &&
-                  mio?.status !== 'PRESENTE' &&
-                  miaQuota &&
-                  Number(miaQuota.pagato) > 0 && (
-                    <div className="mt-3 space-y-2 rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-warn">
-                      <p>
-                        Hai versato {fmtEuro(Number(miaQuota.pagato))} per questa attività e non
-                        partecipi più.
-                      </p>
-                      {miaQuota.rimborso ? (
-                        <p className="text-nvg">
-                          Rimborso già richiesto: la segreteria lo erogherà.
-                        </p>
+              ) : chiuso ? (
+                <p className="text-sm text-muted">
+                  {bozza
+                    ? 'Attività in bozza: non è ancora stata rilasciata.'
+                    : evento.status === 'ANNULLATA'
+                      ? evento.motivoAnnullamento
+                        ? `Attività annullata: ${evento.motivoAnnullamento}`
+                        : 'Attività annullata.'
+                      : 'Le adesioni sono chiuse.'}
+                </p>
+              ) : (
+                <>
+                  {mioCertScade && (
+                    <div className="mb-3 rounded-md border border-warn/40 bg-warn/10 px-3 py-2.5 text-sm text-warn">
+                      Il tuo certificato medico scade
+                      {mioCertScade instanceof Date ? ` il ${fmtDate(mioCertScade)}` : ''}, prima di
+                      questa attività. Puoi segnarti, ma senza rinnovarlo quel giorno non potrai
+                      partecipare.{' '}
+                      <Link href="/certificati" className="underline">
+                        Carica il nuovo
+                      </Link>
+                    </div>
+                  )}
+                  {mioRipiego && (
+                    <div className="mb-3 rounded-md border border-info/40 bg-info/10 px-3 py-2.5 text-sm text-info">
+                      Il tuo certificato medico non copre questa attività: puoi partecipare con la
+                      polizza giornaliera
+                      {ripiego ? ` (${fmtEuro(ripiego)})` : ''}, che si aggiunge alla quota. Ti
+                      assicuriamo quando l’hai pagata o hai segnalato il pagamento.{' '}
+                      <Link href="/certificati" className="underline">
+                        Oppure carica il certificato
+                      </Link>
+                    </div>
+                  )}
+                  <AdesioneEvento
+                    eventId={evento.id}
+                    scelta={mio?.status ?? null}
+                    nota={mio?.note ?? null}
+                    pieno={pieno}
+                    kit={kitMio}
+                  />
+                  {schieraQuesta && (
+                    <p className="mt-3 text-xs text-muted">
+                      {mio?.assegnazione && mio.assegnazione !== 'NON_ASSEGNATO' ? (
+                        <span className="text-nvg">
+                          Il TL ti ha schierato come {umanizza(mio.assegnazione).toLowerCase()}.
+                        </span>
                       ) : (
-                        <AzioneBottone
-                          azione={chiediRimborso}
-                          valori={{ id: miaQuota.id }}
-                          icona="incassa"
-                          className="btn-ghost btn-sm"
-                        >
-                          Chiedi il rimborso
-                        </AzioneBottone>
+                        'Qui dichiari la disponibilità: alla gara partecipa chi il TL schiera come titolare.'
+                      )}
+                    </p>
+                  )}
+
+                  {mioCosto > 0 &&
+                    mio?.status !== 'PRESENTE' &&
+                    miaQuota &&
+                    Number(miaQuota.pagato) > 0 && (
+                      <div className="mt-3 space-y-2 rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-warn">
+                        <p>
+                          Hai versato {fmtEuro(Number(miaQuota.pagato))} per questa attività e non
+                          partecipi più.
+                        </p>
+                        {miaQuota.rimborso ? (
+                          <p className="text-nvg">
+                            Rimborso già richiesto: la segreteria lo erogherà.
+                          </p>
+                        ) : (
+                          <AzioneBottone
+                            azione={chiediRimborso}
+                            valori={{ id: miaQuota.id }}
+                            icona="incassa"
+                            className="btn-ghost btn-sm"
+                          >
+                            Chiedi il rimborso
+                          </AzioneBottone>
+                        )}
+                      </div>
+                    )}
+
+                  {mioTotale > 0 && mio?.status === 'PRESENTE' && (
+                    <div
+                      className={`mt-3 rounded-md border px-3 py-2 text-xs ${
+                        mieSaldate
+                          ? 'border-nvg/40 bg-nvg/10 text-nvg'
+                          : 'border-warn/40 bg-warn/10 text-warn'
+                      }`}
+                    >
+                      {mieSaldate ? (
+                        <>
+                          {mieQuote.length > 1
+                            ? 'Quote saldate'
+                            : `Quota di ${fmtEuro(mioTotale)} saldata`}
+                          : il posto è confermato.
+                        </>
+                      ) : (
+                        <>
+                          {schieraQuesta ? 'La disponibilità vale' : 'Il posto è confermato'} al
+                          saldo
+                          {mieAltreVoci.length > 0 ? ' di tutte le quote' : ' della quota'} (
+                          {fmtEuro(mioTotale)}).{' '}
+                          {/* le altre casse non passano dalla segreteria: si pagano
+                            a chi le tiene, e conviene dirlo qui */}
+                          {mieQuote
+                            .filter((q) => q.cassaId && !quotaChiusa(q.status))
+                            .map((q) => (
+                              <span key={q.id} className="block">
+                                {fmtEuro(Number(q.importo) - Number(q.pagato))} da pagare a{' '}
+                                {q.cassa?.nome}.
+                              </span>
+                            ))}
+                          <Link href="/pagamenti" className="underline underline-offset-2">
+                            Vai ai pagamenti
+                          </Link>
+                        </>
                       )}
                     </div>
                   )}
-
-                {mioTotale > 0 && mio?.status === 'PRESENTE' && (
-                  <div
-                    className={`mt-3 rounded-md border px-3 py-2 text-xs ${
-                      mieSaldate
-                        ? 'border-nvg/40 bg-nvg/10 text-nvg'
-                        : 'border-warn/40 bg-warn/10 text-warn'
-                    }`}
-                  >
-                    {mieSaldate ? (
-                      <>
-                        {mieQuote.length > 1
-                          ? 'Quote saldate'
-                          : `Quota di ${fmtEuro(mioTotale)} saldata`}
-                        : il posto è confermato.
-                      </>
-                    ) : (
-                      <>
-                        {schieraQuesta ? 'La disponibilità vale' : 'Il posto è confermato'} al saldo
-                        {mieAltreVoci.length > 0 ? ' di tutte le quote' : ' della quota'} (
-                        {fmtEuro(mioTotale)}).{' '}
-                        {/* le altre casse non passano dalla segreteria: si pagano
-                            a chi le tiene, e conviene dirlo qui */}
-                        {mieQuote
-                          .filter((q) => q.cassaId && !quotaChiusa(q.status))
-                          .map((q) => (
-                            <span key={q.id} className="block">
-                              {fmtEuro(Number(q.importo) - Number(q.pagato))} da pagare a{' '}
-                              {q.cassa?.nome}.
-                            </span>
-                          ))}
-                        <Link href="/pagamenti" className="underline underline-offset-2">
-                          Vai ai pagamenti
-                        </Link>
-                      </>
-                    )}
-                  </div>
-                )}
-              </>
-            )}
-          </div>
+                </>
+              )}
+            </div>
           )}
 
           {/* l'appello si fa dal ritrovo in poi, e resta finché non lo si
@@ -2964,23 +2974,21 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                             Senza certificato · non possono partecipare
                           </p>
                           <div className="mt-2 space-y-2">
-                            {daAppello
-                              .filter(bloccato)
-                              .map((r) => {
-                                const scade = scadenzaDi(r);
-                                return (
-                                  <div key={r.id} className="text-sm">
-                                    <span className="block break-words font-medium">
-                                      {nomeDi(r.user)}
-                                    </span>
-                                    <span className="block text-xs text-danger">
-                                      {certificatoPer(r) === 'scade' && scade
-                                        ? `Il certificato scade il ${fmtDate(scade)}: non copre l’attività.`
-                                        : 'Certificato medico mancante o scaduto.'}
-                                    </span>
-                                  </div>
-                                );
-                              })}
+                            {daAppello.filter(bloccato).map((r) => {
+                              const scade = scadenzaDi(r);
+                              return (
+                                <div key={r.id} className="text-sm">
+                                  <span className="block break-words font-medium">
+                                    {nomeDi(r.user)}
+                                  </span>
+                                  <span className="block text-xs text-danger">
+                                    {certificatoPer(r) === 'scade' && scade
+                                      ? `Il certificato scade il ${fmtDate(scade)}: non copre l’attività.`
+                                      : 'Certificato medico mancante o scaduto.'}
+                                  </span>
+                                </div>
+                              );
+                            })}
                           </div>
                         </div>
                       )}
@@ -3014,10 +3022,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                             // spunta l'elenco
                             titolo: 'TOC · sala controllo',
                             righe: daAppello.filter(
-                              (r) =>
-                                r.assegnazione === 'TOC' &&
-                                !scoperto(r) &&
-                                !bloccato(r),
+                              (r) => r.assegnazione === 'TOC' && !scoperto(r) && !bloccato(r),
                             ),
                           },
                         ]
@@ -3029,10 +3034,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                               </p>
                               <div className="space-y-1.5">
                                 {g.righe.map((r) => (
-                                  <label
-                                    key={r.id}
-                                    className="flex items-center gap-2 text-sm"
-                                  >
+                                  <label key={r.id} className="flex items-center gap-2 text-sm">
                                     <input
                                       type="checkbox"
                                       name="presenti"
@@ -3071,13 +3073,10 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                   )}
                 </FormAzione>
               </div>
-
             </>
           )}
-
         </div>
       </div>
-
     </>
   );
 }

@@ -114,6 +114,15 @@ export const CATALOGO: Area[] = [
             preset: [A, TL],
           },
           {
+            chiave: 'calendario.storico',
+            titolo: 'Vedere lo storico delle risposte',
+            spiega:
+              'Sotto «ha risposto il …», ogni cambio di risposta (ci sono, forse, non ci sono, la nota) e quando.',
+            ambito: 'le attività di cui è referente',
+            preset: [A],
+            presetProprie: [AM, SE, TL, MO, AT],
+          },
+          {
             chiave: 'calendario.appello',
             titolo: 'Fare l’appello',
             ambito: 'le attività di cui è referente',

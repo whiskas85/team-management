@@ -350,7 +350,11 @@ export { soloAtleti } from './ruoli';
 export const tieneInMano = (
   me: { id: string; permessi: readonly string[] },
   referenti: { userId: string }[],
-  chiave: 'calendario.appello' | 'calendario.allegati' | 'calendario.condividi',
+  chiave:
+    | 'calendario.appello'
+    | 'calendario.allegati'
+    | 'calendario.condividi'
+    | 'calendario.storico',
 ) => puoSu(me, chiave, referenti.some((r) => r.userId === me.id));
 
 /**

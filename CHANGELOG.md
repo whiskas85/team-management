@@ -5,6 +5,17 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.74.3 — 26 novembre 2026
+
+### Migliorato
+
+- **Lo storico delle risposte lo vedono solo l'admin e i referenti
+  dell'attività.** Agli altri resta la riga «ha risposto il …», senza niente
+  da aprire. È un'azione nuova del catalogo, «Vedere lo storico delle
+  risposte» (Calendario): sempre per l'admin, «sulle proprie» (le attività di
+  cui si è referenti) per i ruoli di fabbrica. Da Ruoli la si può dare o
+  togliere come le altre.
+
 ## 3.74.2 — 26 novembre 2026
 
 ### Migliorato
