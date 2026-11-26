@@ -5,6 +5,16 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.75.2 — 26 novembre 2026
+
+### Corretto
+
+- **Visite alla demo: «si è presentato» ed «è entrato» non si perdono più.**
+  La demo li mandava al gestionale vero senza aspettare la risposta, proprio
+  mentre cambiava pagina: in produzione arrivavano solo le aperture del link,
+  e nessun nome né ingresso. Adesso li manda e aspetta la conferma (al più
+  qualche secondo); se non arriva, lo scrive nel registro della demo.
+
 ## 3.75.1 — 26 novembre 2026
 
 ### Migliorato

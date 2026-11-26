@@ -144,13 +144,22 @@ export async function segnalaVisita(
       dispositivo: dispositivo(ua),
       provenienza,
     });
-    // senza await: chi entra non aspetta il gestionale vero
-    void fetch(new URL('/api/demo/visita', dove), {
+    const invio = fetch(new URL('/api/demo/visita', dove), {
       method: 'POST',
       headers: { authorization: `Bearer ${chiave}`, 'content-type': 'application/json' },
       body: corpo,
-      signal: AbortSignal.timeout(5000),
-    }).catch(() => {});
+      signal: AbortSignal.timeout(4000),
+      cache: 'no-store',
+    })
+      .then((r) => {
+        if (!r.ok) console.error(`[demo] visita ${cosa} non registrata: ${r.status}`);
+      })
+      .catch((e) => console.error(`[demo] visita ${cosa} non partita:`, e?.message ?? e));
+    // l'apertura parte mentre la pagina si disegna, e non la si fa aspettare.
+    // Presentarsi ed entrare finiscono con un salto a un'altra pagina: lì si
+    // aspetta la risposta (al più 4 secondi), perché una richiesta lasciata a
+    // metà mentre la demo cambia pagina si poteva perdere
+    if (cosa !== 'APERTO') await invio;
   } catch {
     // una visita persa non è un guasto
   }
