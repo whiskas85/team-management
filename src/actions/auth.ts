@@ -1,6 +1,6 @@
 'use server';
 
-import { segnalaVisita } from '@/lib/demo-visite';
+import { leggiOspite, segnalaVisita } from '@/lib/demo-visite';
 import { redirect } from 'next/navigation';
 import { prisma } from '@/lib/db';
 import { CALLSIGN_PRESO, callsignOccupato } from '@/lib/callsign';
@@ -143,6 +143,10 @@ export async function accessoDebug(_prev: StatoForm, fd: FormData): Promise<Stat
   if (inDemo) {
     const f = FIGURE_DEMO.find((x) => x.email === email);
     if (!f) return { errore: 'Personaggio sconosciuto.' };
+    // prima ci si presenta (il modulo sopra i personaggi)
+    if (!(await leggiOspite())) {
+      return { errore: 'Prima presentati: nome, cognome, telefono ed email.' };
+    }
     const id = await ripristinaFigura(f);
     await createSession(id, false);
     // lo si racconta al gestionale vero: la demo stanotte si svuota

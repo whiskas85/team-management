@@ -16,10 +16,11 @@ export const dynamic = 'force-dynamic';
  *
  * Una persona che ricarica la pagina di accesso non è una visita in più: le
  * aperture dello stesso visitatore nella stessa ora non si ripetono. La
- * notifica parte alla prima traccia di un visitatore, e di nuovo quando entra
- * davvero con un personaggio la prima volta: «ha aperto il link» e «ci sta
- * giocando» sono due notizie diverse. La notifica arriva solo a chi vende il
- * gestionale (l'account con l'email CONTATTO_SVILUPPATORE).
+ * notifica parte alla prima traccia di un visitatore, quando si presenta (nome
+ * e contatti, che arrivano poi con ogni visita) e quando entra con un
+ * personaggio la prima volta: con lo stesso tag, sul telefono l'ultima prende
+ * il posto della precedente. Arriva solo a chi vende il gestionale (l'account
+ * con l'email CONTATTO_SVILUPPATORE).
  */
 
 const impronta = (s: string) => createHash('sha256').update(s).digest();
@@ -40,7 +41,10 @@ export async function POST(req: Request) {
   if (!autorizzata(req)) return new NextResponse(null, { status: 401 });
 
   const corpo = (await req.json().catch(() => null)) as Record<string, unknown> | null;
-  const cosa = corpo?.cosa === 'ENTRATO' ? 'ENTRATO' : corpo?.cosa === 'APERTO' ? 'APERTO' : null;
+  const cosa =
+    corpo?.cosa === 'ENTRATO' || corpo?.cosa === 'APERTO' || corpo?.cosa === 'PRESENTATO'
+      ? corpo.cosa
+      : null;
   const visitatore = testo(corpo?.visitatore, 32);
   if (!cosa || !visitatore || !/^[0-9a-f]+$/.test(visitatore)) {
     return NextResponse.json({ errore: 'visita non valida' }, { status: 400 });
@@ -61,6 +65,14 @@ export async function POST(req: Request) {
   }
 
   const dispositivo = testo(corpo?.dispositivo, 80);
+  // chi è, come l'ha scritto lui nel modulo «Presentati» della demo
+  const contatto = {
+    nome: testo(corpo?.nome, 60),
+    cognome: testo(corpo?.cognome, 60),
+    telefono: testo(corpo?.telefono, 30),
+    email: testo(corpo?.email, 120)?.toLowerCase() ?? null,
+    squadra: testo(corpo?.squadra, 80),
+  };
   await prisma.visitaDemo.create({
     data: {
       visitatore,
@@ -68,6 +80,7 @@ export async function POST(req: Request) {
       figura,
       dispositivo,
       provenienza: testo(corpo?.provenienza, 100),
+      ...contatto,
     },
   });
 
@@ -80,7 +93,7 @@ export async function POST(req: Request) {
 
   const prima = precedenti.length === 0;
   const primoIngresso = cosa === 'ENTRATO' && !precedenti.some((p) => p.cosa === 'ENTRATO');
-  if (prima || primoIngresso) {
+  if (prima || primoIngresso || cosa === 'PRESENTATO') {
     // la notifica è solo per chi vende il gestionale (CONTATTO_SVILUPPATORE),
     // non per tutti gli admin della squadra: la demo è affar suo. La pagina
     // delle visite invece la apre chi ha il permesso
@@ -92,6 +105,10 @@ export async function POST(req: Request) {
       },
       select: { id: true },
     });
+    const chi_ = contatto.nome
+      ? `${contatto.nome} ${contatto.cognome ?? ''}`.trim() +
+        (contatto.squadra ? ` (${contatto.squadra})` : '')
+      : 'Qualcuno';
     void avvisa(
       chi.map((u) => u.id),
       {
@@ -99,9 +116,11 @@ export async function POST(req: Request) {
         // confondeva coi link delle squadre ospiti
         titolo: 'Portale demo',
         testo:
-          (cosa === 'ENTRATO'
-            ? `Qualcuno è entrato nella demo come ${figura ?? 'un personaggio'}`
-            : `Qualcuno ha aperto ${new URL(process.env.INDIRIZZO_DEMO || 'https://demoportal.zerodarkteam.it').host}`) +
+          (cosa === 'PRESENTATO'
+            ? `${chi_} si è presentato e sta provando la demo`
+            : cosa === 'ENTRATO'
+              ? `${chi_} è entrato nella demo come ${figura ?? 'un personaggio'}`
+              : `${chi_} ha aperto ${new URL(process.env.INDIRIZZO_DEMO || 'https://demoportal.zerodarkteam.it').host}`) +
           (dispositivo ? `, da ${dispositivo.split(' · ')[0]}` : '') +
           '.',
         url: '/admin/demo',

@@ -5,6 +5,31 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.75.0 — 26 novembre 2026
+
+### Nuovo
+
+- **Chi prova la demo si presenta.** Prima dei personaggi, la demo chiede
+  nome, cognome, telefono, email e, se vuole, la sua squadra di softair, con
+  il permesso di essere ricontattato (i dati li riceve solo chi ha creato il
+  gestionale, non si usano per altro). Senza, non si entra. Il browser se li
+  ricorda: la volta dopo c'è «Ciao Mario · non sei tu?» e si passa dritti ai
+  personaggi.
+- **«Visite alla demo» ha i contatti.** In cima una card con chi si è
+  presentato: nome, squadra, telefono, email, quando è passato e con quali
+  personaggi è entrato, e i pulsanti Chiama, WhatsApp, Email. Anche le righe
+  delle visite dicono chi era.
+- **La notifica dice chi è:** «Mario Rossi (Lupi Grigi) si è presentato e sta
+  provando la demo», «Mario Rossi è entrato nella demo come Admin».
+
+### Corretto
+
+- **Un modulo con un errore non si svuota più.** Dopo ogni invio React
+  rimetteva il modulo com'era all'inizio, anche quando tornava un errore: chi
+  aveva scritto tutto si ritrovava i campi vuoti per un numero sbagliato.
+  Adesso, con un errore, quello che si era scritto resta. Vale per tutti i
+  moduli del gestionale (FormAzione); i file scelti vanno ripresi.
+
 ## 3.74.5 — 26 novembre 2026
 
 ### Migliorato

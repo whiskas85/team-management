@@ -3,16 +3,17 @@ import { prisma } from '@/lib/db';
 import { fmtDateTime, fmtTime } from '@/lib/format';
 import { Badge, Intestazione, Statistica, Vuoto } from '@/components/ui';
 import { CONTATTO_SVILUPPATORE, INDIRIZZO_DEMO } from '@/components/BannerPortale';
+import { AzioniContatto } from '@/components/AzioniContatto';
 
 export const dynamic = 'force-dynamic';
 
 /**
  * Chi ha provato il portale demo.
  *
- * Le visite le racconta la demo (lib/demo-visite, api/demo/visita): qui una
- * riga per visitatore e giorno, con cosa ha fatto. Un visitatore è «lo stesso
- * browser nella stessa giornata»: domani, per la demo, sarà un altro. Non c'è
- * modo di sapere chi è, ed è voluto.
+ * Le visite le racconta la demo (lib/demo-visite, api/demo/visita). In cima
+ * i contatti: chi si è presentato (nome, telefono, email, squadra), uno per
+ * email, con i pulsanti per chiamarlo o scrivergli. Sotto le visite, una riga
+ * per visitatore e giorno: «lo stesso browser nella stessa giornata».
  */
 export default async function DemoPage() {
   const me = await requirePermesso('sistema.demo');
@@ -41,6 +42,8 @@ export default async function DemoPage() {
     entrato: boolean;
     dispositivo: string | null;
     provenienza: string | null;
+    nome: string | null;
+    squadra: string | null;
   };
   const perVisitatore = new Map<string, Persona>();
   for (const v of visite) {
@@ -52,8 +55,14 @@ export default async function DemoPage() {
       entrato: false,
       dispositivo: v.dispositivo,
       provenienza: v.provenienza,
+      nome: null,
+      squadra: null,
     };
     p.ultima = v.quando;
+    if (v.nome) {
+      p.nome = `${v.nome} ${v.cognome ?? ''}`.trim();
+      p.squadra = v.squadra;
+    }
     if (v.cosa === 'ENTRATO') {
       p.entrato = true;
       if (v.figura && !p.figure.includes(v.figura)) p.figure.push(v.figura);
@@ -62,6 +71,42 @@ export default async function DemoPage() {
     perVisitatore.set(v.visitatore, p);
   }
   const persone = [...perVisitatore.values()].sort(
+    (a, b) => b.ultima.getTime() - a.ultima.getTime(),
+  );
+
+  // i contatti: uno per email, con l'ultima versione di quello che ha scritto
+  type Contatto = {
+    email: string;
+    nome: string;
+    telefono: string | null;
+    squadra: string | null;
+    prima: Date;
+    ultima: Date;
+    giorni: Set<string>;
+    figure: Set<string>;
+  };
+  const contatti = new Map<string, Contatto>();
+  for (const v of visite) {
+    if (!v.email) continue;
+    const c = contatti.get(v.email) ?? {
+      email: v.email,
+      nome: '',
+      telefono: null,
+      squadra: null,
+      prima: v.quando,
+      ultima: v.quando,
+      giorni: new Set<string>(),
+      figure: new Set<string>(),
+    };
+    c.nome = `${v.nome ?? ''} ${v.cognome ?? ''}`.trim() || c.nome;
+    c.telefono = v.telefono ?? c.telefono;
+    c.squadra = v.squadra ?? c.squadra;
+    c.ultima = v.quando;
+    c.giorni.add(v.quando.toISOString().slice(0, 10));
+    if (v.figura) c.figure.add(v.figura);
+    contatti.set(v.email, c);
+  }
+  const elencoContatti = [...contatti.values()].sort(
     (a, b) => b.ultima.getTime() - a.ultima.getTime(),
   );
 
@@ -106,7 +151,12 @@ export default async function DemoPage() {
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Statistica etichetta="Ultimi 7 giorni" valore={ultimi7.length} dettaglio="visitatori" />
-        <Statistica etichetta="Ultimi 90 giorni" valore={persone.length} dettaglio="visitatori" />
+        <Statistica
+          etichetta="Si sono presentati"
+          valore={elencoContatti.length}
+          dettaglio="negli ultimi 90 giorni"
+          tono={elencoContatti.length > 0 ? 'ok' : 'neutro'}
+        />
         <Statistica
           etichetta="Sono entrati"
           valore={entrati}
@@ -115,7 +165,6 @@ export default async function DemoPage() {
               ? `${Math.round((entrati / persone.length) * 100)}% di chi l’ha aperta`
               : undefined
           }
-          tono={entrati > 0 ? 'ok' : 'neutro'}
         />
         <Statistica
           etichetta="Il personaggio più scelto"
@@ -125,6 +174,50 @@ export default async function DemoPage() {
           }
         />
       </div>
+
+      {elencoContatti.length > 0 && (
+        <div className="card mb-6">
+          <p className="titolo-sezione">Contatti</p>
+          <p className="mt-0.5 text-[11px] text-muted">
+            {elencoContatti.length === 1
+              ? '1 persona si è presentata'
+              : `${elencoContatti.length} persone si sono presentate`}{' '}
+            per provare la demo · hanno dato il permesso di essere ricontattate
+          </p>
+          <ul className="mt-3 divide-y divide-line">
+            {elencoContatti.map((c) => (
+              <li
+                key={c.email}
+                className="flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:gap-4"
+              >
+                <div className="min-w-0 sm:flex-1">
+                  <p className="text-sm font-medium">
+                    {c.nome || c.email}
+                    {c.squadra && <span className="font-normal text-muted"> · {c.squadra}</span>}
+                  </p>
+                  <p className="text-[11px] text-muted">
+                    {[c.telefono, c.email].filter(Boolean).join(' · ')}
+                  </p>
+                  <p className="mt-1 text-[11px] text-muted">
+                    {c.giorni.size === 1
+                      ? `il ${fmtDateTime(c.prima)}`
+                      : `${c.giorni.size} giorni, l’ultimo il ${fmtDateTime(c.ultima)}`}
+                    {c.figure.size > 0
+                      ? ` · entrato come ${[...c.figure].join(', ')}`
+                      : ' · non è ancora entrato'}
+                  </p>
+                </div>
+                <AzioniContatto
+                  telefono={c.telefono}
+                  email={c.email}
+                  nome={c.nome.split(' ')[0] || undefined}
+                  compatto
+                />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {persone.length === 0 ? (
         <Vuoto testo="Nessuna visita negli ultimi 90 giorni. Quando qualcuno apre la demo, arriva qui da solo, con una notifica." />
@@ -140,6 +233,15 @@ export default async function DemoPage() {
               <li key={p.visitatore} className="flex flex-wrap items-start gap-x-3 gap-y-1 py-2.5">
                 <div className="min-w-0 flex-1">
                   <p className="text-sm">
+                    {p.nome && (
+                      <span className="font-medium">
+                        {p.nome}
+                        {p.squadra && (
+                          <span className="font-normal text-muted"> · {p.squadra}</span>
+                        )}
+                        {' · '}
+                      </span>
+                    )}
                     {fmtDateTime(p.prima)}
                     {p.ultima.getTime() - p.prima.getTime() > 60_000 && (
                       <span className="text-muted"> → {fmtTime(p.ultima)}</span>
@@ -159,7 +261,9 @@ export default async function DemoPage() {
                       </Badge>
                     ))
                   ) : (
-                    <Badge tono="neutro">ha solo aperto il link</Badge>
+                    <Badge tono="neutro">
+                      {p.nome ? 'si è presentato, non è entrato' : 'ha solo aperto il link'}
+                    </Badge>
                   )}
                 </div>
               </li>

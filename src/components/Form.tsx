@@ -40,7 +40,10 @@ export function FormAzione({
   // Il benvenuto a una persona appena creata si consegna al contenitore del
   // guscio **qui**, appena arriva la risposta: il modulo che l'ha chiesto può
   // sparire un istante dopo insieme alla sua riga, e il messaggio con lui.
+  const modulo = useRef<HTMLFormElement>(null);
+  const inviato = useRef<FormData | null>(null);
   const [stato, action] = useActionState(async (prev: StatoForm, fd: FormData) => {
+    inviato.current = fd;
     const esito = await azione(prev, fd);
     if (esito.credenziali?.benvenuto) mostraBenvenuto({ ...esito.credenziali, indirizzo });
     return esito;
@@ -59,6 +62,31 @@ export function FormAzione({
     if (stato.errore) riquadroErrore.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, [stato]);
 
+  // React, dopo ogni invio, rimette il modulo com'era all'inizio: anche quando
+  // torna un errore, e chi aveva scritto tutto si ritrovava i campi vuoti per
+  // un numero di telefono sbagliato. Con un errore si rimette quello scritto.
+  useEffect(() => {
+    const form = modulo.current;
+    const fd = inviato.current;
+    if (!stato.errore || !form || !fd) return;
+    const visti = new Map<string, number>();
+    for (const el of Array.from(form.elements)) {
+      const c = el as HTMLInputElement;
+      if (!c.name || ['file', 'submit', 'button', 'reset'].includes(c.type)) continue;
+      const valori = fd.getAll(c.name).map(String);
+      if (c.type === 'checkbox' || c.type === 'radio') {
+        c.checked = valori.includes(c.value);
+      } else if (el instanceof HTMLSelectElement && el.multiple) {
+        for (const o of Array.from(el.options)) o.selected = valori.includes(o.value);
+      } else {
+        // più campi con lo stesso nome (le righe): ognuno il suo, in ordine
+        const i = visti.get(c.name) ?? 0;
+        visti.set(c.name, i + 1);
+        if (i < valori.length) c.value = valori[i];
+      }
+    }
+  }, [stato]);
+
   // salvato: la finestra si chiude da sola sui dati ormai aggiornati
   useEffect(() => {
     const inLinea = stato.credenziali && !stato.credenziali.benvenuto;
@@ -68,7 +96,7 @@ export function FormAzione({
   }, [stato.ok, stato.credenziali, stato.chiave, stato.chiaveSito, modale, restaAperto]);
 
   return (
-    <form action={action} className={className}>
+    <form ref={modulo} action={action} className={className}>
       {stato.errore && (
         <div
           ref={riquadroErrore}

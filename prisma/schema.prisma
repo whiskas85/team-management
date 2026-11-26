@@ -3439,14 +3439,16 @@ model ServerPosta {
 }
 
 /// Chi ha provato il portale demo. Lo racconta la demo stessa (lib/demo-visite)
-/// a questo gestionale: lei ogni notte si svuota, qui resta. Niente indirizzi
-/// né nomi: `visitatore` è un'impronta che cambia ogni giorno, buona solo a
+/// a questo gestionale: lei ogni notte si svuota, qui resta. Nome e contatti
+/// solo quelli che il visitatore lascia di sua mano per entrare; niente
+/// indirizzi: `visitatore` è un'impronta che cambia ogni giorno, buona solo a
 /// dire «è sempre lo stesso browser» nella stessa giornata.
 model VisitaDemo {
   id          String   @id @default(cuid())
   quando      DateTime @default(now())
   visitatore  String
-  /// APERTO (ha aperto il link) o ENTRATO (è entrato con un personaggio)
+  /// APERTO (ha aperto il link), PRESENTATO (ha lasciato nome e contatti) o
+  /// ENTRATO (è entrato con un personaggio)
   cosa        String
   /// il personaggio con cui è entrato (Admin, Segreteria, …)
   figura      String?
@@ -3454,6 +3456,14 @@ model VisitaDemo {
   dispositivo String?
   /// da dove arrivava il link (il sito, se il browser lo dice)
   provenienza String?
+  /// chi è, se si è presentato (il modulo «Presentati» della demo): lo
+  /// scrive lui, per farsi ricontattare
+  nome        String?
+  cognome     String?
+  telefono    String?
+  email       String?
+  /// la sua squadra di softair, se l'ha scritta
+  squadra     String?
 
   @@index([quando])
   @@index([visitatore])

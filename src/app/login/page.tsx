@@ -6,7 +6,9 @@ import { AccessoRapido, type Figura } from '@/components/AccessoRapido';
 import { VERSIONE } from '@/lib/versione';
 import { inDemo, inTest } from '@/lib/ambiente';
 import { FIGURE_DEMO } from '@/lib/demo';
-import { segnalaVisita } from '@/lib/demo-visite';
+import { leggiOspite, segnalaVisita } from '@/lib/demo-visite';
+import { cambiaOspiteDemo } from '@/actions/demo';
+import { PresentatiDemo } from '@/components/PresentatiDemo';
 import { CONTATTO_SVILUPPATORE } from '@/components/BannerPortale';
 import { redirect } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth';
@@ -114,6 +116,7 @@ export default async function LoginPage({
   // nella demo: qualcuno ha aperto il link (il gestionale vero lo conta una
   // volta per persona, anche se ricarica)
   if (inDemo) await segnalaVisita('APERTO');
+  const ospite = inDemo ? await leggiOspite() : null;
 
   // chi arriva da un link di accesso che non vale più: si dice cosa è
   // successo, invece di lasciarlo davanti a un modulo che non aspettava
@@ -197,7 +200,26 @@ export default async function LoginPage({
             chi entrare. E sotto, a chi rivolgersi se piace. */}
         {inDemo ? (
           <div className="mx-auto max-w-xl">
-            <AccessoRapido figure={FIGURE_DEMO} demo />
+            {/* prima ci si presenta, poi si sceglie il personaggio */}
+            {ospite ? (
+              <>
+                <form
+                  action={cambiaOspiteDemo}
+                  className="mb-3 flex flex-wrap items-center justify-center gap-x-2 text-sm text-muted"
+                >
+                  <span>
+                    Ciao <span className="text-ink">{ospite.nome}</span>
+                    {ospite.squadra ? ` · ${ospite.squadra}` : ''}
+                  </span>
+                  <button type="submit" className="text-xs text-nvg hover:underline">
+                    non sei tu?
+                  </button>
+                </form>
+                <AccessoRapido figure={FIGURE_DEMO} demo />
+              </>
+            ) : (
+              <PresentatiDemo contatto={CONTATTO_SVILUPPATORE} />
+            )}
             <p className="mt-4 text-center text-xs text-muted">
               Ti piace? Può averlo anche la tua squadra:{' '}
               <a href={`mailto:${CONTATTO_SVILUPPATORE}`} className="text-nvg hover:underline">

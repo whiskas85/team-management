@@ -1,5 +1,5 @@
 import { createHash } from 'crypto';
-import { headers } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { inDemo } from './ambiente';
 
 /**
@@ -11,14 +11,62 @@ import { inDemo } from './ambiente';
  * link», «è entrato come Admin». Là si registra (api/demo/visita) e, alla
  * prima visita di qualcuno, arriva una notifica a chi le segue.
  *
- * Non si manda niente che dica chi è: né indirizzo né nome. Il visitatore è
- * un'impronta di indirizzo e browser mescolati con la chiave e con la data,
- * che quindi il giorno dopo cambia: serve solo a contare le persone di oggi
- * invece delle pagine aperte.
+ * L'indirizzo non parte mai. Il visitatore è un'impronta di indirizzo e
+ * browser mescolati con la chiave e con la data, che quindi il giorno dopo
+ * cambia: serve solo a contare le persone di oggi invece delle pagine aperte.
+ *
+ * Chi entra si presenta prima (il modulo «Presentati» della pagina di
+ * accesso): nome, cognome, telefono, email e, se vuole, la sua squadra. Restano
+ * in un cookie del suo browser e partono con ogni visita: è il motivo per cui
+ * la demo esiste, poterlo richiamare.
  *
  * Non aspetta e non si lamenta: se il gestionale vero non risponde, la demo
  * va avanti lo stesso.
  */
+
+/** Chi si è presentato, nel suo browser. */
+export type OspiteDemo = {
+  nome: string;
+  cognome: string;
+  telefono: string;
+  email: string;
+  squadra: string | null;
+};
+
+export const COOKIE_OSPITE = 'zd_demo_ospite';
+
+export async function leggiOspite(): Promise<OspiteDemo | null> {
+  const v = (await cookies()).get(COOKIE_OSPITE)?.value;
+  if (!v) return null;
+  try {
+    const o = JSON.parse(Buffer.from(v, 'base64url').toString('utf8')) as Partial<OspiteDemo>;
+    if (!o.nome || !o.cognome || !o.telefono || !o.email) return null;
+    return {
+      nome: String(o.nome).slice(0, 60),
+      cognome: String(o.cognome).slice(0, 60),
+      telefono: String(o.telefono).slice(0, 30),
+      email: String(o.email).slice(0, 120),
+      squadra: o.squadra ? String(o.squadra).slice(0, 80) : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function scriviOspite(o: OspiteDemo | null): Promise<void> {
+  const store = await cookies();
+  if (!o) {
+    store.delete(COOKIE_OSPITE);
+    return;
+  }
+  store.set(COOKIE_OSPITE, Buffer.from(JSON.stringify(o), 'utf8').toString('base64url'), {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.COOKIE_SECURE === '1',
+    path: '/',
+    maxAge: 180 * 86400,
+  });
+}
 
 // le anteprime dei link (WhatsApp, Telegram, i social) e i motori di ricerca
 // aprono la pagina senza che ci sia nessuno: non sono visite
@@ -56,7 +104,11 @@ function dispositivo(ua: string): string {
   return [tipo, [browser, sistema].filter(Boolean).join(' su ')].filter(Boolean).join(' · ');
 }
 
-export async function segnalaVisita(cosa: 'APERTO' | 'ENTRATO', figura?: string): Promise<void> {
+export async function segnalaVisita(
+  cosa: 'APERTO' | 'PRESENTATO' | 'ENTRATO',
+  figura?: string,
+  presentato?: OspiteDemo,
+): Promise<void> {
   const dove = process.env.DEMO_AVVISA;
   const chiave = process.env.DEMO_CHIAVE;
   if (!inDemo || !dove || !chiave) return;
@@ -79,7 +131,9 @@ export async function segnalaVisita(cosa: 'APERTO' | 'ENTRATO', figura?: string)
         if (host && host !== h.get('host')) provenienza = host.slice(0, 100);
       } catch {}
     }
+    const chi = presentato ?? (await leggiOspite());
     const corpo = JSON.stringify({
+      ...(chi ?? {}),
       cosa,
       figura: figura?.slice(0, 40) ?? null,
       visitatore,
