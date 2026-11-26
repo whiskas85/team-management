@@ -5,6 +5,16 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.74.5 — 26 novembre 2026
+
+### Migliorato
+
+- **La notifica delle visite alla demo arriva solo a chi vende il
+  gestionale**, l'account con l'email di contatto dello sviluppatore, e non
+  più a tutti gli admin della squadra. Le altre squadre non la ricevono
+  comunque: la demo parla solo col nostro gestionale. La pagina «Visite alla
+  demo» dice a chi arriva la notifica, e avvisa se quell'account non c'è.
+
 ## 3.74.4 — 26 novembre 2026
 
 ### Corretto

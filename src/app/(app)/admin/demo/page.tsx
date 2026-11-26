@@ -2,7 +2,7 @@ import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { fmtDateTime, fmtTime } from '@/lib/format';
 import { Badge, Intestazione, Statistica, Vuoto } from '@/components/ui';
-import { INDIRIZZO_DEMO } from '@/components/BannerPortale';
+import { CONTATTO_SVILUPPATORE, INDIRIZZO_DEMO } from '@/components/BannerPortale';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,9 +15,18 @@ export const dynamic = 'force-dynamic';
  * modo di sapere chi è, ed è voluto.
  */
 export default async function DemoPage() {
-  await requirePermesso('sistema.demo');
+  const me = await requirePermesso('sistema.demo');
 
   const configurata = Boolean(process.env.DEMO_CHIAVE);
+  // la notifica va solo a chi vende il gestionale: se il suo account non c'è
+  // (email diversa), qui si dice, invece di restare senza notifiche in silenzio
+  const destinatario = await prisma.user.findFirst({
+    where: {
+      email: { equals: CONTATTO_SVILUPPATORE, mode: 'insensitive' },
+      stato: { not: 'DISABILITATO' },
+    },
+    select: { id: true },
+  });
   const da = new Date(Date.now() - 90 * 86400_000);
   const visite = await prisma.visitaDemo.findMany({
     where: { quando: { gte: da } },
@@ -75,6 +84,19 @@ export default async function DemoPage() {
         }
       />
 
+      {configurata && !destinatario && (
+        <p className="mb-4 rounded-lg border border-warn/40 bg-warn/10 px-4 py-3 text-sm text-warn">
+          Le notifiche delle visite vanno solo all’account con l’email {CONTATTO_SVILUPPATORE}, e
+          qui non ce n’è nessuno: le visite si registrano, ma la notifica non arriva a nessuno.
+        </p>
+      )}
+      {configurata && destinatario && (
+        <p className="mb-4 text-xs text-muted">
+          La notifica di una visita arriva solo a{' '}
+          {destinatario.id === me.id ? 'te' : 'chi vende il gestionale'} ({CONTATTO_SVILUPPATORE}),
+          non agli altri admin.
+        </p>
+      )}
       {!configurata && (
         <p className="mb-4 rounded-lg border border-warn/40 bg-warn/10 px-4 py-3 text-sm text-warn">
           La demo non è ancora collegata: la chiave la crea il prossimo rilascio, poi il rilascio

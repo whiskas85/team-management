@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { avvisa } from '@/lib/push';
 import { chiPuo } from '@/lib/ruoli';
+import { CONTATTO_SVILUPPATORE } from '@/components/BannerPortale';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,7 +18,8 @@ export const dynamic = 'force-dynamic';
  * aperture dello stesso visitatore nella stessa ora non si ripetono. La
  * notifica parte alla prima traccia di un visitatore, e di nuovo quando entra
  * davvero con un personaggio la prima volta: «ha aperto il link» e «ci sta
- * giocando» sono due notizie diverse.
+ * giocando» sono due notizie diverse. La notifica arriva solo a chi vende il
+ * gestionale (l'account con l'email CONTATTO_SVILUPPATORE).
  */
 
 const impronta = (s: string) => createHash('sha256').update(s).digest();
@@ -79,8 +81,15 @@ export async function POST(req: Request) {
   const prima = precedenti.length === 0;
   const primoIngresso = cosa === 'ENTRATO' && !precedenti.some((p) => p.cosa === 'ENTRATO');
   if (prima || primoIngresso) {
+    // la notifica è solo per chi vende il gestionale (CONTATTO_SVILUPPATORE),
+    // non per tutti gli admin della squadra: la demo è affar suo. La pagina
+    // delle visite invece la apre chi ha il permesso
     const chi = await prisma.user.findMany({
-      where: { ...chiPuo('sistema.demo'), stato: { not: 'DISABILITATO' } },
+      where: {
+        ...chiPuo('sistema.demo'),
+        stato: { not: 'DISABILITATO' },
+        email: { equals: CONTATTO_SVILUPPATORE, mode: 'insensitive' },
+      },
       select: { id: true },
     });
     void avvisa(
