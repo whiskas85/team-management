@@ -5,6 +5,17 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.75.3 — 26 novembre 2026
+
+### Migliorato
+
+- **Visite alla demo: notifica solo per chi si presenta.** Arriva quando
+  qualcuno compila il modulo, o quando torna già presentato ed entra; chi
+  apre il link e basta non manda più notifiche. Nella pagina le visite sono
+  divise in due card: «Visite», di chi si è presentato (nome, recapiti,
+  consenso, personaggio), e «Non qualificati», chi ha aperto il link senza
+  presentarsi.
+
 ## 3.75.2 — 26 novembre 2026
 
 ### Corretto

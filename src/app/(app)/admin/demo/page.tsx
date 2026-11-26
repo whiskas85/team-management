@@ -15,6 +15,21 @@ export const dynamic = 'force-dynamic';
  * email, con i pulsanti per chiamarlo o scrivergli. Sotto le visite, una riga
  * per visitatore e giorno: «lo stesso browser nella stessa giornata».
  */
+type Visita = {
+  visitatore: string;
+  prima: Date;
+  ultima: Date;
+  figure: string[];
+  entrato: boolean;
+  dispositivo: string | null;
+  provenienza: string | null;
+  nome: string | null;
+  squadra: string | null;
+  telefono: string | null;
+  email: string | null;
+  contattabile: boolean | null;
+};
+
 export default async function DemoPage() {
   const me = await requirePermesso('sistema.demo');
 
@@ -34,21 +49,7 @@ export default async function DemoPage() {
     orderBy: { quando: 'asc' },
   });
 
-  type Persona = {
-    visitatore: string;
-    prima: Date;
-    ultima: Date;
-    figure: string[];
-    entrato: boolean;
-    dispositivo: string | null;
-    provenienza: string | null;
-    nome: string | null;
-    squadra: string | null;
-    telefono: string | null;
-    email: string | null;
-    contattabile: boolean | null;
-  };
-  const perVisitatore = new Map<string, Persona>();
+  const perVisitatore = new Map<string, Visita>();
   for (const v of visite) {
     const p = perVisitatore.get(v.visitatore) ?? {
       visitatore: v.visitatore,
@@ -123,6 +124,10 @@ export default async function DemoPage() {
     (a, b) => b.ultima.getTime() - a.ultima.getTime(),
   );
 
+  // chi si è presentato da una parte, chi ha solo aperto il link dall'altra
+  const qualificati = persone.filter((p) => p.nome);
+  const nonQualificati = persone.filter((p) => !p.nome);
+
   const settimana = Date.now() - 7 * 86400_000;
   const ultimi7 = persone.filter((p) => p.ultima.getTime() > settimana);
   const entrati = persone.filter((p) => p.entrato).length;
@@ -150,9 +155,9 @@ export default async function DemoPage() {
       )}
       {configurata && destinatario && (
         <p className="mb-4 text-xs text-muted">
-          La notifica di una visita arriva solo a{' '}
+          La notifica arriva solo per chi si presenta, e solo a{' '}
           {destinatario.id === me.id ? 'te' : 'chi vende il gestionale'} ({CONTATTO_SVILUPPATORE}),
-          non agli altri admin.
+          non agli altri admin. Chi apre il link e basta finisce fra i non qualificati.
         </p>
       )}
       {!configurata && (
@@ -239,62 +244,41 @@ export default async function DemoPage() {
       )}
 
       {persone.length === 0 ? (
-        <Vuoto testo="Nessuna visita negli ultimi 90 giorni. Quando qualcuno apre la demo, arriva qui da solo, con una notifica." />
+        <Vuoto testo="Nessuna visita negli ultimi 90 giorni. Chi apre la demo arriva qui da solo; chi si presenta, anche con una notifica." />
       ) : (
-        <div className="card">
-          <p className="titolo-sezione">Visitatori</p>
-          <p className="mt-0.5 text-[11px] text-muted">
-            {persone.length === 1 ? '1 visitatore' : `${persone.length} visitatori`} negli ultimi 90
-            giorni · lo stesso browser nella stessa giornata conta una volta
-          </p>
-          <ul className="mt-3 divide-y divide-line">
-            {persone.map((p) => (
-              <li key={p.visitatore} className="flex flex-wrap items-start gap-x-3 gap-y-1 py-2.5">
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm">
-                    {p.nome && (
-                      <span className="font-medium">
-                        {p.nome}
-                        {p.squadra && (
-                          <span className="font-normal text-muted"> · {p.squadra}</span>
-                        )}
-                        {' · '}
-                      </span>
-                    )}
-                    {fmtDateTime(p.prima)}
-                    {p.ultima.getTime() - p.prima.getTime() > 60_000 && (
-                      <span className="text-muted"> → {fmtTime(p.ultima)}</span>
-                    )}
-                  </p>
-                  {p.nome && (
-                    <p className="text-[11px] text-muted">
-                      {[p.telefono, p.email].filter(Boolean).join(' · ')}
-                    </p>
-                  )}
-                  <p className="text-[11px] text-muted">
-                    {[p.dispositivo, p.provenienza && `arrivato da ${p.provenienza}`]
-                      .filter(Boolean)
-                      .join(' · ') || 'dispositivo sconosciuto'}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {p.contattabile !== null && <Consenso si={p.contattabile} />}
-                  {p.entrato ? (
-                    p.figure.map((f) => (
-                      <Badge key={f} tono="ok">
-                        {f}
-                      </Badge>
-                    ))
-                  ) : (
-                    <Badge tono="neutro">
-                      {p.nome ? 'si è presentato, non è entrato' : 'ha solo aperto il link'}
-                    </Badge>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <>
+          {qualificati.length > 0 && (
+            <div className="card mb-6">
+              <p className="titolo-sezione">Visite</p>
+              <p className="mt-0.5 text-[11px] text-muted">
+                {qualificati.length === 1 ? '1 visita' : `${qualificati.length} visite`} di chi si è
+                presentato, negli ultimi 90 giorni
+              </p>
+              <ul className="mt-3 divide-y divide-line">
+                {qualificati.map((p) => (
+                  <RigaVisita key={p.visitatore} p={p} />
+                ))}
+              </ul>
+            </div>
+          )}
+          {nonQualificati.length > 0 && (
+            <div className="card">
+              <p className="titolo-sezione">Non qualificati</p>
+              <p className="mt-0.5 text-[11px] text-muted">
+                {nonQualificati.length === 1
+                  ? '1 ha aperto il link'
+                  : `${nonQualificati.length} hanno aperto il link`}{' '}
+                senza presentarsi · nessuna notifica · lo stesso browser nella stessa giornata conta
+                una volta
+              </p>
+              <ul className="mt-3 divide-y divide-line">
+                {nonQualificati.map((p) => (
+                  <RigaVisita key={p.visitatore} p={p} />
+                ))}
+              </ul>
+            </div>
+          )}
+        </>
       )}
     </>
   );
@@ -306,5 +290,52 @@ function Consenso({ si }: { si: boolean }) {
     <Badge tono="ok">accetta di essere ricontattato</Badge>
   ) : (
     <Badge tono="danger">non vuole essere ricontattato</Badge>
+  );
+}
+
+/** Una visita: chi (se si è presentato), quando, da dove, cosa ha fatto. */
+function RigaVisita({ p }: { p: Visita }) {
+  return (
+    <li className="flex flex-wrap items-start gap-x-3 gap-y-1 py-2.5">
+      <div className="min-w-0 flex-1">
+        <p className="text-sm">
+          {p.nome && (
+            <span className="font-medium">
+              {p.nome}
+              {p.squadra && <span className="font-normal text-muted"> · {p.squadra}</span>}
+              {' · '}
+            </span>
+          )}
+          {fmtDateTime(p.prima)}
+          {p.ultima.getTime() - p.prima.getTime() > 60_000 && (
+            <span className="text-muted"> → {fmtTime(p.ultima)}</span>
+          )}
+        </p>
+        {p.nome && (
+          <p className="text-[11px] text-muted">
+            {[p.telefono, p.email].filter(Boolean).join(' · ')}
+          </p>
+        )}
+        <p className="text-[11px] text-muted">
+          {[p.dispositivo, p.provenienza && `arrivato da ${p.provenienza}`]
+            .filter(Boolean)
+            .join(' · ') || 'dispositivo sconosciuto'}
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {p.contattabile !== null && <Consenso si={p.contattabile} />}
+        {p.entrato ? (
+          p.figure.map((f) => (
+            <Badge key={f} tono="ok">
+              {f}
+            </Badge>
+          ))
+        ) : (
+          <Badge tono="neutro">
+            {p.nome ? 'si è presentato, non è entrato' : 'ha solo aperto il link'}
+          </Badge>
+        )}
+      </div>
+    </li>
   );
 }

@@ -16,10 +16,9 @@ export const dynamic = 'force-dynamic';
  *
  * Una persona che ricarica la pagina di accesso non è una visita in più: le
  * aperture dello stesso visitatore nella stessa ora non si ripetono. La
- * notifica parte alla prima traccia di un visitatore, quando si presenta (nome
- * e contatti, che arrivano poi con ogni visita) e quando entra con un
- * personaggio la prima volta: con lo stesso tag, sul telefono l'ultima prende
- * il posto della precedente. Arriva solo a chi vende il gestionale (l'account
+ * notifica parte solo per chi si presenta (nome e contatti, che arrivano poi
+ * con ogni visita): quando compila il modulo, o quando torna già presentato
+ * ed entra. Arriva solo a chi vende il gestionale (l'account
  * con l'email CONTATTO_SVILUPPATORE).
  */
 
@@ -93,9 +92,13 @@ export async function POST(req: Request) {
       .catch(() => {});
   }
 
-  const prima = precedenti.length === 0;
+  // la notifica solo per chi si è presentato: quando compila il modulo, e
+  // quando entra la prima volta in giornata chi era già presentato (torna e il
+  // browser se lo ricorda). Chi apre il link e basta non si annuncia: resta
+  // fra i «non qualificati» della pagina
   const primoIngresso = cosa === 'ENTRATO' && !precedenti.some((p) => p.cosa === 'ENTRATO');
-  if (prima || primoIngresso || cosa === 'PRESENTATO') {
+  const giaPresentato = precedenti.some((p) => p.cosa === 'PRESENTATO');
+  if (contatto.nome && (cosa === 'PRESENTATO' || (primoIngresso && !giaPresentato))) {
     // la notifica è solo per chi vende il gestionale (CONTATTO_SVILUPPATORE),
     // non per tutti gli admin della squadra: la demo è affar suo. La pagina
     // delle visite invece la apre chi ha il permesso
