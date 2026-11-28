@@ -85,4 +85,7 @@ export const HOST_AMMESSI = [
   'google.com',
   'www.google.it',
   'google.it',
+  'maps.google.it',
+  // dall'Europa Google passa prima dai consensi: il posto è nel `continue`
+  'consent.google.com',
 ];

@@ -5,6 +5,23 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.75.4 — 28 novembre 2026
+
+### Corretto
+
+- **La ricerca del luogo capisce più link di Maps e più nomi.**
+  - I link condivisi dall'app di Maps (maps.app.goo.gl) spesso non hanno le
+    coordinate ma hanno l'indirizzo intero («Valsusa Rugby, Via …, CAP Città
+    TO»): si cercava solo «nome, città», e un posto che OpenStreetMap non
+    conosce non si trovava. Adesso si prova l'indirizzo intero, poi la via
+    senza il nome, poi nome e città; come ultima spiaggia la sola città, e lo
+    si dice («sposta il segnaposto»).
+  - Il link si segue un passo alla volta: dall'Europa Google passa dalla
+    pagina dei consensi, dove il posto restava nascosto e codificato. Adesso
+    lo si prende prima, o lo si tira fuori da lì.
+  - Scrivendo un nome («Valsusa Rugby»), oltre a Nominatim si prova Photon
+    (stessi dati di OpenStreetMap, ma trova i posti anche dal nome).
+
 ## 3.75.3 — 26 novembre 2026
 
 ### Migliorato

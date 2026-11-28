@@ -20,7 +20,16 @@ export type LuogoRisolto = {
 
 const UA = 'ZeroDarkGestionale/1.0 (gestionale team softair)';
 
-/** Segue un link accorciato di Google e restituisce l'indirizzo finale. */
+/**
+ * Segue un link accorciato di Google un passo alla volta e si ferma appena
+ * l'indirizzo dice qualcosa del posto (coordinate, /place/, ?q=).
+ *
+ * Seguire i rinvii fino in fondo finiva male: dall'Europa Google, prima della
+ * mappa, manda alla pagina dei consensi (consent.google.com), e il posto resta
+ * nascosto, codificato, nel suo parametro `continue`. Così invece lo si prende
+ * prima, e se si arriva ai consensi lo si tira fuori da lì. Ogni passo deve
+ * restare su Google: il server non va mandato a indirizzi qualsiasi.
+ */
 async function espandi(link: string): Promise<{ url?: string; errore?: string }> {
   let indirizzo: URL;
   try {
@@ -28,46 +37,156 @@ async function espandi(link: string): Promise<{ url?: string; errore?: string }>
   } catch {
     return { errore: 'Non sembra un link valido.' };
   }
-  if (!['https:', 'http:'].includes(indirizzo.protocol)) {
-    return { errore: 'Link non supportato.' };
-  }
-  if (!HOST_AMMESSI.includes(indirizzo.hostname)) {
-    return { errore: 'Sono accettati solo link di Google Maps.' };
-  }
 
-  try {
-    const risposta = await fetch(indirizzo.toString(), {
-      redirect: 'follow',
-      signal: AbortSignal.timeout(8000),
-      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ZeroDarkGestionale/1.0)' },
-    });
+  for (let passo = 0; passo < 6; passo++) {
+    if (!['https:', 'http:'].includes(indirizzo.protocol)) {
+      return { errore: 'Link non supportato.' };
+    }
+    if (!HOST_AMMESSI.includes(indirizzo.hostname)) {
+      return { errore: 'Sono accettati solo link di Google Maps.' };
+    }
+    const dentro = disimballa(indirizzo.toString());
+    if (passo > 0 && dentro !== null) return { url: dentro };
+
+    let risposta: Response;
+    try {
+      risposta = await fetch(indirizzo.toString(), {
+        redirect: 'manual',
+        signal: AbortSignal.timeout(8000),
+        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ZeroDarkGestionale/1.0)' },
+      });
+    } catch {
+      return { errore: 'Non sono riuscito ad aprire il link. Riprova o incollalo per esteso.' };
+    }
+    const dove = risposta.headers.get('location');
+    if (risposta.status >= 300 && risposta.status < 400 && dove) {
+      indirizzo = new URL(dove, indirizzo);
+      continue;
+    }
     if (!risposta.ok) {
       return { errore: 'Questo link non esiste più o non è raggiungibile: controllalo su Maps.' };
     }
-    return { url: risposta.url };
+    // nessun altro rinvio: la pagina finale. A volte il posto è solo dentro
+    // la pagina (il link «canonico»)
+    const pagina = await risposta.text().catch(() => '');
+    const canonico =
+      pagina.match(/<link[^>]+rel="canonical"[^>]+href="([^"]+)"/)?.[1] ??
+      pagina.match(/https:\/\/www\.google\.[a-z.]+\/maps\/place\/[^"'\s<]+/)?.[0];
+    return {
+      url:
+        (canonico && disimballa(canonico)) ??
+        disimballa(indirizzo.toString()) ??
+        indirizzo.toString(),
+    };
+  }
+  return { errore: 'Il link rimanda troppe volte: aprilo su Maps e copia l’indirizzo per esteso.' };
+}
+
+/**
+ * L'indirizzo che dice qualcosa del posto, o null. Dalla pagina dei consensi
+ * si prende quello dentro `continue`, decodificato: lì `!3d45…` diventa
+ * `%213d45…` e la ricerca delle coordinate non lo riconosceva più.
+ */
+function disimballa(url: string): string | null {
+  let u = url;
+  try {
+    const x = new URL(url);
+    if (x.hostname === 'consent.google.com') u = x.searchParams.get('continue') ?? url;
   } catch {
-    return { errore: 'Non sono riuscito ad aprire il link. Riprova o incollalo per esteso.' };
+    return null;
+  }
+  const luogo = estraiLuogo(u) ?? estraiLuogo(decodeURIComponentSicuro(u));
+  return luogo ? u : null;
+}
+
+function decodeURIComponentSicuro(s: string): string {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
   }
 }
 
-/** Cerca un indirizzo su OpenStreetMap. Nessuna chiave, uso sporadico. */
-async function cerca(query: string): Promise<{ lat: number; lng: number } | null> {
+type Punto = { lat: number; lng: number };
+
+/**
+ * Cerca un indirizzo o un posto. Prima Nominatim (OpenStreetMap: bravo con
+ * gli indirizzi), poi Photon (stessi dati, ma trova i posti anche col nome
+ * scritto in un altro ordine o a metà: «Valsusa Rugby»). Nessuna chiave, uso
+ * sporadico.
+ */
+async function cerca(query: string): Promise<Punto | null> {
+  const q = query.trim();
+  if (q.length < 3) return null;
+  return (await nominatim(q)) ?? (await photon(q));
+}
+
+async function nominatim(q: string): Promise<Punto | null> {
   try {
     const url =
-      'https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' +
-      encodeURIComponent(query);
+      'https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=it&q=' +
+      encodeURIComponent(q);
     const risposta = await fetch(url, {
       headers: { 'User-Agent': UA },
       signal: AbortSignal.timeout(8000),
     });
     if (!risposta.ok) return null;
-
     const risultati = (await risposta.json()) as { lat: string; lon: string }[];
     if (!risultati.length) return null;
     return { lat: Number(risultati[0].lat), lng: Number(risultati[0].lon) };
   } catch {
     return null;
   }
+}
+
+async function photon(q: string): Promise<Punto | null> {
+  try {
+    // il centro dell'Italia come preferenza, non come limite
+    const url =
+      'https://photon.komoot.io/api/?limit=1&lang=it&lat=42.5&lon=12.5&q=' + encodeURIComponent(q);
+    const risposta = await fetch(url, {
+      headers: { 'User-Agent': UA },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!risposta.ok) return null;
+    const dati = (await risposta.json()) as {
+      features?: { geometry?: { coordinates?: [number, number] } }[];
+    };
+    const c = dati.features?.[0]?.geometry?.coordinates;
+    if (!c) return null;
+    return { lat: c[1], lng: c[0] };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Le ricerche da provare, dalla più precisa: tutto il testo, l'indirizzo senza
+ * il nome del posto («Via Roma 12, 10050 Bussoleno TO»: un posto che OSM non
+ * conosce ha comunque una via), il nome con la città, la sola città.
+ */
+async function cercaInCascata(testo: string): Promise<{ punto: Punto; soloCitta: boolean } | null> {
+  const parti = scomponi(testo);
+  const senzaCodice = parti.plusCode ? testo.replace(parti.plusCode, '').trim() : testo;
+  const pezzi = senzaCodice
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const prove = [
+    senzaCodice,
+    pezzi.length > 2 ? pezzi.slice(1).join(', ') : null,
+    parti.citta ? `${parti.posto}, ${parti.citta}` : null,
+  ].filter((x, i, a): x is string => !!x && a.indexOf(x) === i);
+  for (const q of prove) {
+    const punto = await cerca(q);
+    if (punto) return { punto, soloCitta: false };
+  }
+  // l'ultima spiaggia: almeno la città, e lo si dice
+  if (parti.citta && pezzi.length > 1) {
+    const punto = await cerca(parti.localitaCompleta);
+    if (punto) return { punto, soloCitta: true };
+  }
+  return null;
 }
 
 /**
@@ -121,24 +240,28 @@ export async function risolviLuogo(testo: string): Promise<LuogoRisolto> {
   // per fare a mano quello che il gestionale può fare da solo.
   const sembraUnLink = /^https?:\/\//i.test(input) || input.includes('maps.app.goo.gl');
   if (!sembraUnLink && !estraiLuogo(input)?.lat) {
-    const trovato = await cerca(input);
+    const trovato = await cercaInCascata(input);
     if (!trovato) {
       return {
-        errore: 'Non l’ho trovato. Prova a scriverlo diversamente, o incolla un link di Maps.',
+        errore:
+          'Non l’ho trovato. Prova con l’indirizzo (via e paese), o incolla il link di Maps del posto.',
       };
     }
     const parti = scomponi(input);
     return {
-      lat: trovato.lat,
-      lng: trovato.lng,
+      lat: trovato.punto.lat,
+      lng: trovato.punto.lng,
       nome: input,
       citta: parti.citta,
       provincia: parti.provincia,
       fonte: 'ricerca',
+      avviso: trovato.soloCitta
+        ? 'Ho trovato solo il paese, non il punto preciso: sposta il segnaposto sulla mappa.'
+        : undefined,
     };
   }
 
-  const luogo = estraiLuogo(daAnalizzare);
+  const luogo = estraiLuogo(daAnalizzare) ?? estraiLuogo(decodeURIComponentSicuro(daAnalizzare));
 
   // 1. coordinate scritte direttamente nel link
   if (luogo?.lat !== undefined && luogo?.lng !== undefined) {
@@ -179,17 +302,22 @@ export async function risolviLuogo(testo: string): Promise<LuogoRisolto> {
     }
   }
 
-  // 3. ricerca dell'indirizzo per esteso
-  const trovato = await cerca(parti.posto + (parti.citta ? `, ${parti.citta}` : ''));
+  // 3. ricerca: l'indirizzo per esteso, poi senza il nome del posto, poi
+  // nome e città (i link condivisi dall'app di Maps spesso non hanno
+  // coordinate, ma hanno tutto l'indirizzo: «Posto, Via…, CAP Città PR»)
+  const trovato = await cercaInCascata(luogo.nome);
   if (trovato) {
     return {
-      lat: trovato.lat,
-      lng: trovato.lng,
+      lat: trovato.punto.lat,
+      lng: trovato.punto.lng,
       nome: parti.posto,
       citta: parti.citta,
       provincia: parti.provincia,
       fonte: 'ricerca',
       indirizzo: luogo.nome,
+      avviso: trovato.soloCitta
+        ? `Ho trovato solo ${parti.citta}, non il punto preciso: sposta il segnaposto sulla mappa.`
+        : undefined,
     };
   }
 
