@@ -29,6 +29,7 @@ import {
   MAX_CERTIFICATO_BYTES,
   MEGA_CERTIFICATO,
 } from '@/lib/certificato';
+import { TendinaCerca } from '@/components/TendinaCerca';
 
 const FILTRI = {
   // La vista d'ingresso: quello che chiede di fare qualcosa — da vagliare,
@@ -209,15 +210,15 @@ export default async function CertificatiPage({
           >
             <FormAzione azione={caricaCertificato}>
               <Campo label="Operatore *">
-                <select name="userId" required className="input" defaultValue="">
-                  <option value="">— seleziona —</option>
-                  {operatori.map((g) => (
-                    <option key={g.id} value={g.id}>
-                      {g.cognome} {g.nome}
-                      {g.callsign ? ` · ${g.callsign}` : ''}
-                    </option>
-                  ))}
-                </select>
+                <TendinaCerca
+                  name="userId"
+                  required
+                  cerca="Cerca una persona…"
+                  opzioni={operatori.map((g) => ({
+                    valore: g.id,
+                    etichetta: `${g.cognome} ${g.nome}` + (g.callsign ? ` · ${g.callsign}` : ''),
+                  }))}
+                />
               </Campo>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <Campo label="Tipo">

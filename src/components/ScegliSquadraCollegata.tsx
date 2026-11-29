@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { TendinaCerca } from './TendinaCerca';
 
 type Squadra = { id: string; nome: string; collegata: boolean };
 
@@ -49,20 +50,16 @@ export function ScegliSquadraCollegata({
         />
         <span className="min-w-0 flex-1">
           <strong>Collega a una squadra che c’è già</strong>
-          <select
+          <TendinaCerca
             name="squadraId"
             defaultValue={proposta?.id ?? ''}
             disabled={scelta !== 'esistente'}
-            className="input mt-1"
+            className="mt-1"
             aria-label="Squadra dell'anagrafica"
-          >
-            <option value="">— scegli —</option>
-            {libere.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.nome}
-              </option>
-            ))}
-          </select>
+            vuota="— scegli —"
+            cerca="Cerca una squadra…"
+            opzioni={libere.map((s) => ({ valore: s.id, etichetta: s.nome }))}
+          />
         </span>
       </label>
     </div>

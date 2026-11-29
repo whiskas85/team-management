@@ -13,6 +13,7 @@ import {
   segnaOperatoriOspite,
   togliSquadraOspite,
 } from '@/actions/ospiti';
+import { TendinaCerca } from './TendinaCerca';
 
 export type Ospite = {
   id: string;
@@ -119,15 +120,16 @@ export function SquadreOspiti({
               </p>
 
               <Campo label="Squadra conosciuta" span>
-                <select name="squadraId" className="input" defaultValue="">
-                  <option value="">— scrivo il nome a mano —</option>
-                  {conosciute.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.nome}
-                      {s.collegata ? ' · gestionale collegato' : ''}
-                    </option>
-                  ))}
-                </select>
+                <TendinaCerca
+                  name="squadraId"
+                  vuota="— scrivo il nome a mano —"
+                  cerca="Cerca una squadra…"
+                  opzioni={conosciute.map((s) => ({
+                    valore: s.id,
+                    etichetta: s.nome,
+                    sotto: s.collegata ? 'gestionale collegato' : null,
+                  }))}
+                />
               </Campo>
 
               {conosciute.some((s) => s.collegata) && (

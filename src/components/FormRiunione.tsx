@@ -1,6 +1,7 @@
 import { Campo } from './ui';
 import { CercaLuogo } from './CercaLuogo';
 import { InizioFine } from './InizioFine';
+import { TendinaCerca } from './TendinaCerca';
 
 type Tipologia = { id: string; nome: string };
 
@@ -37,13 +38,12 @@ export function FormRiunione({
         {/* la scelta si chiede solo se c'è davvero qualcosa da scegliere */}
         {tipologie.length > 1 && (
           <Campo label="Tipo di riunione" span>
-            <select name="tipoId" defaultValue={tipologie[0]?.id} className="input">
-              {tipologie.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.nome}
-                </option>
-              ))}
-            </select>
+            <TendinaCerca
+              name="tipoId"
+              defaultValue={tipologie[0]?.id ?? ''}
+              cerca="Cerca una tipologia…"
+              opzioni={tipologie.map((t) => ({ valore: t.id, etichetta: t.nome }))}
+            />
           </Campo>
         )}
         {tipologie.length === 1 && <input type="hidden" name="tipoId" value={tipologie[0].id} />}

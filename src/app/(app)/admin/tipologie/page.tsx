@@ -1,6 +1,6 @@
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { classePiena, } from '@/lib/domain';
+import { classePiena } from '@/lib/domain';
 import { fmtEuro, umanizza } from '@/lib/format';
 import { Badge, Campo, Intestazione, Vuoto } from '@/components/ui';
 import { FormAzione } from '@/components/Form';
@@ -16,6 +16,7 @@ import {
 } from '@/actions/tipologie';
 import { ripiegoImpostato } from '@/lib/assicurazione';
 import { BottoneElimina } from '@/components/CardRiga';
+import { TendinaCerca } from '@/components/TendinaCerca';
 
 const QUOTE = [
   'EVENTO',
@@ -71,7 +72,11 @@ export default async function TipologiePage() {
         stagione: { select: { nome: true } },
       },
     }),
-    prisma.cassa.findMany({ where: { attiva: true }, orderBy: { nome: 'asc' }, select: { id: true, nome: true } }),
+    prisma.cassa.findMany({
+      where: { attiva: true },
+      orderBy: { nome: 'asc' },
+      select: { id: true, nome: true },
+    }),
   ]);
   const nomeCassaRipiego = ripiego?.cassaId
     ? (casse.find((c) => c.id === ripiego.cassaId)?.nome ?? 'altra cassa')
@@ -125,33 +130,20 @@ export default async function TipologiePage() {
                 esterni — anche con le polizze automatiche.
               </p>
               <Campo label="Dal tariffario">
-                <select
+                <TendinaCerca
                   name="tariffaId"
                   defaultValue={conf?.polizzaRipiegoTariffaId ?? ''}
-                  className="input"
-                >
-                  <option value="">— nessuna: importo a mano qui sotto —</option>
-                  {tariffe.some((t) => t.perPolizza) && (
-                    <optgroup label="Pagano la polizza">
-                      {tariffe
-                        .filter((t) => t.perPolizza)
-                        .map((t) => (
-                          <option key={t.id} value={t.id}>
-                            {vocePolizza(t)}
-                          </option>
-                        ))}
-                    </optgroup>
-                  )}
-                  <optgroup label="Altre voci">
-                    {tariffe
-                      .filter((t) => !t.perPolizza)
-                      .map((t) => (
-                        <option key={t.id} value={t.id}>
-                          {vocePolizza(t)}
-                        </option>
-                      ))}
-                  </optgroup>
-                </select>
+                  vuota="— nessuna: importo a mano qui sotto —"
+                  cerca="Cerca una voce del tariffario…"
+                  opzioni={[
+                    ...tariffe.filter((t) => t.perPolizza),
+                    ...tariffe.filter((t) => !t.perPolizza),
+                  ].map((t) => ({
+                    valore: t.id,
+                    etichetta: vocePolizza(t),
+                    gruppo: t.perPolizza ? 'Pagano la polizza' : 'Altre voci',
+                  }))}
+                />
                 <span className="mt-1 block text-[11px] text-muted">
                   Scelta una voce, valgono il suo importo e la sua cassa: il prezzo si cambia nel
                   tariffario.
@@ -265,9 +257,7 @@ export default async function TipologiePage() {
                       !t.soloInterno &&
                       !t.certAgonistico &&
                       t.certMedico &&
-                      !t.ripiegoPolizza && (
-                      <span className="text-xs text-muted">—</span>
-                    )}
+                      !t.ripiegoPolizza && <span className="text-xs text-muted">—</span>}
                   </span>
                 </td>
                 <td className="text-muted num">{t._count.events}</td>

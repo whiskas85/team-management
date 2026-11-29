@@ -17,6 +17,7 @@ import {
   salvaModello,
   salvaTesto,
 } from '@/actions/messaggi';
+import { TendinaCerca } from './TendinaCerca';
 
 /**
  * I modelli dei messaggi WhatsApp e la coda di quelli pronti.
@@ -325,14 +326,13 @@ function CampiModello({
       </Campo>
 
       <Campo label="Gruppo diverso da quello predefinito" span>
-        <select name="gruppoId" defaultValue={modello?.gruppoId ?? ''} className="input">
-          <option value="">— usa il gruppo predefinito —</option>
-          {gruppi.map((g) => (
-            <option key={g.id} value={g.id}>
-              {g.nome}
-            </option>
-          ))}
-        </select>
+        <TendinaCerca
+          name="gruppoId"
+          defaultValue={modello?.gruppoId ?? ''}
+          vuota="— usa il gruppo predefinito —"
+          cerca="Cerca un gruppo…"
+          opzioni={gruppi.map((g) => ({ valore: g.id, etichetta: g.nome }))}
+        />
       </Campo>
 
       <label className="flex items-start gap-2 text-sm sm:col-span-2">

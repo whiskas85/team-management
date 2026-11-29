@@ -5,6 +5,25 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.76.0 — 29 novembre 2026
+
+### Nuovo
+
+- **Le tendine lunghe si cercano.** Al posto dei menu a tendina con decine di
+  voci c'è una casella che, toccata, apre la ricerca: si scrivono tre lettere
+  e si sceglie («decima» trova «Decima Gladio»), anche senza accenti e con le
+  frecce e Invio. Con 7 voci o meno resta la tendina di sempre. Vale per:
+  di chi è un campo, il campo, la tipologia e l'attività collegata di
+  un'attività, le persone (gestori delle casse, certificati, pagamenti,
+  crediti, moderatori, referenti, beneficiari), le squadre (ospiti,
+  collegate, anagrafica), gli articoli del magazzino, i gruppi WhatsApp e il
+  tariffario. Il pannello sta sopra a tutto, anche dentro le finestre, e si
+  apre sopra la casella se sotto non c'è posto. Regola nuova in CLAUDE.md.
+- **Trovato il posto, città e provincia si scrivono da sole.** Quando il link
+  di Maps porta solo le coordinate (un punto segnato a mano), dalla posizione
+  si ricavano via, città e sigla della provincia; l'indirizzo non resta più
+  «45°17'44.2"N 7°46'22.0"E».
+
 ## 3.75.4 — 28 novembre 2026
 
 ### Corretto

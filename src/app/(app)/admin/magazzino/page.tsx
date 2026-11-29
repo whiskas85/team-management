@@ -23,6 +23,7 @@ import {
   scollegaDaMagazzino,
 } from '@/actions/magazzino-riordini';
 import { BottoneElimina } from '@/components/CardRiga';
+import { TendinaCerca } from '@/components/TendinaCerca';
 
 export const dynamic = 'force-dynamic';
 
@@ -527,13 +528,17 @@ type ArticoloInPagina = {
 function SceltaArticolo({ articoli }: { articoli: ArticoloInPagina[] }) {
   return (
     <Campo label="Articolo">
-      <select name="articoloId" className="input">
-        {articoli.map((a) => (
-          <option key={a.id} value={a.id}>
-            {a.categoria ? `${a.categoria} — ${a.nome}` : a.nome}
-          </option>
-        ))}
-      </select>
+      <TendinaCerca
+        name="articoloId"
+        sempre
+        cerca="Cerca un articolo…"
+        defaultValue={articoli[0]?.id ?? ''}
+        opzioni={articoli.map((a) => ({
+          valore: a.id,
+          etichetta: a.nome,
+          gruppo: a.categoria ?? undefined,
+        }))}
+      />
     </Campo>
   );
 }

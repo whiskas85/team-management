@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Icona } from './Icona';
+import { TendinaCerca } from './TendinaCerca';
 
 type Persona = { id: string; etichetta: string };
 export type Referente = {
@@ -57,14 +58,14 @@ export function ReferentiMiaSquadra({
             aria-label="Ruolo"
             className="input"
           />
-          <select name="referenteId" defaultValue={r.userId} aria-label="Chi" className="input">
-            <option value="">— scegli —</option>
-            {persone.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.etichetta}
-              </option>
-            ))}
-          </select>
+          <TendinaCerca
+            name="referenteId"
+            defaultValue={r.userId}
+            aria-label="Chi"
+            vuota="— scegli —"
+            cerca="Cerca una persona…"
+            opzioni={persone.map((p) => ({ valore: p.id, etichetta: p.etichetta }))}
+          />
           {/* il valore è il numero della riga: la persona si può cambiare dopo */}
           <label className="flex items-center gap-1.5 text-xs text-muted">
             <input

@@ -42,3 +42,10 @@ Indicazioni fisse di chi gestisce il gestionale: valgono per ogni modifica.
 - **I numeri da cambiare si cambiano lì dove si leggono.** Un numero grande,
   non una casella: − e + salvano subito, toccandolo diventa modificabile e si
   salva da solo. Niente pulsante «Segna/Salva» accanto (`ContaOperatori`).
+- **Le tendine si cercano.** Un elenco da scegliere che non sia di pochissime
+  voci (persone, squadre, campi, articoli, attività, tipologie, gruppi…) usa
+  `components/TendinaCerca.tsx`, mai un `<select>` a mano: si apre con la
+  ricerca in cima. Con 7 voci o meno resta da sola un `<select>` normale.
+- **Trovato un posto, il resto si compila da solo.** Dalle coordinate si
+  ricavano via, città e provincia (`actions/mappe.ts`): chi scrive non deve
+  ricopiare quello che la mappa sa già.

@@ -8,6 +8,7 @@ import { BottoneElimina, CardRiga } from './CardRiga';
 import { SceltaBeneficiario, TendinaMetodi } from './TendinaMetodi';
 import { eliminaMovimento, salvaMovimento } from '@/actions/cassa';
 import type { Merce, Metodo, Movimento, Operatore, Voce } from '@/lib/registro-cassa';
+import { TendinaCerca } from './TendinaCerca';
 
 /*
  * Il registro di una cassa e i suoi movimenti a mano: gli stessi pezzi per la
@@ -19,7 +20,11 @@ import type { Merce, Metodo, Movimento, Operatore, Voce } from '@/lib/registro-c
 const urlAllegato = (m: Movimento | null) =>
   m?.allegatoPath ? `/api/cassa/movimenti/${m.id}/allegato` : null;
 
-export const ORIGINI = { tutte: 'Tutti i movimenti', attivita: 'Dalle attività', mano: 'A mano' } as const;
+export const ORIGINI = {
+  tutte: 'Tutti i movimenti',
+  attivita: 'Dalle attività',
+  mano: 'A mano',
+} as const;
 export type Origine = keyof typeof ORIGINI;
 
 /** «Registra entrata» e «Registra uscita», per questa cassa. */
@@ -46,7 +51,12 @@ export function PulsantiMovimento({
         </FormAzione>
       </BottoneModale>
 
-      <BottoneModale etichetta="Registra uscita" icona="pagamenti" titolo="Nuova uscita" className="btn-ghost">
+      <BottoneModale
+        etichetta="Registra uscita"
+        icona="pagamenti"
+        titolo="Nuova uscita"
+        className="btn-ghost"
+      >
         <FormAzione azione={salvaMovimento}>
           <input type="hidden" name="tipo" value="USCITA" />
           {cassaId && <input type="hidden" name="cassaId" value={cassaId} />}
@@ -194,12 +204,12 @@ export function RegistroCassa({
                   {modificabile && <th>Azioni</th>}
                 </tr>
               </thead>
-                {voci.map((v) => (
-                  <tbody
-                    key={v.chiave}
-                    // l'uscita e i suoi metodi sono una cosa sola: si accendono insieme
-                    className="[&:hover>tr]:bg-surface2/70"
-                  >
+              {voci.map((v) => (
+                <tbody
+                  key={v.chiave}
+                  // l'uscita e i suoi metodi sono una cosa sola: si accendono insieme
+                  className="[&:hover>tr]:bg-surface2/70"
+                >
                   <tr
                     className={
                       v.movimento?.beneficiario?.metodiPersonali.length
@@ -277,8 +287,8 @@ export function RegistroCassa({
                       </td>
                     </tr>
                   )}
-                  </tbody>
-                ))}
+                </tbody>
+              ))}
             </table>
           }
         />
@@ -454,18 +464,17 @@ export function CampiMovimento({
       {merci && merci.length > 0 && (
         <>
           <Campo label="È un acquisto di magazzino?" span>
-            <select
+            <TendinaCerca
               name="articoloId"
               defaultValue={movimento?.carico?.articoloId ?? ''}
-              className="input"
-            >
-              <option value="">— no, è una spesa e basta —</option>
-              {merci.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.categoria ? `${m.categoria} — ${m.nome}` : m.nome}
-                </option>
-              ))}
-            </select>
+              vuota="— no, è una spesa e basta —"
+              cerca="Cerca un articolo…"
+              opzioni={merci.map((m) => ({
+                valore: m.id,
+                etichetta: m.nome,
+                gruppo: m.categoria ?? undefined,
+              }))}
+            />
           </Campo>
 
           <Campo label="Quanti pezzi">

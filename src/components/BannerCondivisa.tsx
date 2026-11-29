@@ -16,6 +16,7 @@ import type { TipologiaInvito } from './ModuloAccettaInvito';
 import type { VoceListino } from './CampiRichiesta';
 import { MetodiPagamento } from './MetodiPagamento';
 import { primoIban, primoLink } from '@/lib/link';
+import { TendinaCerca } from './TendinaCerca';
 
 /**
  * In testa alla scheda di un'attività organizzata da un'altra squadra
@@ -93,10 +94,7 @@ export function BannerCondivisa({
   const segnalati = versamenti.reduce((t, v) => t + v.importo, 0);
   const resto = dovuto !== null ? Math.max(0, Math.round((dovuto - segnalati) * 100) / 100) : 0;
   return (
-    <div
-      className={`card mb-6 space-y-3 ${invitata ? 'border-nvg/50' : ''}`}
-      data-banner-condivisa
-    >
+    <div className={`card mb-6 space-y-3 ${invitata ? 'border-nvg/50' : ''}`} data-banner-condivisa>
       <div className="flex flex-wrap items-center gap-2">
         <BadgeOrganizzatore organizzatore={organizzatore} grande />
         <span className="text-xs text-muted">
@@ -179,7 +177,10 @@ export function BannerCondivisa({
             ))}
           </ul>
           {admin && (
-            <FormAzione azione={impostaMandaForse} className="mt-2 flex flex-wrap items-center gap-2">
+            <FormAzione
+              azione={impostaMandaForse}
+              className="mt-2 flex flex-wrap items-center gap-2"
+            >
               <input type="hidden" name="id" value={eventId} />
               <input type="hidden" name="forse" value={mandaForse ? '0' : '1'} />
               <span className="text-xs text-muted">
@@ -213,16 +214,13 @@ export function BannerCondivisa({
               <FormAzione azione={proponiSquadra} className="space-y-4">
                 <input type="hidden" name="id" value={eventId} />
                 <Campo label="Quale squadra" span>
-                  <select name="collegamentoId" required defaultValue="" className="input">
-                    <option value="" disabled>
-                      — scegli fra le collegate —
-                    </option>
-                    {collegate.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.nome}
-                      </option>
-                    ))}
-                  </select>
+                  <TendinaCerca
+                    name="collegamentoId"
+                    required
+                    segnaposto="— scegli fra le collegate —"
+                    cerca="Cerca una squadra…"
+                    opzioni={collegate.map((c) => ({ valore: c.id, etichetta: c.nome }))}
+                  />
                 </Campo>
                 <p className="text-xs text-muted">
                   La proponiamo a {organizzatore.nome}, che la invita. Se non sono ancora collegati,
@@ -275,8 +273,8 @@ export function BannerCondivisa({
                     <>
                       <span className="text-warn">
                         Segnalati {fmtEuro(v.importo)}
-                        {v.metodo ? ` (${v.metodo})` : ''} il {fmtDateTime(v.il)}: da confermare
-                        da {organizzatore.nome}.
+                        {v.metodo ? ` (${v.metodo})` : ''} il {fmtDateTime(v.il)}: da confermare da{' '}
+                        {organizzatore.nome}.
                       </span>
                       {admin && (
                         <FormAzione azione={ritiraVersamento} className="contents">

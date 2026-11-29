@@ -10,6 +10,7 @@ import { Invia } from '@/components/Bottone';
 import { abilitaGestore, eliminaCassa, salvaCassa, togliGestore } from '@/actions/casse';
 import { MetodiCassa } from '@/components/MetodiCassa';
 import { BottoneElimina } from '@/components/CardRiga';
+import { TendinaCerca } from '@/components/TendinaCerca';
 
 export const dynamic = 'force-dynamic';
 
@@ -146,15 +147,16 @@ export default async function AltreCassePage() {
                         <FormAzione azione={abilitaGestore}>
                           <input type="hidden" name="cassaId" value={c.id} />
                           <Campo label="Persona *" span>
-                            <select name="userId" className="input" defaultValue="" required>
-                              <option value="">— scegli —</option>
-                              {abilitabili.map((p) => (
-                                <option key={p.id} value={p.id}>
-                                  {p.cognome} {p.nome}
-                                  {p.callsign ? ` · ${p.callsign}` : ''}
-                                </option>
-                              ))}
-                            </select>
+                            <TendinaCerca
+                              name="userId"
+                              required
+                              cerca="Cerca una persona…"
+                              opzioni={abilitabili.map((p) => ({
+                                valore: p.id,
+                                etichetta:
+                                  `${p.cognome} ${p.nome}` + (p.callsign ? ` · ${p.callsign}` : ''),
+                              }))}
+                            />
                           </Campo>
                           <p className="mt-2 text-xs text-muted">
                             Potrà confermare i pagamenti che finiscono in questa cassa.

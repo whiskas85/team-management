@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { primoIban, primoLink } from '@/lib/link';
 import { MetodiPagamento } from './MetodiPagamento';
 import { Icona } from './Icona';
+import { TendinaCerca } from './TendinaCerca';
 
 export type MetodoPersona = { id: string; nome: string; istruzioni: string | null };
 
@@ -74,19 +75,14 @@ export function SceltaBeneficiario({
   const chi = operatori.find((o) => o.id === scelto);
   return (
     <div className="space-y-2">
-      <select
+      <TendinaCerca
         name="beneficiarioId"
         value={scelto}
-        onChange={(e) => setScelto(e.target.value)}
-        className="input"
-      >
-        <option value="">— a nessuno in particolare —</option>
-        {operatori.map((o) => (
-          <option key={o.id} value={o.id}>
-            {o.nome}
-          </option>
-        ))}
-      </select>
+        onChange={setScelto}
+        vuota="— a nessuno in particolare —"
+        cerca="Cerca una persona…"
+        opzioni={operatori.map((o) => ({ valore: o.id, etichetta: o.nome }))}
+      />
       {chi && chi.metodi.length > 0 && (
         <TendinaMetodi nome={chi.nome} metodi={chi.metodi} riquadro />
       )}

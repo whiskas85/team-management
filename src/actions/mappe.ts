@@ -222,7 +222,71 @@ function scomponi(nome: string) {
  */
 export async function risolviLuogo(testo: string): Promise<LuogoRisolto> {
   await requireUser();
+  return completa(await risolvi(testo));
+}
 
+/** Un «nome» che in realtà sono coordinate: 45°17'44.2"N 7°46'22.0"E, o 45.29, 7.77. */
+const soloCoordinate = (s?: string) =>
+  !!s && (/\d+°/.test(s) || /^\s*-?\d{1,3}\.\d+\s*,\s*-?\d{1,3}\.\d+\s*$/.test(s));
+
+/**
+ * Trovato il punto, se mancano città o provincia (o il «nome» sono solo
+ * coordinate, come nei link di un punto segnato a mano), le si chiede a
+ * OpenStreetMap partendo dalle coordinate: via, città, sigla della provincia.
+ * Quello che il link diceva già resta com'è.
+ */
+async function completa(l: LuogoRisolto): Promise<LuogoRisolto> {
+  if (l.lat === undefined || l.lng === undefined) return l;
+  const coordinate = soloCoordinate(l.nome);
+  if (l.citta && l.provincia && !coordinate) return l;
+  const d = await dintorni(l.lat, l.lng);
+  if (!d) return l;
+  const nome = coordinate || !l.nome ? (d.via ?? d.citta ?? l.nome) : l.nome;
+  return {
+    ...l,
+    nome,
+    citta: l.citta ?? d.citta,
+    provincia: l.provincia ?? d.provincia,
+    indirizzo:
+      coordinate || !l.indirizzo
+        ? [d.via, [d.cap, d.citta, d.provincia].filter(Boolean).join(' ')]
+            .filter(Boolean)
+            .join(', ')
+        : l.indirizzo,
+  };
+}
+
+/** Le coordinate al contrario: cosa c'è lì (Nominatim, ricerca inversa). */
+async function dintorni(
+  lat: number,
+  lng: number,
+): Promise<{ via?: string; citta?: string; provincia?: string; cap?: string } | null> {
+  try {
+    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&accept-language=it&lat=${lat}&lon=${lng}`;
+    const risposta = await fetch(url, {
+      headers: { 'User-Agent': UA },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!risposta.ok) return null;
+    const dati = (await risposta.json()) as { address?: Record<string, string> };
+    const a = dati.address;
+    if (!a) return null;
+    const via = a.road ? `${a.road}${a.house_number ? ` ${a.house_number}` : ''}` : undefined;
+    const citta = a.city ?? a.town ?? a.village ?? a.municipality ?? a.hamlet;
+    // «IT-TO» → «TO»: la sigla, come la scriviamo noi
+    const sigla = a['ISO3166-2-lvl6']?.split('-')[1];
+    return {
+      via,
+      citta,
+      provincia: sigla && /^[A-Z]{2}$/.test(sigla) ? sigla : undefined,
+      cap: a.postcode,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function risolvi(testo: string): Promise<LuogoRisolto> {
   const input = testo.trim();
   if (!input) return { errore: 'Incolla un link o delle coordinate.' };
 

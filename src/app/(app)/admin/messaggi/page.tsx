@@ -30,9 +30,15 @@ import {
   aggiornaRubricaWhatsapp,
 } from '@/actions/messaggi';
 import { BottoneElimina, CardRiga } from '@/components/CardRiga';
+import { TendinaCerca } from '@/components/TendinaCerca';
 
 // i messaggi del certificato in scadenza stanno in Certificati medici → WhatsApp
-const ORDINE: ScatenanteMessaggio[] = ['COMPLEANNO', 'PROMEMORIA_ATTIVITA', 'QUOTA_APERTA', 'LIBERO'];
+const ORDINE: ScatenanteMessaggio[] = [
+  'COMPLEANNO',
+  'PROMEMORIA_ATTIVITA',
+  'QUOTA_APERTA',
+  'LIBERO',
+];
 
 /**
  * Messaggi automatici verso WhatsApp.
@@ -189,18 +195,17 @@ export default async function MessaggiPage() {
           <div className="mt-4 border-t border-line pt-4">
             <FormAzione azione={scegliGruppo} className="flex flex-wrap items-end gap-2">
               <Campo label="Gruppo su cui scrivere">
-                <select
+                <TendinaCerca
                   name="gruppoId"
                   defaultValue={collegamento?.gruppoId ?? ''}
-                  className="input w-72"
-                >
-                  <option value="">— scegli —</option>
-                  {gruppi.map((g) => (
-                    <option key={g.id} value={g.id}>
-                      {g.nome} ({g.partecipanti})
-                    </option>
-                  ))}
-                </select>
+                  className="w-72"
+                  vuota="— scegli —"
+                  cerca="Cerca un gruppo…"
+                  opzioni={gruppi.map((g) => ({
+                    valore: g.id,
+                    etichetta: `${g.nome} (${g.partecipanti})`,
+                  }))}
+                />
               </Campo>
               <Invia icona="salva" className="btn-ghost btn-sm">
                 Usa questo gruppo
@@ -217,7 +222,11 @@ export default async function MessaggiPage() {
 
       {/* ---------------------------------------------------- coda */}
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Statistica etichetta="In attesa di partire" valore={coda.length} tono={coda.length ? 'warn' : 'ok'} />
+        <Statistica
+          etichetta="In attesa di partire"
+          valore={coda.length}
+          tono={coda.length ? 'warn' : 'ok'}
+        />
         <Statistica etichetta="Modelli attivi" valore={modelli.filter((m) => m.attivo).length} />
         <Statistica
           etichetta="Gruppo predefinito"
@@ -277,9 +286,7 @@ export default async function MessaggiPage() {
                 </Badge>
                 <span className="text-muted">{m.aChi}</span>
                 <span className="min-w-0 flex-1 break-words">{m.testo}</span>
-                <span className="num text-muted">
-                  {fmtDateTime(m.inviatoIl ?? m.creatoIl)}
-                </span>
+                <span className="num text-muted">{fmtDateTime(m.inviatoIl ?? m.creatoIl)}</span>
                 {m.stato === 'ERRORE' && m.esito && (
                   <span className="w-full text-danger">{m.esito}</span>
                 )}

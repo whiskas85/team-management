@@ -7,6 +7,7 @@ import { Invia } from './Bottone';
 import { Campo } from './ui';
 import { QuoteEvento } from './QuoteEvento';
 import type { VoceListino } from './CampiRichiesta';
+import { TendinaCerca } from './TendinaCerca';
 
 export type TipologiaInvito = {
   id: string;
@@ -61,22 +62,15 @@ export function ModuloAccettaInvito({
         che l’avete accettata.
       </p>
       <Campo label="Tipologia *" span>
-        <select
+        <TendinaCerca
           name="tipoId"
           required
           value={tipoId}
-          onChange={(e) => setTipoId(e.target.value)}
-          className="input"
-        >
-          <option value="" disabled>
-            — scegli fra le nostre —
-          </option>
-          {tipologie.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.nome}
-            </option>
-          ))}
-        </select>
+          onChange={setTipoId}
+          segnaposto="— scegli fra le nostre —"
+          cerca="Cerca una tipologia…"
+          opzioni={tipologie.map((t) => ({ valore: t.id, etichetta: t.nome }))}
+        />
         {tipoLoro && (
           <span className="mt-1 block text-[11px] text-muted">
             Per {organizzatore} è «{tipoLoro}».

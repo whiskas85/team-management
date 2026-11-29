@@ -1,4 +1,5 @@
 import { Campo } from './ui';
+import { TendinaCerca } from './TendinaCerca';
 import { PosizioneCampo } from './PosizioneCampo';
 import { CampoTelefono } from './CampoTelefono';
 
@@ -75,30 +76,27 @@ export function FormCampo({
         {!nostro && (
           <>
             <Campo label="Di chi è">
-          <select
-            name="squadraId"
-            defaultValue={
-              campo
-                ? (campo.squadraId ?? (campo.nostro ? '' : 'terzi'))
-                : (squadraPredefinita ?? '')
-            }
-            className="input"
-          >
-            <option value="">Nostro</option>
-            <option value="terzi">Di nessuna squadra (struttura, privato…)</option>
-            {squadre.length > 0 && (
-              <optgroup label="Di un’altra squadra">
-                {squadre.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.stato === 'PREFERITA' ? '★ ' : ''}
-                    {s.nome}
-                    {s.stato === 'DISATTIVATA' ? ' (disattivata)' : ''}
-                  </option>
-                ))}
-              </optgroup>
-            )}
-          </select>
-        </Campo>
+              <TendinaCerca
+                name="squadraId"
+                defaultValue={
+                  campo
+                    ? (campo.squadraId ?? (campo.nostro ? '' : 'terzi'))
+                    : (squadraPredefinita ?? '')
+                }
+                cerca="Cerca una squadra…"
+                opzioni={[
+                  { valore: '', etichetta: 'Nostro' },
+                  { valore: 'terzi', etichetta: 'Di nessuna squadra (struttura, privato…)' },
+                  ...squadre.map((s) => ({
+                    valore: s.id,
+                    etichetta: `${s.stato === 'PREFERITA' ? '★ ' : ''}${s.nome}${
+                      s.stato === 'DISATTIVATA' ? ' (disattivata)' : ''
+                    }`,
+                    gruppo: 'Di un’altra squadra',
+                  })),
+                ]}
+              />
+            </Campo>
 
             <Campo label="Referente">
               <input name="referente" defaultValue={campo?.referente ?? ''} className="input" />

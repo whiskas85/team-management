@@ -11,6 +11,7 @@ import { Campo } from './ui';
 import { FormAzione } from './Form';
 import { BottoneModale } from './Modale';
 import { Invia } from './Bottone';
+import { TendinaCerca } from './TendinaCerca';
 
 type Persona = { id: string; nome: string; cognome: string; callsign: string | null };
 type Metodo = { id: string; nome: string };
@@ -70,15 +71,15 @@ export async function CreditiCassa({
             </p>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Campo label="Chi ha versato *" span>
-                <select name="userId" required className="input" defaultValue="">
-                  <option value="">— seleziona —</option>
-                  {persone.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.cognome} {p.nome}
-                      {p.callsign ? ` · ${p.callsign}` : ''}
-                    </option>
-                  ))}
-                </select>
+                <TendinaCerca
+                  name="userId"
+                  required
+                  cerca="Cerca una persona…"
+                  opzioni={persone.map((p) => ({
+                    valore: p.id,
+                    etichetta: `${p.cognome} ${p.nome}` + (p.callsign ? ` · ${p.callsign}` : ''),
+                  }))}
+                />
               </Campo>
               <Campo label="Importo (€) *">
                 <input
@@ -236,17 +237,18 @@ export async function CreditiCassa({
                   </p>
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <Campo label="A chi *" span>
-                      <select name="aUserId" required className="input" defaultValue="">
-                        <option value="">— seleziona —</option>
-                        {persone
+                      <TendinaCerca
+                        name="aUserId"
+                        required
+                        cerca="Cerca una persona…"
+                        opzioni={persone
                           .filter((p) => p.id !== c.userId)
-                          .map((p) => (
-                            <option key={p.id} value={p.id}>
-                              {p.cognome} {p.nome}
-                              {p.callsign ? ` · ${p.callsign}` : ''}
-                            </option>
-                          ))}
-                      </select>
+                          .map((p) => ({
+                            valore: p.id,
+                            etichetta:
+                              `${p.cognome} ${p.nome}` + (p.callsign ? ` · ${p.callsign}` : ''),
+                          }))}
+                      />
                     </Campo>
                     <Campo label="Quanto (€)">
                       <input

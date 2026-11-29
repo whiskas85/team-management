@@ -8,6 +8,7 @@ import { Campo } from './ui';
 import { salvaBacheca } from '@/actions/bacheche';
 import { Icona } from './Icona';
 import { ICONE_BACHECA, iconaBacheca } from '@/lib/icone-bacheca';
+import { TendinaCerca } from './TendinaCerca';
 
 export type PersonaScelta = {
   id: string;
@@ -60,7 +61,10 @@ function Spunta({
         ))}
       <div className="max-h-48 space-y-0.5 overflow-y-auto">
         {visibili.map((p) => (
-          <label key={p.id} className="flex items-center gap-2 rounded px-1 py-0.5 text-sm hover:bg-surface">
+          <label
+            key={p.id}
+            className="flex items-center gap-2 rounded px-1 py-0.5 text-sm hover:bg-surface"
+          >
             <input
               type="checkbox"
               name={nome}
@@ -119,7 +123,13 @@ export function FormBacheca({
       {bacheca && <input type="hidden" name="id" value={bacheca.id} />}
 
       <Campo label="Nome *">
-        <input name="nome" required defaultValue={bacheca?.nome} className="input" placeholder="Comunicazioni" />
+        <input
+          name="nome"
+          required
+          defaultValue={bacheca?.nome}
+          className="input"
+          placeholder="Comunicazioni"
+        />
       </Campo>
       <Campo label="A cosa serve">
         <input
@@ -201,18 +211,13 @@ export function FormBacheca({
       </div>
 
       <Campo label="Moderatore">
-        <select
+        <TendinaCerca
           name="moderatoreId"
           defaultValue={bacheca ? (bacheca.moderatoreId ?? '') : moderatorePredefinito}
-          className="input"
-        >
-          <option value="">Nessuno: la modera l’admin</option>
-          {gestori.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.nome}
-            </option>
-          ))}
-        </select>
+          vuota="Nessuno: la modera l’admin"
+          cerca="Cerca una persona…"
+          opzioni={gestori.map((p) => ({ valore: p.id, etichetta: p.nome }))}
+        />
         <span className="mt-1 block text-xs text-muted">
           Cancella messaggi e risposte di chiunque, quando serve rimettere ordine.
         </span>

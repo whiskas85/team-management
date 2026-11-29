@@ -39,6 +39,7 @@ import {
   statoVoce,
 } from '@/actions/mercatino';
 import { BottoneElimina } from './CardRiga';
+import { TendinaCerca } from './TendinaCerca';
 
 /* eslint-disable @next/next/no-img-element */
 
@@ -871,14 +872,17 @@ function FormVoce({
           stessa decisione. Sono due, e questa è la seconda. */}
       {ufficiale && (
         <Campo label="Da dove esce" span>
-          <select name="articoloId" defaultValue={voce?.articoloId ?? ''} className="input">
-            <option value="">Si ordina al fornitore a ogni giro</option>
-            {scaffali.map((a) => (
-              <option key={a.id} value={a.id}>
-                Dal magazzino · {a.categoria ? `${a.categoria} — ${a.nome}` : a.nome}
-              </option>
-            ))}
-          </select>
+          <TendinaCerca
+            name="articoloId"
+            defaultValue={voce?.articoloId ?? ''}
+            vuota="Si ordina al fornitore a ogni giro"
+            cerca="Cerca un articolo del magazzino…"
+            opzioni={scaffali.map((a) => ({
+              valore: a.id,
+              etichetta: `Dal magazzino · ${a.nome}`,
+              gruppo: a.categoria ?? undefined,
+            }))}
+          />
           <span className="mt-1 block text-[11px] text-muted">
             Collegata a uno scaffale, questa voce ha una giacenza che scende e finita è finita.
             Scollegata, si chiede al fornitore a ogni raccolta e non finisce mai. Gli scaffali si

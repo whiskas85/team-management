@@ -10,6 +10,7 @@ import { OraRitrovo } from './OraRitrovo';
 import { SchedeModulo } from './SchedeModulo';
 import { RilascioNelModulo } from './RilascioNelModulo';
 import type { VoceListino } from './CampiRichiesta';
+import { TendinaCerca } from './TendinaCerca';
 
 type CampoGioco = { id: string; nome: string; citta: string | null; attivo?: boolean };
 type Tipologia = { id: string; nome: string; attivo?: boolean };
@@ -226,16 +227,17 @@ export function FormEvento({
       ) : (
         <>
       <Campo label="Campo">
-        <select name="fieldId" defaultValue={evento?.fieldId ?? ''} className="input">
-          <option value="">— nessuno —</option>
-          {campi.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.nome}
-              {c.citta ? ` · ${c.citta}` : ''}
-              {c.attivo === false ? ' (archiviato)' : ''}
-            </option>
-          ))}
-        </select>
+        <TendinaCerca
+          name="fieldId"
+          defaultValue={evento?.fieldId ?? ''}
+          vuota="— nessuno —"
+          cerca="Cerca un campo o un paese…"
+          opzioni={campi.map((c) => ({
+            valore: c.id,
+            etichetta: c.nome + (c.attivo === false ? ' (archiviato)' : ''),
+            sotto: c.citta,
+          }))}
+        />
       </Campo>
 
       <CercaLuogo
@@ -342,15 +344,16 @@ export function FormEvento({
           )}
 
           <Campo label="Tipologia">
-            <select name="tipoId" defaultValue={evento?.tipoId ?? ''} className="input">
-              <option value="">— nessuna —</option>
-              {tipologie.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.nome}
-                  {t.attivo === false ? ' (disattivata)' : ''}
-                </option>
-              ))}
-            </select>
+            <TendinaCerca
+              name="tipoId"
+              defaultValue={evento?.tipoId ?? ''}
+              vuota="— nessuna —"
+              cerca="Cerca una tipologia…"
+              opzioni={tipologie.map((t) => ({
+                valore: t.id,
+                etichetta: t.nome + (t.attivo === false ? ' (disattivata)' : ''),
+              }))}
+            />
           </Campo>
 
           {/* Quanto dura la gara sul volantino. Su una riunione non vuol
@@ -455,18 +458,13 @@ export function FormEvento({
                   venerdi', due giornate della stessa trasferta. */}
               {collegabili.length > 0 && (
                 <Campo label="Fa parte di" span>
-                  <select
+                  <TendinaCerca
                     name="collegatoAId"
-                    className="input"
                     defaultValue={evento?.collegatoAId ?? ''}
-                  >
-                    <option value="">Niente: e&rsquo; una giornata a se&rsquo;</option>
-                    {collegabili.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.titolo} &middot; {c.quando}
-                      </option>
-                    ))}
-                  </select>
+                    vuota="Niente: è una giornata a sé"
+                    cerca="Cerca un’attività…"
+                    opzioni={collegabili.map((c) => ({ valore: c.id, etichetta: c.titolo, sotto: c.quando }))}
+                  />
                   <p className="mt-1 text-xs text-muted">
                     Per le statistiche le due contano come un impegno solo: chi c&rsquo;era non ci
                     poteva stare due volte. Quelle che si sovrappongono nell&rsquo;orario lo fanno

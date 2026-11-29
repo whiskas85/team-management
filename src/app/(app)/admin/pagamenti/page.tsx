@@ -29,6 +29,7 @@ import { gruppiDellaVista, TitoloGruppo } from '@/components/GruppiAttivita';
 import { BottoneElimina, CardRiga } from '@/components/CardRiga';
 import { CreditiCassa } from '@/components/CreditiCassa';
 import { creditiDellaCassa, creditoInCassa } from '@/lib/credito';
+import { TendinaCerca } from '@/components/TendinaCerca';
 
 const FILTRI = {
   dagestire: 'Da gestire',
@@ -202,14 +203,15 @@ export default async function AdminPagamentiPage({
         <FormAzione azione={salvaPagamento}>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Campo label="Operatore *">
-              <select name="userId" required className="input" defaultValue="">
-                <option value="">— seleziona —</option>
-                {operatori.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.cognome} {g.nome}
-                  </option>
-                ))}
-              </select>
+              <TendinaCerca
+                name="userId"
+                required
+                cerca="Cerca una persona…"
+                opzioni={operatori.map((g) => ({
+                  valore: g.id,
+                  etichetta: `${g.cognome} ${g.nome}`,
+                }))}
+              />
             </Campo>
             <Campo label="Tipo">
               <select name="tipo" className="input" defaultValue="EVENTO">
@@ -223,14 +225,12 @@ export default async function AdminPagamentiPage({
               </select>
             </Campo>
             <Campo label="Evento collegato">
-              <select name="eventId" className="input" defaultValue="">
-                <option value="">— nessuno —</option>
-                {eventi.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.titolo}
-                  </option>
-                ))}
-              </select>
+              <TendinaCerca
+                name="eventId"
+                vuota="— nessuno —"
+                cerca="Cerca un’attività…"
+                opzioni={eventi.map((e) => ({ valore: e.id, etichetta: e.titolo }))}
+              />
             </Campo>
             {/* una quota può andare in un'altra cassa: nasce da incassare, e
                 la conferma chi la gestisce */}
