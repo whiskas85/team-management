@@ -388,6 +388,7 @@ export default async function CalendarioPage({
                     card: (
                       <CardEvento
                         e={e}
+                        puoChiudere={puo(me, 'calendario.stato')}
                         elimina={puo(me, 'calendario.elimina') ? <EliminaEvento id={e.id} titolo={e.titolo} /> : undefined}
                         paga={
                           e.quotaDovuta && !e.quotaSaldata ? (

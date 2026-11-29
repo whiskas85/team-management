@@ -5,6 +5,8 @@ import { NavigaMenu, type MetaNaviga } from './NavigaMenu';
 import { Badge } from './ui';
 import { Icona } from './Icona';
 import { AdesioneEvento } from './AdesioneEvento';
+import { AzioneBottone } from './AzioneBottone';
+import { cambiaStatoEvento } from '@/actions/eventi';
 import { fmtDateTime, fmtEuro, fmtTime, umanizza } from '@/lib/format';
 import { etichettaEvento, tonoEvento, tonoRsvp } from '@/lib/domain';
 import { BadgeOrganizzatore, type Organizzatore } from './BadgeOrganizzatore';
@@ -212,8 +214,14 @@ export function CardEvento({
   azioni,
   elimina,
   paga,
+  puoChiudere = false,
 }: {
   e: EventoLista;
+  /**
+   * Chi può cambiare lo stato (calendario.stato): su un'attività terminata, al
+   * posto di Naviga, gli si propone di chiuderla.
+   */
+  puoChiudere?: boolean;
   azioni?: ReactNode;
   /** Il «Paga» della mia quota (PagaEvento): accanto ai pulsanti di presenza. */
   paga?: ReactNode;
@@ -248,8 +256,12 @@ export function CardEvento({
    * area cliccabile, perché il corpo è tutto un link all'attività.
    */
   const v = e.viaggio;
-  const nav = meteNaviga(e);
-  const striscia = !!nav || !!v || !!e.ritrovo;
+  // Finita, al campo non ci va più nessuno: niente Naviga, né ritrovo o
+  // macchina. A chi può, la striscia propone di chiuderla (diventa
+  // «Conclusa»), che è l'unica cosa che resta da fare
+  const terminata = e.fase === 'terminata';
+  const nav = terminata ? null : meteNaviga(e);
+  const striscia = terminata ? puoChiudere : !!nav || !!v || !!e.ritrovo;
   // «Paga» va in fila ai pulsanti di presenza, quando ci sono
   const pagaQui = pagata ? null : paga;
   const conPresenza = e.adesioniAperte || (e.iscrizioniChiuse && e.mioStato !== 'ASSENTE');
@@ -333,7 +345,22 @@ export function CardEvento({
           fascia loro. Il «Ci sei?» non c'è più — i tre pulsanti qui sotto la
           domanda la fanno da soli, e quello scelto resta acceso: scriverlo
           anche a parole era dire due volte la stessa cosa. */}
-      {striscia && (
+      {striscia && terminata && (
+        <div className="flex items-center gap-3 border-t border-line px-4 py-2.5">
+          <p className="min-w-0 flex-1 text-xs text-muted">
+            È finita: chiudila, così passa fra le concluse.
+          </p>
+          <AzioneBottone
+            azione={cambiaStatoEvento}
+            valori={{ id: e.id, status: 'CONCLUSA' }}
+            icona="chiudi"
+            className="btn-primary btn-sm shrink-0"
+          >
+            Chiudila
+          </AzioneBottone>
+        </div>
+      )}
+      {striscia && !terminata && (
         <div className="flex items-center gap-3 border-t border-line px-4 py-2.5">
           {/* In macchina il punto che conta è dove si sale, non il ritrovo
               dell'attività: chi guida ha l'itinerario intero. */}

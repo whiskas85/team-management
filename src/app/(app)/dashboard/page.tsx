@@ -401,6 +401,7 @@ export default async function DashboardPage({
               <CardEvento
                 key={e.id}
                 e={e}
+                puoChiudere={puo(me, 'calendario.stato')}
                 paga={
                   e.quotaDovuta && !e.quotaSaldata ? (
                     <PagaEvento eventId={e.id} userId={me.id} titolo={e.titolo} />
@@ -435,6 +436,7 @@ export default async function DashboardPage({
               <CardEvento
                 key={e.id}
                 e={e}
+                puoChiudere={puo(me, 'calendario.stato')}
                 paga={
                   e.quotaDovuta && !e.quotaSaldata ? (
                     <PagaEvento eventId={e.id} userId={me.id} titolo={e.titolo} />

@@ -5,6 +5,16 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.76.1 — 29 novembre 2026
+
+### Migliorato
+
+- **Attività terminata: nella card, «Chiudila» al posto di Naviga.** Quando
+  un'attività è finita (la card dice «Terminata»), al campo non ci va più
+  nessuno: spariscono Naviga, ritrovo e macchina, e a chi può cambiare lo
+  stato delle attività la card propone «È finita: chiudila» con il pulsante
+  che la porta fra le concluse. Gli altri non vedono la striscia.
+
 ## 3.76.0 — 29 novembre 2026
 
 ### Nuovo
