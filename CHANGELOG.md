@@ -5,6 +5,14 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.77.1 — 29 novembre 2026
+
+### Corretto
+
+- **Un'attività chiusa sparisce da «Oggi».** Nella home le attività di oggi
+  restavano anche dopo averle chiuse (concluse); adesso, chiusa, una giocata
+  esce da «Oggi» e resta nello storico.
+
 ## 3.77.0 — 29 novembre 2026
 
 ### Nuovo

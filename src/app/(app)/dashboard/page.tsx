@@ -37,7 +37,8 @@ export default async function DashboardPage({
       stato: me.stato,
       userId: me.id,
       admin: puo(me, 'calendario.inviti'),
-      dove: { inizio: { gte: inizioOggi }, status: { not: 'ANNULLATA' } },
+      // chiusa (conclusa) è storia: anche se era stamattina, da «oggi» sparisce
+      dove: { inizio: { gte: inizioOggi }, status: { notIn: ['ANNULLATA', 'CONCLUSA'] } },
       limite: 6,
     }),
     tesserato
