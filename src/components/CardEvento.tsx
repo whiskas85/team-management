@@ -265,11 +265,15 @@ export function CardEvento({
   // «Conclusa»), che è l'unica cosa che resta da fare
   const terminata = e.fase === 'terminata';
   const nav = terminata ? null : meteNaviga(e);
-  const striscia = terminata ? puoChiudere : !!nav || !!v || !!e.ritrovo;
+  const striscia = !terminata && (!!nav || !!v || !!e.ritrovo);
+  // finita: niente bottoniera delle presenze. Nel piede, per chi può, l'appello
+  // e la chiusura
+  const chiusura = terminata && puoChiudere;
   // «Paga» va in fila ai pulsanti di presenza, quando ci sono
   const pagaQui = pagata ? null : paga;
-  const conPresenza = e.adesioniAperte || (e.iscrizioniChiuse && e.mioStato !== 'ASSENTE');
-  const piede = e.adesioniAperte || e.iscrizioniChiuse || azioni || quota;
+  const conPresenza =
+    !terminata && (e.adesioniAperte || (e.iscrizioniChiuse && e.mioStato !== 'ASSENTE'));
+  const piede = conPresenza || (e.iscrizioniChiuse && !terminata) || azioni || quota || chiusura;
 
   return (
     <div className="relative flex h-full flex-col rounded-lg border border-line bg-surface">
@@ -332,7 +336,21 @@ export function CardEvento({
         {e.status !== 'INVITATA' && (
         <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-line pt-3">
           <ContoAdesioni e={e} />
-          {!e.adesioniAperte && (
+          {terminata ? (
+            // finita: niente più pulsanti, la mia presenza la dice un badge.
+            // Dopo l'appello vale quello che ha segnato, prima la risposta
+            <span className="ml-auto">
+              {e.mioPresente === true ? (
+                <Badge tono="ok">C’eri</Badge>
+              ) : e.mioPresente === false ? (
+                <Badge tono="danger">Non c’eri</Badge>
+              ) : e.mioStato ? (
+                <Badge tono={tonoRsvp[e.mioStato] ?? 'neutro'}>{umanizza(e.mioStato)}</Badge>
+              ) : (
+                <Badge tono="neutro">Non hai risposto</Badge>
+              )}
+            </span>
+          ) : !e.adesioniAperte && (
             <span className="ml-auto">
               {e.mioStato ? (
                 <Badge tono={tonoRsvp[e.mioStato] ?? 'neutro'}>{umanizza(e.mioStato)}</Badge>
@@ -349,45 +367,6 @@ export function CardEvento({
           fascia loro. Il «Ci sei?» non c'è più — i tre pulsanti qui sotto la
           domanda la fanno da soli, e quello scelto resta acceso: scriverlo
           anche a parole era dire due volte la stessa cosa. */}
-      {striscia && terminata && (
-        <div className="flex items-center gap-3 border-t border-line px-4 py-2.5">
-          {/* chiusa, l'appello non si fa più: prima va detto se c'è */}
-          <p className="min-w-0 flex-1 text-xs text-muted">
-            {e.appelloIl ? (
-              <>
-                <span className="text-nvg">
-                  Appello fatto · {e.presentiAppello ?? 0}{' '}
-                  {e.presentiAppello === 1 ? 'presente' : 'presenti'}
-                </span>
-                <span className="block">È finita: chiudila, così passa fra le concluse.</span>
-              </>
-            ) : (
-              <>
-                <span className="text-warn">Appello non ancora fatto</span>
-                <span className="block">Fallo prima di chiuderla: dopo non si può più.</span>
-              </>
-            )}
-          </p>
-          {!e.appelloIl && (
-            <Link href={`/calendario/${e.id}`} className="btn-primary btn-sm shrink-0">
-              Fai l’appello
-            </Link>
-          )}
-          <AzioneBottone
-            azione={cambiaStatoEvento}
-            valori={{ id: e.id, status: 'CONCLUSA' }}
-            icona="chiudi"
-            conferma={
-              e.appelloIl
-                ? undefined
-                : 'L’appello non è stato fatto: chiudendola non si potrà più fare. Chiuderla lo stesso?'
-            }
-            className={`${e.appelloIl ? 'btn-primary' : 'btn-ghost'} btn-sm shrink-0`}
-          >
-            Chiudila
-          </AzioneBottone>
-        </div>
-      )}
       {striscia && !terminata && (
         <div className="flex items-center gap-3 border-t border-line px-4 py-2.5">
           {/* In macchina il punto che conta è dove si sale, non il ritrovo
@@ -448,6 +427,45 @@ export function CardEvento({
           di una bozza, tutto allineato a destra come in tutte le card. */}
       {piede && (
         <div className="flex flex-wrap items-center justify-end gap-2 rounded-b-[calc(0.5rem-1px)] border-t border-line bg-ink/[0.045] px-4 py-3 [&>div]:justify-end">
+          {chiusura && (
+            <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 border-b border-line pb-3 [justify-content:flex-start!important]">
+              {/* chiusa, l'appello non si fa più: prima va detto se c'è */}
+              <p className="min-w-0 flex-1 text-xs text-muted">
+                {e.appelloIl ? (
+                  <>
+                    <span className="text-nvg">
+                      Appello fatto · {e.presentiAppello ?? 0}{' '}
+                      {e.presentiAppello === 1 ? 'presente' : 'presenti'}
+                    </span>
+                    <span className="block">È finita: chiudila, così passa fra le concluse.</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="text-warn">Appello non ancora fatto</span>
+                    <span className="block">Fallo prima di chiuderla: dopo non si può più.</span>
+                  </>
+                )}
+              </p>
+              {!e.appelloIl && (
+                <Link href={`/calendario/${e.id}`} className="btn-primary btn-sm shrink-0">
+                  Fai l’appello
+                </Link>
+              )}
+              <AzioneBottone
+                azione={cambiaStatoEvento}
+                valori={{ id: e.id, status: 'CONCLUSA' }}
+                icona="chiudi"
+                conferma={
+                  e.appelloIl
+                    ? undefined
+                    : 'L’appello non è stato fatto: chiudendola non si potrà più fare. Chiuderla lo stesso?'
+                }
+                className={`${e.appelloIl ? 'btn-primary' : 'btn-ghost'} btn-sm shrink-0`}
+              >
+                Chiudila
+              </AzioneBottone>
+            </div>
+          )}
           {/* Quanto costa, a sinistra: la cifra colorata (da pagare o
               pagata), e accanto «Pagato» quando è saldata. */}
           {quota && (
@@ -458,7 +476,7 @@ export function CardEvento({
               {pagata && <Badge tono="ok">Pagato</Badge>}
             </span>
           )}
-          {e.adesioniAperte && (
+          {e.adesioniAperte && !terminata && (
             <AdesioneEvento
               eventId={e.id}
               scelta={e.mioStato}
@@ -468,9 +486,9 @@ export function CardEvento({
               accanto={pagaQui}
             />
           )}
-          {e.iscrizioniChiuse && <BadgeIscrizioniChiuse />}
+          {e.iscrizioniChiuse && !terminata && <BadgeIscrizioniChiuse />}
           {/* chiuse: resta solo «non ci sono», per chi non lo ha già detto */}
-          {e.iscrizioniChiuse && e.mioStato !== 'ASSENTE' && (
+          {e.iscrizioniChiuse && !terminata && e.mioStato !== 'ASSENTE' && (
             <AdesioneEvento
               eventId={e.id}
               scelta={e.mioStato}

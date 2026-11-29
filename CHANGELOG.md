@@ -5,6 +5,17 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.76.3 — 29 novembre 2026
+
+### Migliorato
+
+- **Attività terminata: niente più bottoniera delle presenze.** Rispondere a
+  un'attività finita non serve: spariscono «ci sono / forse / non ci sono» e
+  il blocco delle iscrizioni chiuse. L'appello e «Chiudila» scendono nel
+  piede della card. Accanto ai conteggi, un badge con la mia presenza: dopo
+  l'appello «C'eri» o «Non c'eri», prima la risposta che avevo dato, o «Non
+  hai risposto».
+
 ## 3.76.2 — 29 novembre 2026
 
 ### Migliorato
