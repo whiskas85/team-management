@@ -41,6 +41,10 @@ export type EventoLista = {
   status: string;
   /** In corso, o finita e ancora da chiudere. Nulla prima e dopo. */
   fase: FaseAttivita | null;
+  /** Quando è stato salvato l'ultimo appello (null: non ancora fatto). */
+  appelloIl?: Date | null;
+  /** Quanti l'appello ha segnato presenti. */
+  presentiAppello?: number;
   visibilita: string | null;
   inizio: Date;
   /** Quando finisce, se lo si sa: per contare i giorni che occupa. */
@@ -347,14 +351,38 @@ export function CardEvento({
           anche a parole era dire due volte la stessa cosa. */}
       {striscia && terminata && (
         <div className="flex items-center gap-3 border-t border-line px-4 py-2.5">
+          {/* chiusa, l'appello non si fa più: prima va detto se c'è */}
           <p className="min-w-0 flex-1 text-xs text-muted">
-            È finita: chiudila, così passa fra le concluse.
+            {e.appelloIl ? (
+              <>
+                <span className="text-nvg">
+                  Appello fatto · {e.presentiAppello ?? 0}{' '}
+                  {e.presentiAppello === 1 ? 'presente' : 'presenti'}
+                </span>
+                <span className="block">È finita: chiudila, così passa fra le concluse.</span>
+              </>
+            ) : (
+              <>
+                <span className="text-warn">Appello non ancora fatto</span>
+                <span className="block">Fallo prima di chiuderla: dopo non si può più.</span>
+              </>
+            )}
           </p>
+          {!e.appelloIl && (
+            <Link href={`/calendario/${e.id}`} className="btn-primary btn-sm shrink-0">
+              Fai l’appello
+            </Link>
+          )}
           <AzioneBottone
             azione={cambiaStatoEvento}
             valori={{ id: e.id, status: 'CONCLUSA' }}
             icona="chiudi"
-            className="btn-primary btn-sm shrink-0"
+            conferma={
+              e.appelloIl
+                ? undefined
+                : 'L’appello non è stato fatto: chiudendola non si potrà più fare. Chiuderla lo stesso?'
+            }
+            className={`${e.appelloIl ? 'btn-primary' : 'btn-ghost'} btn-sm shrink-0`}
           >
             Chiudila
           </AzioneBottone>

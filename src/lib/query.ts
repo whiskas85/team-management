@@ -263,6 +263,9 @@ export async function eventiPerLista({
     status: e.status,
     // in corso, o finita e ancora da chiudere: lo dice l'orologio
     fase: faseAttivita(e, ora),
+    // l'appello: se è stato fatto, e quanti c'erano davvero
+    appelloIl: e.appelloIl,
+    presentiAppello: e.rsvps.filter((r) => r.presente === true).length,
     visibilita: e.visibilita,
     inizio: e.inizio,
     fine: e.fine,

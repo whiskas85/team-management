@@ -5,6 +5,15 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.76.2 — 29 novembre 2026
+
+### Migliorato
+
+- **Attività terminata: la card dice se è stato fatto l'appello.** «Appello
+  fatto · 5 presenti», e allora «Chiudila». Se manca: «Appello non ancora
+  fatto: fallo prima di chiuderla, dopo non si può più», con «Fai l'appello»
+  che porta alla scheda; «Chiudila» resta, ma chiede conferma.
+
 ## 3.76.1 — 29 novembre 2026
 
 ### Migliorato
