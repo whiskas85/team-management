@@ -11,6 +11,7 @@ import {
 import { comeChiamare, fmtDate, fmtDateTime, fmtEuro, nomeCompleto } from '../format';
 import { filtroVisibilita } from '../query';
 import { quotaPer } from '../quote';
+import { leggiRegistro } from '../registro-cassa';
 import { documentoDa, elencoDocumenti, puoLeggere } from '../documenti';
 import { SCATENANTI } from '../messaggi';
 import { rispondiEvento, salvaEvento } from '@/actions/eventi';
@@ -488,6 +489,200 @@ const cassaRiepilogo: Strumento = {
   },
 };
 
+/** Una data «2026-03-01» dai parametri; null se manca o non è una data. */
+const giorno = (arg: Record<string, unknown>, k: string) => {
+  const t = testo(arg, k);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) return null;
+  const d = new Date(`${t}T00:00:00`);
+  return Number.isNaN(d.getTime()) ? null : d;
+};
+const isoGiorno = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+const storicoAttivita: Strumento = {
+  nome: 'storico_attivita',
+  descrizione:
+    'Le attività già svolte in un periodo: data, tipo, titolo, campo e quanti c’erano. I presenti sono quelli dell’appello quando è stato fatto, altrimenti quelli che avevano detto «ci sono» (il campo presentiDa lo dice). In fondo un riepilogo per tipo. Le annullate sono escluse, salvo chiederle. Pensato per statistiche e presentazioni sempre aggiornate.',
+  parametri: {
+    type: 'object',
+    properties: {
+      da: { type: 'string', description: 'Dal giorno (AAAA-MM-GG). Predefinito: un anno fa.' },
+      a: { type: 'string', description: 'Fino al giorno (AAAA-MM-GG), compreso. Predefinito: oggi.' },
+      tipo: { type: 'string', description: 'Solo le attività di questo tipo (nome, anche in parte).' },
+      includiAnnullate: { type: 'boolean', description: 'Anche le annullate. Predefinito: no.' },
+      limite: { type: 'number', description: 'Quante al massimo, dalle più recenti. Predefinito 300, massimo 2000.' },
+    },
+  },
+  async esegui(me, arg) {
+    const adesso = new Date();
+    const a = giorno(arg, 'a') ?? adesso;
+    const fino = new Date(a);
+    fino.setDate(fino.getDate() + 1);
+    const da = giorno(arg, 'da') ?? new Date(adesso.getFullYear() - 1, adesso.getMonth(), adesso.getDate());
+    const limite = Math.min(2000, Math.max(1, Math.round(numero(arg, 'limite') ?? 300)));
+    const tipo = testo(arg, 'tipo');
+    const annullate = arg.includiAnnullate === true;
+
+    const eventi = await prisma.event.findMany({
+      where: {
+        AND: [
+          filtroVisibilita(me.stato, puo(me, 'calendario.bozze'), me.id),
+          // già svolte: cominciate prima di adesso, e mai le bozze
+          { inizio: { gte: da, lt: fino < adesso ? fino : adesso } },
+          { status: { in: annullate ? ['RILASCIATA', 'CONCLUSA', 'ANNULLATA'] : ['RILASCIATA', 'CONCLUSA'] } },
+          tipo ? { tipo: { nome: { contains: tipo, mode: 'insensitive' } } } : {},
+        ],
+      },
+      orderBy: { inizio: 'desc' },
+      take: limite,
+      include: {
+        tipo: { select: { nome: true } },
+        field: { select: { nome: true, citta: true, provincia: true } },
+        rsvps: { select: { status: true, presente: true } },
+      },
+    });
+
+    const righe = eventi.map((e) => {
+      const appello = !!e.appelloIl;
+      const presenti = appello
+        ? e.rsvps.filter((r) => r.presente === true).length
+        : e.rsvps.filter((r) => r.status === 'PRESENTE').length;
+      return {
+        id: e.id,
+        data: isoGiorno(e.inizio),
+        quando: fmtDateTime(e.inizio),
+        tipo: e.tipo?.nome ?? null,
+        titolo: e.titolo,
+        campo: e.field?.nome ?? (e.luogo?.trim() || null),
+        citta: e.field?.citta ?? null,
+        provincia: e.field?.provincia ?? null,
+        stato: e.status,
+        presenti,
+        presentiDa: appello ? 'appello' : 'adesioni',
+        motivoAnnullamento: e.status === 'ANNULLATA' ? e.motivoAnnullamento : undefined,
+      };
+    });
+
+    // il riepilogo per tipo: quello che finisce nelle slide
+    const perTipo = new Map<string, { tipo: string; attivita: number; presenti: number }>();
+    for (const r of righe) {
+      if (r.stato === 'ANNULLATA') continue;
+      const k = r.tipo ?? 'Senza tipologia';
+      const t = perTipo.get(k) ?? { tipo: k, attivita: 0, presenti: 0 };
+      t.attivita++;
+      t.presenti += r.presenti;
+      perTipo.set(k, t);
+    }
+    const svolte = righe.filter((r) => r.stato !== 'ANNULLATA');
+    return {
+      periodo: { da: isoGiorno(da), a: isoGiorno(a) },
+      riepilogo: {
+        attivita: svolte.length,
+        presenze: svolte.reduce((t, r) => t + r.presenti, 0),
+        mediaPresenti: svolte.length
+          ? Math.round((svolte.reduce((t, r) => t + r.presenti, 0) / svolte.length) * 10) / 10
+          : 0,
+        perTipo: [...perTipo.values()].sort((x, y) => y.attivita - x.attivita),
+      },
+      troncato: eventi.length === limite,
+      attivita: righe,
+    };
+  },
+};
+
+const movimentiCassa: Strumento = {
+  nome: 'movimenti_cassa',
+  descrizione:
+    'Il registro di una cassa in un periodo, voce per voce: data, entrata o uscita, importo, descrizione, categoria, metodo. Ci sono sia le entrate e uscite scritte a mano sia le quote e i rimborsi pagati. Con i totali del periodo (anche per categoria) e il saldo attuale. Senza «cassa» è quella del club; le altre casse solo per chi le gestisce.',
+  permesso: (me) => puo(me, 'pagamenti.gestisci'),
+  parametri: {
+    type: 'object',
+    properties: {
+      da: { type: 'string', description: 'Dal giorno (AAAA-MM-GG). Predefinito: il 1° gennaio di quest’anno.' },
+      a: { type: 'string', description: 'Fino al giorno (AAAA-MM-GG), compreso. Predefinito: oggi.' },
+      cassa: { type: 'string', description: 'Nome di un’altra cassa (es. «Corso istruttori»). Vuoto: la cassa del club.' },
+      limite: { type: 'number', description: 'Quante voci al massimo, dalle più recenti. Predefinito 500, massimo 5000.' },
+    },
+  },
+  async esegui(me, arg) {
+    const adesso = new Date();
+    const a = giorno(arg, 'a') ?? adesso;
+    const fino = new Date(a);
+    fino.setDate(fino.getDate() + 1);
+    const da = giorno(arg, 'da') ?? new Date(adesso.getFullYear(), 0, 1);
+    const limite = Math.min(5000, Math.max(1, Math.round(numero(arg, 'limite') ?? 500)));
+
+    // la cassa del club, o una delle sue: le altre sono di chi le gestisce
+    // (nemmeno l'admin le vede, come nelle pagine)
+    let cassaId: string | null = null;
+    let nomeCassa = 'Cassa del club';
+    const chiesta = testo(arg, 'cassa');
+    if (chiesta) {
+      const mie = await prisma.cassa.findMany({
+        where: { gestori: { some: { id: me.id } } },
+        select: { id: true, nome: true },
+      });
+      const trovata = mie.find((c) => c.nome.toLowerCase().includes(chiesta.toLowerCase()));
+      if (!trovata) {
+        throw new Error(
+          mie.length
+            ? `Nessuna delle tue casse si chiama «${chiesta}». Le tue: ${mie.map((c) => c.nome).join(', ')}.`
+            : `Non gestisci nessuna cassa oltre a quella del club.`,
+        );
+      }
+      cassaId = trovata.id;
+      nomeCassa = trovata.nome;
+    }
+
+    const registro = await leggiRegistro(cassaId);
+    const voci = [...registro.daMano, ...registro.daAttivita]
+      .filter((v) => v.data >= da && v.data < fino)
+      .sort((x, y) => y.data.getTime() - x.data.getTime());
+
+    const entrate = voci.filter((v) => v.entrata).reduce((t, v) => t + v.importo, 0);
+    const uscite = voci.filter((v) => !v.entrata).reduce((t, v) => t + v.importo, 0);
+    const perCategoria = new Map<string, { categoria: string; entrate: number; uscite: number }>();
+    for (const v of voci) {
+      const k = v.categoria ?? 'Senza categoria';
+      const c = perCategoria.get(k) ?? { categoria: k, entrate: 0, uscite: 0 };
+      if (v.entrata) c.entrate += v.importo;
+      else c.uscite += v.importo;
+      perCategoria.set(k, c);
+    }
+    const tondo = (n: number) => Math.round(n * 100) / 100;
+
+    return {
+      cassa: nomeCassa,
+      periodo: { da: isoGiorno(da), a: isoGiorno(a) },
+      saldoAttuale: tondo(registro.conti.saldo),
+      saldoAttualeLeggibile: fmtEuro(registro.conti.saldo),
+      totaliPeriodo: {
+        entrate: tondo(entrate),
+        uscite: tondo(uscite),
+        differenza: tondo(entrate - uscite),
+        voci: voci.length,
+        perCategoria: [...perCategoria.values()].map((c) => ({
+          ...c,
+          entrate: tondo(c.entrate),
+          uscite: tondo(c.uscite),
+        })),
+      },
+      troncato: voci.length > limite,
+      movimenti: voci.slice(0, limite).map((v) => ({
+        data: isoGiorno(v.data),
+        tipo: v.entrata ? 'ENTRATA' : 'USCITA',
+        importo: tondo(v.importo),
+        descrizione: v.descrizione,
+        dettaglio: v.dettaglio,
+        categoria: v.categoria,
+        metodo: v.metodo,
+        registratoDa: v.registratoDa,
+        aMano: v.movimento !== null,
+      })),
+    };
+  },
+};
+
 const certificatiInScadenza: Strumento = {
   nome: 'certificati_in_scadenza',
   descrizione:
@@ -858,6 +1053,8 @@ export const STRUMENTI: Strumento[] = [
   contattiNuovi,
   quoteAperte,
   cassaRiepilogo,
+  movimentiCassa,
+  storicoAttivita,
   certificatiInScadenza,
   datiDiBase,
   creaAttivita,

@@ -5,6 +5,25 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.77.0 — 29 novembre 2026
+
+### Nuovo
+
+- **Due strumenti nuovi per l'assistente (MCP).** Solo lettura, con gli
+  stessi permessi delle pagine: servono a statistiche e presentazioni che si
+  aggiornano da sole.
+  - **storico_attivita:** le attività già svolte in un periodo (predefinito
+    l'ultimo anno), con data, tipo, titolo, campo, città e provincia e quanti
+    c'erano: quelli dell'appello se è stato fatto, altrimenti chi aveva detto
+    «ci sono» (`presentiDa` lo dice). Filtri per tipo e, a richiesta, anche le
+    annullate. In fondo il riepilogo: attività, presenze, media e per tipo. Lo
+    usa chiunque, e vede le attività che vede nel calendario.
+  - **movimenti_cassa:** il registro della cassa del club in un periodo
+    (predefinito da inizio anno), voce per voce — quote e rimborsi pagati ed
+    entrate e uscite a mano — con data, importo, descrizione, categoria e
+    metodo; i totali del periodo, anche per categoria, e il saldo attuale. Per
+    chi gestisce i pagamenti; un'altra cassa, per nome, solo a chi la gestisce.
+
 ## 3.76.3 — 29 novembre 2026
 
 ### Migliorato
