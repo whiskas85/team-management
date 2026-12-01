@@ -16,6 +16,8 @@ import { documentoDa, elencoDocumenti, puoLeggere } from '../documenti';
 import { SCATENANTI } from '../messaggi';
 import { rispondiEvento, salvaEvento } from '@/actions/eventi';
 import { segnaPagato } from '@/actions/pagamenti';
+import { salvaCampo } from '@/actions/campi';
+import { risolviLuogo } from '@/actions/mappe';
 import { aggiungiTesti } from '@/actions/messaggi';
 import { pubblicaMessaggio, salvaMessaggio } from '@/actions/bacheche';
 import { etichettaPubblico, filtroBacheche, scriveInBacheca, vedeBacheca } from '../bacheche';
@@ -922,6 +924,204 @@ const creaAttivita: Strumento = {
   },
 };
 
+const modificaAttivita: Strumento = {
+  nome: 'modifica_attivita',
+  descrizione:
+    'Modifica un’attività esistente: si passano solo i campi da cambiare, tutto il resto resta com’è (quote, referenti, partecipanti e stato non si toccano da qui). Valgono gli stessi controlli del modulo del gestionale; chi può solo sistemare la logistica cambia titolo, campo, luogo e ritrovo. L’id dell’attività lo danno attivita_in_programma o storico_attivita, quelli di campi e tipologie tipologie_e_campi.',
+  permesso: (me) => puo(me, 'calendario.gestisci') || puo(me, 'calendario.logistica'),
+  scrive: true,
+  parametri: {
+    type: 'object',
+    properties: {
+      attivitaId: { type: 'string', description: 'Id dell’attività da modificare.' },
+      titolo: { type: 'string' },
+      inizio: { type: 'string', description: 'Data e ora, es. 2026-10-12T09:30.' },
+      fine: { type: 'string', description: 'Data e ora di fine.' },
+      descrizione: { type: 'string' },
+      tipoId: { type: 'string', description: 'Id della tipologia, da tipologie_e_campi.' },
+      campoId: { type: 'string', description: 'Id del campo, da tipologie_e_campi (o da crea_campo).' },
+      togliCampo: { type: 'boolean', description: 'Vero per staccare il campo dall’attività.' },
+      luogo: { type: 'string', description: 'Luogo scritto a mano, per attività fuori da un campo.' },
+      ritrovo: { type: 'string', description: 'Dove ci si trova.' },
+      oraRitrovo: { type: 'string', description: 'Data e ora del ritrovo.' },
+      maxPartecipanti: { type: 'number' },
+      chiusuraIscrizioni: { type: 'string', description: 'Data e ora in cui si chiudono le iscrizioni.' },
+      note: { type: 'string' },
+    },
+    required: ['attivitaId'],
+  },
+  async esegui(_me, arg) {
+    const id = testo(arg, 'attivitaId');
+    const e = await prisma.event.findUnique({ where: { id } });
+    if (!e) throw new Error('Attività non trovata: controlla l’id.');
+
+    // Il modulo del gestionale riscrive tutti i campi dell'attività: si
+    // rimette dentro com'è adesso, e si cambia solo quello che è stato chiesto.
+    // Quote e referenti non ci sono, e il salvataggio li lascia come sono
+    const iso = (d: Date | null) => (d ? d.toISOString() : null);
+    const nuovo = (k: string) => (arg[k] === undefined ? undefined : testo(arg, k));
+    const nuovoNumero = (k: string) =>
+      arg[k] === undefined ? undefined : (numero(arg, k)?.toString() ?? '');
+    const scegli = <T,>(chiesto: T | undefined, attuale: T) => (chiesto === undefined ? attuale : chiesto);
+
+    const campoChiesto = arg.togliCampo === true ? '' : nuovo('campoId');
+    const campi: Record<string, string | null | undefined> = {
+      id,
+      titolo: scegli(nuovo('titolo'), e.titolo),
+      inizio: scegli(nuovo('inizio'), iso(e.inizio)),
+      fine: scegli(nuovo('fine'), iso(e.fine)),
+      descrizione: scegli(nuovo('descrizione'), e.descrizione),
+      tipoId: scegli(nuovo('tipoId'), e.tipoId),
+      fieldId: scegli(campoChiesto, e.fieldId),
+      // un luogo scritto a mano nuovo non ha le coordinate del vecchio
+      luogo: scegli(nuovo('luogo'), e.luogo),
+      luogoLat: arg.luogo === undefined ? e.luogoLat?.toString() : null,
+      luogoLng: arg.luogo === undefined ? e.luogoLng?.toString() : null,
+      ritrovo: scegli(nuovo('ritrovo'), e.ritrovo),
+      ritrovoNome: arg.ritrovo === undefined ? e.ritrovoNome : null,
+      ritrovoLat: arg.ritrovo === undefined ? e.ritrovoLat?.toString() : null,
+      ritrovoLng: arg.ritrovo === undefined ? e.ritrovoLng?.toString() : null,
+      oraRitrovo: scegli(nuovo('oraRitrovo'), iso(e.oraRitrovo)),
+      maxPartecipanti: scegli(nuovoNumero('maxPartecipanti'), e.maxPartecipanti?.toString()),
+      chiusuraIscrizioni: scegli(nuovo('chiusuraIscrizioni'), iso(e.chiusuraIscrizioni)),
+      note: scegli(nuovo('note'), e.note),
+      // quello che lo strumento non tocca, com'è
+      durataOre: e.durataOre?.toString(),
+      kitNoleggio: e.kitNoleggio?.toString(),
+      assicuraAuto: e.assicuraAuto === null ? null : e.assicuraAuto ? 'si' : 'no',
+      collegatoAId: e.collegatoAId,
+      stagioneId: e.stagioneId,
+    };
+    const esito = await esitoAzione(salvaEvento, campi);
+
+    const dopo = await prisma.event.findUnique({
+      where: { id },
+      include: { tipo: { select: { nome: true } }, field: { select: { nome: true, citta: true } } },
+    });
+    return {
+      ...esito,
+      attivita: dopo && {
+        id: dopo.id,
+        titolo: dopo.titolo,
+        tipo: dopo.tipo?.nome ?? null,
+        inizio: fmtDateTime(dopo.inizio),
+        fine: dopo.fine ? fmtDateTime(dopo.fine) : null,
+        campo: dopo.field ? [dopo.field.nome, dopo.field.citta].filter(Boolean).join(' · ') : dopo.luogo,
+        ritrovo: dopo.ritrovoNome ?? dopo.ritrovo,
+        oraRitrovo: dopo.oraRitrovo ? fmtDateTime(dopo.oraRitrovo) : null,
+        maxPartecipanti: dopo.maxPartecipanti,
+        stato: dopo.status,
+      },
+    };
+  },
+};
+
+const TIPI_CAMPO = ['BOSCHIVO', 'URBANO', 'CQB', 'INDOOR', 'MISTO'];
+
+const creaCampo: Strumento = {
+  nome: 'crea_campo',
+  descrizione:
+    'Aggiunge un campo all’anagrafica e ne restituisce l’id, da usare con crea_attivita o modifica_attivita. Con un link di Google Maps (anche breve) le coordinate, la città e la provincia si ricavano da sole, come nel modulo. Di chi è: vuoto = nostro, «terzi» = di nessuna squadra (struttura, privato), oppure il nome di una squadra dell’anagrafica.',
+  permesso: (me) => puo(me, 'squadra.campi'),
+  scrive: true,
+  parametri: {
+    type: 'object',
+    properties: {
+      nome: { type: 'string', description: 'Il nome del campo, es. «Cava Grigia».' },
+      tipo: { type: 'string', enum: TIPI_CAMPO, description: 'Predefinito BOSCHIVO.' },
+      linkMaps: { type: 'string', description: 'Link di Google Maps del campo (o coordinate «45.29, 7.77»).' },
+      indirizzo: { type: 'string' },
+      citta: { type: 'string' },
+      provincia: { type: 'string', description: 'Sigla, es. TO.' },
+      lat: { type: 'number' },
+      lng: { type: 'number' },
+      diChiE: { type: 'string', description: 'Vuoto: nostro. «terzi»: di nessuna squadra. Altrimenti il nome della squadra.' },
+      referente: { type: 'string' },
+      telefono: { type: 'string' },
+      sito: { type: 'string' },
+      costo: { type: 'number', description: 'Costo indicativo in euro.' },
+      note: { type: 'string' },
+    },
+    required: ['nome'],
+  },
+  async esegui(_me, arg) {
+    const nome = testo(arg, 'nome');
+    const tipo = testo(arg, 'tipo').toUpperCase();
+    if (tipo && !TIPI_CAMPO.includes(tipo)) {
+      throw new Error(`Tipo non valido: va uno fra ${TIPI_CAMPO.join(', ')}.`);
+    }
+
+    // il posto: quello scritto vince, il link riempie il resto
+    let lat = numero(arg, 'lat');
+    let lng = numero(arg, 'lng');
+    let indirizzo = testo(arg, 'indirizzo');
+    let citta = testo(arg, 'citta');
+    let provincia = testo(arg, 'provincia').toUpperCase();
+    let avviso: string | undefined;
+    const link = testo(arg, 'linkMaps');
+    if (link) {
+      const luogo = await risolviLuogo(link);
+      if (luogo.errore) throw new Error(`Il link di Maps: ${luogo.errore}`);
+      lat ??= luogo.lat ?? null;
+      lng ??= luogo.lng ?? null;
+      indirizzo ||= luogo.nome ?? '';
+      citta ||= luogo.citta ?? '';
+      provincia ||= luogo.provincia ?? '';
+      avviso = luogo.avviso;
+    }
+
+    // di chi è: la squadra si cerca per nome nell'anagrafica
+    const chi = testo(arg, 'diChiE');
+    let squadraId = '';
+    if (chi && chi.toLowerCase() !== 'nostro') {
+      if (chi.toLowerCase() === 'terzi') squadraId = 'terzi';
+      else {
+        const trovate = await prisma.squadraEsterna.findMany({
+          where: { nome: { contains: chi, mode: 'insensitive' } },
+          select: { id: true, nome: true },
+          take: 5,
+        });
+        const esatta = trovate.find((t) => t.nome.toLowerCase() === chi.toLowerCase());
+        if (!esatta && trovate.length !== 1) {
+          throw new Error(
+            trovate.length
+              ? `Più squadre corrispondono a «${chi}»: ${trovate.map((t) => t.nome).join(', ')}. Scrivi il nome intero.`
+              : `Nessuna squadra dell’anagrafica si chiama «${chi}». Aggiungila prima, o usa «terzi».`,
+          );
+        }
+        squadraId = (esatta ?? trovate[0]).id;
+      }
+    }
+
+    const prima = new Date();
+    const esito = await esitoAzione(salvaCampo, {
+      nome,
+      tipo: tipo || 'BOSCHIVO',
+      indirizzo,
+      citta,
+      provincia,
+      lat: lat?.toString(),
+      lng: lng?.toString(),
+      referente: testo(arg, 'referente'),
+      telefono: testo(arg, 'telefono'),
+      sito: testo(arg, 'sito'),
+      costo: numero(arg, 'costo')?.toString(),
+      note: testo(arg, 'note'),
+      attivo: 'on',
+      // «nostro» per il modulo è la scelta vuota; esitoAzione salta i vuoti,
+      // e uno spazio arriva e si legge vuoto (str toglie gli spazi)
+      squadraId: squadraId || ' ',
+    });
+    // l'azione non dice l'id: è il campo con questo nome appena nato
+    const campo = await prisma.field.findFirst({
+      where: { nome, createdAt: { gte: new Date(prima.getTime() - 1000) } },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, nome: true, tipo: true, indirizzo: true, citta: true, provincia: true, lat: true, lng: true },
+    });
+    return { ...esito, campo, avviso };
+  },
+};
+
 const registraIncasso: Strumento = {
   nome: 'registra_incasso',
   descrizione:
@@ -1021,7 +1221,7 @@ const proponiTesti: Strumento = {
 const datiDiBase: Strumento = {
   nome: 'tipologie_e_campi',
   descrizione:
-    'Gli id di tipologie di attività e campi, da usare con crea_attivita. Dice anche quali tipologie pretendono il certificato medico.',
+    'Gli id di tipologie di attività e campi, da usare con crea_attivita e modifica_attivita. Dice anche quali tipologie pretendono il certificato medico. Un campo che manca si aggiunge con crea_campo.',
   permesso: (me) => puo(me, 'calendario.gestisci'),
   parametri: { type: 'object', properties: {} },
   async esegui() {
@@ -1058,6 +1258,8 @@ export const STRUMENTI: Strumento[] = [
   certificatiInScadenza,
   datiDiBase,
   creaAttivita,
+  modificaAttivita,
+  creaCampo,
   registraIncasso,
   modelliMessaggi,
   proponiTesti,

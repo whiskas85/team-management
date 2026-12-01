@@ -5,6 +5,24 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.78.0 — 1 dicembre 2026
+
+### Nuovo
+
+- **Due strumenti nuovi per l'assistente (MCP), che scrivono.** Agiscono a
+  nome di chi li usa, con gli stessi controlli dei moduli del gestionale.
+  - **modifica_attivita:** cambia un'attività esistente passando solo quello
+    che va cambiato (titolo, date, descrizione, tipologia, campo o luogo,
+    ritrovo e ora, posti, chiusura delle iscrizioni, note); il resto resta
+    com'è. Quote, referenti, partecipanti e stato non si toccano da qui. Il
+    salvataggio è quello del modulo: le quote si riallineano come premendo
+    Salva. Chi può solo sistemare la logistica cambia titolo, campo e ritrovo.
+  - **crea_campo:** aggiunge un campo all'anagrafica e ne dà l'id, da usare
+    con crea_attivita o modifica_attivita. Con un link di Google Maps le
+    coordinate, la città e la provincia si ricavano da sole; di chi è: nostro,
+    di nessuna squadra («terzi») o di una squadra dell'anagrafica, per nome.
+    Per chi gestisce i campi.
+
 ## 3.77.1 — 29 novembre 2026
 
 ### Corretto
