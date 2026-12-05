@@ -7,14 +7,11 @@ accanto a ZERO DARK.
 
 ## 3.79.0 — 5 dicembre 2026
 
-### Nuovo
+### Corretto
 
-- **TakRadio, la radio della squadra.** Sul server del gestionale gira ora
-  anche la radio push-to-talk: con l'app Mumla Radio (o Mumla, o Mumble) ci si
-  collega a `takradio.zerodarkteam.it`, porta 64738, e si parla per canali
-  come con una radio, anche in privato o con il microfono sempre aperto. Il
-  gestionale non cambia: la radio sta accanto, con i suoi canali e i suoi
-  utenti, e viene aggiornata insieme a lui a ogni rilascio.
+- **Nessuna novità nel gestionale.** Versione di servizio: la radio della
+  squadra, annunciata per sbaglio in questa versione, non fa parte del
+  gestionale e non gira con lui.
 
 ## 3.78.0 — 1 dicembre 2026
 

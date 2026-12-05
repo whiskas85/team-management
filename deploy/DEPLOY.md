@@ -24,7 +24,7 @@ basta.
 | ssh | solo a chiave, **niente password**. Indirizzo, utente e chiave non stanno qui: vedi il riquadro sotto |
 | codice | `/opt/gestionale`, **non** nella home |
 | configurazione | `/opt/gestionale/.env.prod`, permessi 600, fuori dal repository |
-| container | `zd-app`, `zd-db`, `zd-whatsapp`, `zd-proxy` (Caddy), `zd-radio` (TakRadio, Mumble) |
+| container | `zd-app`, `zd-db`, `zd-whatsapp`, `zd-proxy` (Caddy) |
 | TAK | **non installato**: vuole 8 GB tutti suoi e questa macchina ne ha 4 |
 
 > **Questo repository è pubblico.** Indirizzo IP, nome utente e chiave del
@@ -46,7 +46,6 @@ nel compose o nel firewall del fornitore, non in `ufw`.
 | gestionale | 2 GB | nessuna, ci arriva il proxy |
 | ponte WhatsApp | 1 GB | nessuna |
 | proxy (Caddy) | — | 80, 443 (tcp e udp) |
-| TakRadio (Mumble) | 256 MB | 64738 (tcp e udp) |
 | TAK server, a fianco | 8 GB | le sue, vedi sotto |
 
 Sono 13 GB di tetti: **servirebbe una macchina da 16 GB**. Con 8 GB il TAK e il
@@ -233,43 +232,6 @@ la 80 né la 443 — ma vanno aperte nel firewall di Hetzner: quelle per i clien
 e quella per l'iscrizione dei certificati, secondo la sua configurazione.
 L'interfaccia di amministrazione conviene lasciarla raggiungibile solo da
 ZeroTier, come la SSH.
-
-## TakRadio, la radio della squadra
-
-Dal 3.79.0 sulla macchina gira anche **TakRadio**, il server Mumble della
-radio push-to-talk (app Mumla Radio, ma anche Mumla e Mumble):
-`takradio.zerodarkteam.it`, porta **64738 tcp e udp**.
-
-| | |
-|---|---|
-| compose | `docker-compose.radio.yml`, progetto `radio`, container `zd-radio` |
-| immagine | `mumblevoip/mumble-server`, serie 1.5 (la versione sta nel compose) |
-| dati | volume `radio_radio-dati`: canali, utenti registrati, permessi, certificato |
-| password SuperUser | `/opt/radio/.env.radio`, permessi 600 |
-| backup | `/root/backup/radio-<data>.sqlite`, gli ultimi dieci, a ogni rilascio |
-| script | `deploy/radio-server.sh avvia` / `stato` |
-
-Pesa poco: 20-30 MB di memoria e quasi niente processore, perché inoltra la
-voce senza elaborarla. La banda si consuma solo quando qualcuno parla, circa
-40-70 kbit/s per ogni ascoltatore.
-
-- **Il rilascio la crea e la aggiorna** (passo 5b), con un backup del
-  database prima. Un suo guaio non ferma il gestionale: diventa un avviso
-  nell'esito del lavoro. Alla fine il lavoro prova la porta da internet, come
-  un telefono, e avvisa se non risponde. «prova» ne mostra lo stato.
-- **Il nome**: `takradio` nel DNS di zerodarkteam.it, un CNAME verso
-  `ops.zerodarkteam.it` (o un A con lo stesso indirizzo). Caddy non c'entra:
-  Mumble non è traffico web.
-- **La porta** 64738, tcp e udp, va aperta nel firewall del fornitore se c'è
-  (Docker scavalca `ufw`, vedi sopra).
-- **La password del SuperUser** serve nell'app per «Accesso amministratore»
-  (canali, utenti registrati, permessi). La prima volta nasce a caso nel file
-  qui sopra. Per sceglierla: un secret del repository
-  `RADIO_SUPERUSER_PASSWORD`, che il rilascio porta al server per stdin e mai
-  nel log; al rilascio dopo, la radio usa quella.
-- **Il certificato** è quello che il server si crea al primo avvio, nel
-  volume. Non va sostituito con uno di Let's Encrypt: l'app ricorda l'impronta
-  del server, e un certificato rinnovato ogni due mesi la cambierebbe.
 
 ## I rilasci, da qui in avanti
 
