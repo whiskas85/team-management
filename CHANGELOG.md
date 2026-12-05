@@ -5,6 +5,17 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.79.0 — 5 dicembre 2026
+
+### Nuovo
+
+- **TakRadio, la radio della squadra.** Sul server del gestionale gira ora
+  anche la radio push-to-talk: con l'app Mumla Radio (o Mumla, o Mumble) ci si
+  collega a `takradio.zerodarkteam.it`, porta 64738, e si parla per canali
+  come con una radio, anche in privato o con il microfono sempre aperto. Il
+  gestionale non cambia: la radio sta accanto, con i suoi canali e i suoi
+  utenti, e viene aggiornata insieme a lui a ogni rilascio.
+
 ## 3.78.0 — 1 dicembre 2026
 
 ### Nuovo

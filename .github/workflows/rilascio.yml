@@ -223,6 +223,7 @@ jobs:
           echo "mase settimanali:"; curl -s -m 25 -L "https://sisen.mase.gov.it/dgsaie/api/v1/weekly-prices/report/export?format=CSV&lang=it" | head -5 || true
           echo "ospzApi:"; curl -s -m 20 -X POST -H 'Content-Type: application/json' -d '{"points":[{"lat":45.6127,"lng":9.0381}],"fuelType":"1-x","priceOrder":"asc","radius":5}' https://carburanti.mise.gov.it/ospzApi/search/zone | head -c 400 || true
           echo
+          [ -f deploy/radio-server.sh ] && bash deploy/radio-server.sh stato || true
           echo "== Il nostro gestionale: dati"
           Q="
             select 'database', pg_size_pretty(pg_database_size(current_database()))
@@ -251,14 +252,22 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ATTORE: ${{ github.actor }}
           REGISTRO: ghcr.io/${{ github.repository_owner }}
+          RADIO_PW: ${{ secrets.RADIO_SUPERUSER_PASSWORD }}
         run: |
           SSH="ssh -i $HOME/.ssh/rilascio -o StrictHostKeyChecking=yes -o BatchMode=yes -o HostKeyAlgorithms=ssh-ed25519"
+          # La password del SuperUser di TakRadio, se c'è il secret: va al
+          # server dentro lo script (stdin), come il token di git. Senza, la
+          # radio tiene quella che ha (o se ne crea una, la prima volta).
+          umask 077
+          : > "$RUNNER_TEMP/radio.sh"
+          [ -z "$RADIO_PW" ] || printf 'export RADIO_SUPERUSER_PASSWORD=%q\n' "$RADIO_PW" > "$RUNNER_TEMP/radio.sh"
+          umask 022
           # Il server entra nel registro con il token di questo lavoro, che
           # scade quando il lavoro finisce: passa per stdin, mai sulla riga di
           # comando, e alla fine si esce («Fuori dal registro»).
           printf '%s' "$GH_TOKEN" | $SSH "$UTENTE@$HOST" "docker login ghcr.io -u '$ATTORE' --password-stdin" > /dev/null \
             || echo "::warning::Accesso al registro non riuscito: il server costruira' le immagini da se'"
-          { cat "$RUNNER_TEMP/git-accesso.sh"; cat <<'SUL_SERVER'
+          { cat "$RUNNER_TEMP/git-accesso.sh" "$RUNNER_TEMP/radio.sh"; cat <<'SUL_SERVER'
           set -euo pipefail
           cd /opt/gestionale
           zd() { docker compose -p gestionale -f docker-compose.prod.yml --env-file .env.prod "$@"; }
@@ -332,6 +341,12 @@ jobs:
           # gli hook nuovi del portale ZeroDark, se c'è il suo agent
           bash deploy/squadra-server.sh collega-hook
 
+          echo "== 5b. TakRadio, il server Mumble (takradio.zerodarkteam.it)"
+          # un suo guaio non ferma il rilascio del gestionale: lo segnala
+          bash deploy/radio-server.sh avvia < /dev/null \
+            || echo "::warning::TakRadio non è partita: vedi il passo 5b nel log"
+          unset RADIO_SUPERUSER_PASSWORD
+
           echo "== 6. Pulizia"
           docker image prune -f --filter until=24h
           # la cache delle build con un tetto, non con una data: a settimana
@@ -350,6 +365,15 @@ jobs:
           df -h /
           SUL_SERVER
           } | $SSH "$UTENTE@$HOST" "REGISTRO='$REGISTRO' bash -s"
+          rm -f "$RUNNER_TEMP/radio.sh"
+
+          # La radio vista da fuori, come la vedono i telefoni: nome e porta.
+          echo "== TakRadio da internet"
+          if timeout 10 bash -c 'exec 3<>/dev/tcp/takradio.zerodarkteam.it/64738' 2> /dev/null; then
+            echo "takradio.zerodarkteam.it:64738 (tcp) risponde"
+          else
+            echo "::warning::takradio.zerodarkteam.it:64738 non si raggiunge da internet: manca il nome nel DNS, o la porta 64738 (tcp e udp) è chiusa nel firewall del fornitore"
+          fi
 
       - name: Test
         if: inputs.modo == 'test'
