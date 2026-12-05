@@ -5,7 +5,7 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
-## 3.78.1 — 5 dicembre 2026
+## 3.79.1 — 5 dicembre 2026
 
 ### Corretto
 
@@ -25,6 +25,13 @@ accanto a ZERO DARK.
 - **Assistente (MCP): la stagione si può scegliere.** crea_attivita e
   modifica_attivita accettano «stagione» (nome, es. «2027/2028», o id);
   tipologie_e_campi elenca le stagioni aperte con le loro date.
+## 3.79.0 — 5 dicembre 2026
+
+### Corretto
+
+- **Nessuna novità nel gestionale.** Versione di servizio: la radio della
+  squadra, annunciata per sbaglio in questa versione, non fa parte del
+  gestionale e non gira con lui.
 
 ## 3.78.0 — 1 dicembre 2026
 
