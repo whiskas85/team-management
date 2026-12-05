@@ -25,6 +25,7 @@ accanto a ZERO DARK.
 - **Assistente (MCP): la stagione si può scegliere.** crea_attivita e
   modifica_attivita accettano «stagione» (nome, es. «2027/2028», o id);
   tipologie_e_campi elenca le stagioni aperte con le loro date.
+
 ## 3.79.0 — 5 dicembre 2026
 
 ### Corretto
