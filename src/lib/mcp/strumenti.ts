@@ -84,9 +84,43 @@ async function esitoAzione(
   const fd = new FormData();
   for (const [k, v] of Object.entries(campi)) if (v != null && v !== '') fd.set(k, String(v));
 
-  const esito = await azione({}, fd);
+  let esito: { errore?: string; ok?: string };
+  try {
+    esito = await azione({}, fd);
+  } catch (e) {
+    // Un modulo che, salvato, porta il browser altrove (la creazione di
+    // un'attività apre la sua scheda) lo fa con un'eccezione di Next: non è un
+    // errore, è il «fatto». Prima arrivava all'assistente come un fallimento,
+    // e chi riprovava creava doppioni
+    const digest = (e as { digest?: unknown })?.digest;
+    if (typeof digest === 'string' && digest.startsWith('NEXT_REDIRECT;')) {
+      return { fatto: 'Fatto.', apre: digest.split(';')[2] ?? null };
+    }
+    throw e;
+  }
   if (esito.errore) throw new Error(esito.errore);
   return { fatto: esito.ok ?? 'Fatto.' };
+}
+
+/**
+ * La stagione detta per nome («2026/2027», o anche solo «2027») o per id. Solo
+ * fra quelle aperte; se non c'è, lo si dice con l'elenco di quelle che ci sono.
+ */
+async function stagioneDetta(detta: string): Promise<string> {
+  const aperte = await prisma.stagione.findMany({
+    where: { chiusa: false },
+    orderBy: { inizio: 'asc' },
+    select: { id: true, nome: true },
+  });
+  const t = detta.toLowerCase();
+  const trovate = aperte.filter((x) => x.id === detta || x.nome.toLowerCase() === t);
+  const simili = trovate.length ? trovate : aperte.filter((x) => x.nome.toLowerCase().includes(t));
+  if (simili.length === 1) return simili[0].id;
+  throw new Error(
+    simili.length > 1
+      ? `Più stagioni corrispondono a «${detta}»: ${simili.map((x) => x.nome).join(', ')}. Scrivi il nome intero.`
+      : `Nessuna stagione aperta si chiama «${detta}». Quelle aperte: ${aperte.map((x) => x.nome).join(', ') || 'nessuna'}. Una stagione nuova si crea dal gestionale (Stagioni).`,
+  );
 }
 
 // ------------------------------------------------------------------ lettura
@@ -904,11 +938,18 @@ const creaAttivita: Strumento = {
       quotaSquadra: { type: 'number', description: 'Quota per chi è in squadra, in euro.' },
       quotaEsterni: { type: 'number', description: 'Quota per chi in squadra non è.' },
       note: { type: 'string' },
+      stagione: {
+        type: 'string',
+        description:
+          'La stagione (nome, es. «2026/2027», o id da tipologie_e_campi). Vuoto: quella in cui cade la data, se esiste; altrimenti quella in corso.',
+      },
     },
     required: ['titolo', 'inizio'],
   },
   async esegui(_me, arg) {
-    return esitoAzione(salvaEvento, {
+    const stagione = testo(arg, 'stagione');
+    const esito = await esitoAzione(salvaEvento, {
+      stagioneId: stagione ? await stagioneDetta(stagione) : undefined,
       titolo: testo(arg, 'titolo'),
       inizio: testo(arg, 'inizio'),
       fine: testo(arg, 'fine'),
@@ -921,6 +962,24 @@ const creaAttivita: Strumento = {
       costoEsterni: numero(arg, 'quotaEsterni')?.toString(),
       note: testo(arg, 'note'),
     });
+    // l'id dell'attività appena nata, dalla pagina che il modulo apre: serve
+    // a modificarla subito, senza cercarla
+    const id = /^\/calendario\/([^/?#]+)/.exec(String((esito as { apre?: string }).apre ?? ''))?.[1];
+    if (!id) return esito;
+    const e = await prisma.event.findUnique({
+      where: { id },
+      select: { id: true, titolo: true, inizio: true, status: true, stagione: { select: { nome: true } } },
+    });
+    return {
+      fatto: 'Attività creata in bozza.',
+      attivita: e && {
+        id: e.id,
+        titolo: e.titolo,
+        inizio: fmtDateTime(e.inizio),
+        stato: e.status,
+        stagione: e.stagione?.nome ?? null,
+      },
+    };
   },
 };
 
@@ -947,6 +1006,7 @@ const modificaAttivita: Strumento = {
       maxPartecipanti: { type: 'number' },
       chiusuraIscrizioni: { type: 'string', description: 'Data e ora in cui si chiudono le iscrizioni.' },
       note: { type: 'string' },
+      stagione: { type: 'string', description: 'La stagione: nome (es. «2026/2027») o id.' },
     },
     required: ['attivitaId'],
   },
@@ -990,13 +1050,17 @@ const modificaAttivita: Strumento = {
       kitNoleggio: e.kitNoleggio?.toString(),
       assicuraAuto: e.assicuraAuto === null ? null : e.assicuraAuto ? 'si' : 'no',
       collegatoAId: e.collegatoAId,
-      stagioneId: e.stagioneId,
+      stagioneId: testo(arg, 'stagione') ? await stagioneDetta(testo(arg, 'stagione')) : e.stagioneId,
     };
     const esito = await esitoAzione(salvaEvento, campi);
 
     const dopo = await prisma.event.findUnique({
       where: { id },
-      include: { tipo: { select: { nome: true } }, field: { select: { nome: true, citta: true } } },
+      include: {
+        tipo: { select: { nome: true } },
+        field: { select: { nome: true, citta: true } },
+        stagione: { select: { nome: true } },
+      },
     });
     return {
       ...esito,
@@ -1010,6 +1074,7 @@ const modificaAttivita: Strumento = {
         ritrovo: dopo.ritrovoNome ?? dopo.ritrovo,
         oraRitrovo: dopo.oraRitrovo ? fmtDateTime(dopo.oraRitrovo) : null,
         maxPartecipanti: dopo.maxPartecipanti,
+        stagione: dopo.stagione?.nome ?? null,
         stato: dopo.status,
       },
     };
@@ -1221,11 +1286,11 @@ const proponiTesti: Strumento = {
 const datiDiBase: Strumento = {
   nome: 'tipologie_e_campi',
   descrizione:
-    'Gli id di tipologie di attività e campi, da usare con crea_attivita e modifica_attivita. Dice anche quali tipologie pretendono il certificato medico. Un campo che manca si aggiunge con crea_campo.',
+    'Gli id di tipologie di attività, campi e stagioni aperte (con le date), da usare con crea_attivita e modifica_attivita. Dice anche quali tipologie pretendono il certificato medico. Un campo che manca si aggiunge con crea_campo.',
   permesso: (me) => puo(me, 'calendario.gestisci'),
   parametri: { type: 'object', properties: {} },
   async esegui() {
-    const [tipi, campi] = await Promise.all([
+    const [tipi, campi, stagioni] = await Promise.all([
       prisma.tipoAttivita.findMany({
         where: { attivo: true },
         orderBy: { ordine: 'asc' },
@@ -1235,8 +1300,18 @@ const datiDiBase: Strumento = {
         orderBy: { nome: 'asc' },
         select: { id: true, nome: true, citta: true, indirizzo: true },
       }),
+      // le stagioni aperte: dove può andare un'attività
+      prisma.stagione.findMany({
+        where: { chiusa: false },
+        orderBy: { inizio: 'asc' },
+        select: { id: true, nome: true, inizio: true, fine: true, corrente: true },
+      }),
     ]);
-    return { tipologie: tipi, campi };
+    return {
+      tipologie: tipi,
+      campi,
+      stagioni: stagioni.map((x) => ({ ...x, inizio: fmtDate(x.inizio), fine: fmtDate(x.fine) })),
+    };
   },
 };
 

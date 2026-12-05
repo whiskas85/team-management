@@ -5,6 +5,27 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.78.1 — 5 dicembre 2026
+
+### Corretto
+
+- **La stagione di un'attività si salva anche modificandola.** Cambiarla dal
+  modulo (o dall'assistente) non restava: il salvataggio la usava solo alla
+  creazione.
+- **Un'attività nuova senza stagione indicata va in quella della sua data.**
+  Se la stagione che contiene il giorno esiste ed è aperta, va lì; altrimenti,
+  come prima, in quella in corso. Le stagioni vanno da settembre ad agosto:
+  un'uscita di febbraio 2027 è della 2026/2027, una di dicembre 2027 della
+  2027/2028 (se è già stata creata).
+- **Assistente (MCP): creare un'attività non dà più errore.** La creazione
+  riusciva, ma lo strumento rispondeva con un errore (il salto alla scheda
+  della nuova attività veniva letto come un fallimento), e chi riprovava
+  rischiava i doppioni. Adesso risponde «Attività creata in bozza» con l'id e
+  la stagione.
+- **Assistente (MCP): la stagione si può scegliere.** crea_attivita e
+  modifica_attivita accettano «stagione» (nome, es. «2027/2028», o id);
+  tipologie_e_campi elenca le stagioni aperte con le loro date.
+
 ## 3.78.0 — 1 dicembre 2026
 
 ### Nuovo

@@ -178,7 +178,18 @@ export async function salvaEvento(_prev: StatoForm, fd: FormData): Promise<Stato
   // scrive lo dice qui; senza indicazione resta quella in cui l'attività è
   // nata, perché le voci di listino da usare sono le sue e non quelle
   // dell'anno in cui la si sta ritoccando.
+  // Un'attività nuova senza stagione detta (dall'assistente, per esempio) va
+  // in quella in cui cade la sua data, se c'è ed è aperta: le uscite del 2027
+  // scritte a dicembre non sono della stagione in corso.
   const stagioneScelta = strOpt(fd, 'stagioneId');
+  const stagioneDellaData =
+    !stagioneScelta && !esistente && inizio
+      ? await prisma.stagione.findFirst({
+          where: { chiusa: false, inizio: { lte: inizio }, fine: { gte: inizio } },
+          orderBy: { inizio: 'desc' },
+          select: { id: true },
+        })
+      : null;
   const stagioneId = stagioneScelta
     ? ((
         await prisma.stagione.findFirst({
@@ -186,7 +197,7 @@ export async function salvaEvento(_prev: StatoForm, fd: FormData): Promise<Stato
           select: { id: true },
         })
       )?.id ?? esistente?.stagioneId ?? (await stagioneAttiva()).id)
-    : (esistente?.stagioneId ?? (await stagioneAttiva()).id);
+    : (esistente?.stagioneId ?? stagioneDellaData?.id ?? (await stagioneAttiva()).id);
 
   // due quote: chi è in squadra e chi viene da fuori non pagano la stessa cosa.
   // Le voci «al giorno» contano i giorni che l'attività occupa, con le date di
@@ -251,6 +262,9 @@ export async function salvaEvento(_prev: StatoForm, fd: FormData): Promise<Stato
     durataOre: intOpt(fd, 'durataOre'),
     inizio: inizio!,
     fine,
+    // La stagione si salva anche modificando: prima valeva solo alla
+    // creazione, e cambiarla dal modulo non restava
+    stagioneId,
     costo: squadra.quota,
     dettaglioCosto: squadra.dettaglio,
     costoEsterni: esterni.quota,
