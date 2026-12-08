@@ -17,6 +17,13 @@ import { SCATENANTI } from '../messaggi';
 import { rispondiEvento, salvaEvento } from '@/actions/eventi';
 import { segnaPagato } from '@/actions/pagamenti';
 import { salvaCampo } from '@/actions/campi';
+import {
+  chiudiSondaggio,
+  creaSondaggio,
+  eliminaSondaggio,
+  modificaSondaggio,
+  riapriSondaggio,
+} from '@/actions/sondaggi';
 import { risolviLuogo } from '@/actions/mappe';
 import { aggiungiTesti } from '@/actions/messaggi';
 import { pubblicaMessaggio, salvaMessaggio } from '@/actions/bacheche';
@@ -79,10 +86,15 @@ const numero = (arg: Record<string, unknown>, k: string) => {
  */
 async function esitoAzione(
   azione: (prev: { errore?: string; ok?: string }, fd: FormData) => Promise<{ errore?: string; ok?: string }>,
-  campi: Record<string, string | null | undefined>,
+  campi: Record<string, string | string[] | null | undefined>,
 ) {
   const fd = new FormData();
-  for (const [k, v] of Object.entries(campi)) if (v != null && v !== '') fd.set(k, String(v));
+  // un elenco diventa un campo ripetuto, come le righe di un modulo (le
+  // risposte di un sondaggio): lì anche le righe vuote contano, per l'ordine
+  for (const [k, v] of Object.entries(campi)) {
+    if (Array.isArray(v)) for (const x of v) fd.append(k, x);
+    else if (v != null && v !== '') fd.set(k, String(v));
+  }
 
   let esito: { errore?: string; ok?: string };
   try {
@@ -1315,6 +1327,220 @@ const datiDiBase: Strumento = {
   },
 };
 
+// ------------------------------------------------------------------ sondaggi
+
+const TIPI_SONDAGGIO = ['TESTO', 'DATA', 'PRESENZE', 'DECISIONE'];
+const DESTINATARI_SONDAGGIO = ['SQUADRA', 'NUOVI', 'TUTTI'];
+
+const elencoDi = (arg: Record<string, unknown>, k: string) =>
+  Array.isArray(arg[k]) ? (arg[k] as unknown[]).map((x) => String(x ?? '').trim()).filter(Boolean) : null;
+
+const sondaggiElenco: Strumento = {
+  nome: 'sondaggi_elenco',
+  descrizione:
+    'I sondaggi recenti, aperti prima: id, domanda, tipo, a chi è rivolto, scadenza, se è aperto, chi l’ha fatto e le risposte con quanti le hanno scelte (nei sondaggi segreti si contano, non si dice chi). L’id serve a modifica_sondaggio ed elimina_sondaggio.',
+  permesso: (me) => puo(me, 'sondaggi.crea'),
+  parametri: {
+    type: 'object',
+    properties: {
+      soloAperti: { type: 'boolean', description: 'Solo quelli ancora aperti. Predefinito: no.' },
+      limite: { type: 'number', description: 'Quanti al massimo. Predefinito 20.' },
+    },
+  },
+  async esegui(me, arg) {
+    const adesso = new Date();
+    const lista = await prisma.sondaggio.findMany({
+      where:
+        arg.soloAperti === true
+          ? { chiusoIl: null, OR: [{ scadeIl: null }, { scadeIl: { gt: adesso } }] }
+          : {},
+      orderBy: { creatoIl: 'desc' },
+      take: Math.min(100, Math.max(1, Math.round(numero(arg, 'limite') ?? 20))),
+      include: {
+        creatoDa: { select: { id: true, nome: true, cognome: true, callsign: true } },
+        opzioni: { orderBy: { ordine: 'asc' }, include: { _count: { select: { voti: true } } } },
+      },
+    });
+    const aperto = (x: { chiusoIl: Date | null; scadeIl: Date | null }) =>
+      x.chiusoIl === null && (x.scadeIl === null || x.scadeIl > adesso);
+    return lista
+      .sort((a, b) => Number(aperto(b)) - Number(aperto(a)))
+      .map((x) => ({
+        id: x.id,
+        domanda: x.domanda,
+        tipo: x.tipo,
+        destinatari: x.destinatari,
+        aperto: aperto(x),
+        scade: x.scadeIl ? fmtDateTime(x.scadeIl) : null,
+        sceltaMultipla: x.sceltaMultipla,
+        proposteAperte: x.proposteAperte,
+        segreto: x.segreto,
+        autore: nomeCompleto(x.creatoDa),
+        tuo: x.creatoDaId === me.id,
+        risposte: x.opzioni.map((o) => ({
+          testo: o.testo,
+          quando: o.quando ? fmtDateTime(o.quando) : undefined,
+          voti: o._count.voti,
+        })),
+      }));
+  },
+};
+
+const creaSondaggioMcp: Strumento = {
+  nome: 'crea_sondaggio',
+  descrizione:
+    'Apre un sondaggio. ATTENZIONE: parte subito, con la notifica a chi riguarda (non c’è bozza): prima di usarlo fai confermare domanda e risposte. Tipi: TESTO (risposte scritte; con proposteAperte ognuno può aggiungere la sua, es. «cosa porti alla cena»), DATA (le risposte sono date e ore, es. 2027-01-10T08:15), PRESENZE (chi viene), DECISIONE (Sì/No, le risposte si mettono da sole). Servono almeno due risposte, tranne per DECISIONE.',
+  permesso: (me) => puo(me, 'sondaggi.crea'),
+  scrive: true,
+  parametri: {
+    type: 'object',
+    properties: {
+      domanda: { type: 'string', description: 'Quello che si legge nella notifica.' },
+      dettaglio: { type: 'string', description: 'Spiegazione sotto la domanda (Markdown).' },
+      tipo: { type: 'string', enum: TIPI_SONDAGGIO, description: 'Predefinito TESTO.' },
+      risposte: {
+        type: 'array',
+        items: { type: 'string' },
+        description: 'Le risposte possibili. Per DATA, date e ore (2027-01-10T08:15). Per DECISIONE non servono.',
+      },
+      sceltaMultipla: { type: 'boolean', description: 'Si può spuntare più di una risposta.' },
+      proposteAperte: { type: 'boolean', description: 'Solo TESTO: ognuno può aggiungere una risposta sua.' },
+      segreto: { type: 'boolean', description: 'Voto segreto: si contano i voti, non si dice chi.' },
+      destinatari: { type: 'string', enum: DESTINATARI_SONDAGGIO, description: 'Predefinito SQUADRA.' },
+      scadenza: { type: 'string', description: 'Data e ora di chiusura, es. 2026-12-20T20:00. Vuoto: resta aperto.' },
+    },
+    required: ['domanda'],
+  },
+  async esegui(_me, arg) {
+    const tipo = (testo(arg, 'tipo') || 'TESTO').toUpperCase();
+    if (!TIPI_SONDAGGIO.includes(tipo)) throw new Error(`Tipo non valido: ${TIPI_SONDAGGIO.join(', ')}.`);
+    const risposte = elencoDi(arg, 'risposte') ?? [];
+    const esito = await esitoAzione(creaSondaggio, {
+      domanda: testo(arg, 'domanda'),
+      dettaglio: testo(arg, 'dettaglio'),
+      tipo,
+      destinatari: (testo(arg, 'destinatari') || 'SQUADRA').toUpperCase(),
+      scadeIl: testo(arg, 'scadenza'),
+      sceltaMultipla: arg.sceltaMultipla === true ? 'on' : null,
+      proposteAperte: arg.proposteAperte === true ? 'on' : null,
+      segreto: arg.segreto === true ? 'on' : null,
+      opzioneTesto: tipo === 'DATA' ? risposte.map(() => '') : risposte,
+      opzioneQuando: tipo === 'DATA' ? risposte : risposte.map(() => ''),
+    });
+    const id = /^\/sondaggi\/([^/?#]+)/.exec(String((esito as { apre?: string }).apre ?? ''))?.[1];
+    return id ? { fatto: 'Sondaggio aperto e annunciato.', sondaggioId: id } : esito;
+  },
+};
+
+const modificaSondaggioMcp: Strumento = {
+  nome: 'modifica_sondaggio',
+  descrizione:
+    'Corregge un sondaggio aperto: si passano solo le cose da cambiare. Le risposte: con «risposte» si dà l’elenco nuovo intero (quelle che restano uguali tengono i voti, quelle tolte li perdono); con «aggiungiRisposte» se ne aggiungono senza toccare le altre. Il tipo non si cambia. Non manda un’altra notifica. Lo può fare chi l’ha aperto, o chi gestisce i sondaggi di tutti. Per chiuderlo o riaprirlo: chiudi / riapri.',
+  permesso: (me) => puo(me, 'sondaggi.crea'),
+  scrive: true,
+  parametri: {
+    type: 'object',
+    properties: {
+      sondaggioId: { type: 'string', description: 'Da sondaggi_elenco.' },
+      domanda: { type: 'string' },
+      dettaglio: { type: 'string' },
+      risposte: { type: 'array', items: { type: 'string' }, description: 'L’elenco nuovo intero.' },
+      aggiungiRisposte: { type: 'array', items: { type: 'string' } },
+      sceltaMultipla: { type: 'boolean' },
+      proposteAperte: { type: 'boolean' },
+      segreto: { type: 'boolean' },
+      destinatari: { type: 'string', enum: DESTINATARI_SONDAGGIO },
+      scadenza: { type: 'string', description: 'Nuova scadenza; «nessuna» per toglierla.' },
+      chiudi: { type: 'boolean', description: 'Chiude il sondaggio adesso (chi l’ha ricevuto viene avvisato del risultato).' },
+      riapri: { type: 'boolean', description: 'Riapre un sondaggio chiuso, se la scadenza non è passata.' },
+    },
+    required: ['sondaggioId'],
+  },
+  async esegui(_me, arg) {
+    const id = testo(arg, 'sondaggioId');
+    if (arg.chiudi === true) return esitoAzione(chiudiSondaggio, { id });
+
+    let esitoRiapri: unknown = null;
+    if (arg.riapri === true) esitoRiapri = await esitoAzione(riapriSondaggio, { id });
+
+    // il resto passa dal modulo di modifica: lo si rimette com'è, e si cambia
+    // solo quello che è stato chiesto
+    const cambia = [
+      'domanda', 'dettaglio', 'risposte', 'aggiungiRisposte', 'sceltaMultipla',
+      'proposteAperte', 'segreto', 'destinatari', 'scadenza',
+    ].some((k) => arg[k] !== undefined);
+    if (!cambia) return esitoRiapri ?? { fatto: 'Niente da cambiare.' };
+
+    const x = await prisma.sondaggio.findUnique({
+      where: { id },
+      include: { opzioni: { orderBy: { ordine: 'asc' } } },
+    });
+    if (!x) throw new Error('Sondaggio non trovato: controlla l’id.');
+    const data = x.tipo === 'DATA';
+    const sì = (k: string, attuale: boolean) =>
+      (arg[k] === undefined ? attuale : arg[k] === true) ? 'on' : null;
+
+    // le righe: quelle che restano tengono il loro id (e i voti)
+    const leggi = (t: string) => (data ? new Date(t).getTime() : t.toLowerCase());
+    const chiave = (o: { testo: string; quando: Date | null }) =>
+      data ? (o.quando?.getTime() ?? NaN) : o.testo.toLowerCase();
+    const nuove = elencoDi(arg, 'risposte');
+    type Riga = { id: string; testo: string; quando: string };
+    const righe: Riga[] = nuove
+      ? nuove.map((t) => {
+          const uguale = x.opzioni.find((o) => chiave(o) === leggi(t));
+          return { id: uguale?.id ?? '', testo: data ? '' : t, quando: data ? t : '' };
+        })
+      : x.opzioni.map((o) => ({ id: o.id, testo: o.testo, quando: o.quando?.toISOString() ?? '' }));
+    for (const t of elencoDi(arg, 'aggiungiRisposte') ?? []) {
+      righe.push({ id: '', testo: data ? '' : t, quando: data ? t : '' });
+    }
+
+    const scadenza = testo(arg, 'scadenza');
+    const esito = await esitoAzione(modificaSondaggio, {
+      id,
+      domanda: arg.domanda === undefined ? x.domanda : testo(arg, 'domanda'),
+      dettaglio: arg.dettaglio === undefined ? x.dettaglio : testo(arg, 'dettaglio'),
+      destinatari: (testo(arg, 'destinatari') || x.destinatari).toUpperCase(),
+      scadeIl:
+        arg.scadenza === undefined
+          ? (x.scadeIl?.toISOString() ?? null)
+          : scadenza.toLowerCase() === 'nessuna'
+            ? null
+            : scadenza,
+      sceltaMultipla: sì('sceltaMultipla', x.sceltaMultipla),
+      proposteAperte: sì('proposteAperte', x.proposteAperte),
+      segreto: sì('segreto', x.segreto),
+      // la copertina resta quella che c'è
+      copertinaTitolo: x.copertinaTitolo,
+      opzioneId: righe.map((r) => r.id || 'nuova'),
+      opzioneTesto: righe.map((r) => r.testo),
+      opzioneQuando: righe.map((r) => r.quando),
+    });
+    return esitoRiapri ? { riaperto: esitoRiapri, ...esito } : esito;
+  },
+};
+
+const eliminaSondaggioMcp: Strumento = {
+  nome: 'elimina_sondaggio',
+  descrizione:
+    'Elimina un sondaggio con tutti i suoi voti: non si torna indietro, chiedi conferma prima. Per fermarlo tenendo il risultato, meglio modifica_sondaggio con «chiudi». Lo può fare chi l’ha aperto, o chi gestisce i sondaggi di tutti.',
+  permesso: (me) => puo(me, 'sondaggi.crea'),
+  scrive: true,
+  parametri: {
+    type: 'object',
+    properties: { sondaggioId: { type: 'string', description: 'Da sondaggi_elenco.' } },
+    required: ['sondaggioId'],
+  },
+  async esegui(_me, arg) {
+    const id = testo(arg, 'sondaggioId');
+    const x = await prisma.sondaggio.findUnique({ where: { id }, select: { domanda: true } });
+    if (!x) throw new Error('Sondaggio non trovato: controlla l’id.');
+    await esitoAzione(eliminaSondaggio, { id });
+    return { fatto: `Sondaggio «${x.domanda}» eliminato.` };
+  },
+};
+
 /** Tutti gli strumenti, in ordine di quanto sono di uso comune. */
 export const STRUMENTI: Strumento[] = [
   chiSono,
@@ -1340,6 +1566,10 @@ export const STRUMENTI: Strumento[] = [
   proponiTesti,
   bacheche,
   bachecaMessaggi,
+  sondaggiElenco,
+  creaSondaggioMcp,
+  modificaSondaggioMcp,
+  eliminaSondaggioMcp,
   scriviInBacheca,
   rilasciaInBacheca,
 ];

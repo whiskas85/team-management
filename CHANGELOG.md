@@ -5,6 +5,26 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.80.0 — 8 dicembre 2026
+
+### Nuovo
+
+- **I sondaggi dall'assistente (MCP).** Quattro strumenti, con gli stessi
+  controlli della pagina Sondaggi:
+  - **sondaggi_elenco:** i sondaggi recenti, aperti prima, con le risposte e
+    quanti le hanno scelte, e l'id per modificarli.
+  - **crea_sondaggio:** domanda, dettaglio, tipo (risposte scritte, date,
+    presenze, sì/no), risposte, scelta multipla, proposte aperte (ognuno
+    aggiunge la sua, es. «cosa porti alla cena»), voto segreto, destinatari e
+    scadenza. Parte subito, con la notifica, come dalla pagina: lo strumento
+    lo dice all'assistente, che deve chiedere conferma prima.
+  - **modifica_sondaggio:** cambia solo quello che si chiede; le risposte si
+    rimpiazzano (quelle uguali tengono i voti) o si aggiungono. Chiude e
+    riapre. Non rimanda la notifica.
+  - **elimina_sondaggio:** con i voti, senza ritorno.
+  Modificare, chiudere ed eliminare li può chi ha aperto il sondaggio, o chi
+  gestisce i sondaggi di tutti.
+
 ## 3.79.1 — 5 dicembre 2026
 
 ### Corretto
