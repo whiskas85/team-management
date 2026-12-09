@@ -1,7 +1,10 @@
 import { Persona } from '@/components/Persona';
 import { MappaViaggio, type PuntoCartina } from '@/components/MappaViaggio';
+import { DoveSale } from '@/components/DoveSale';
 import {
+  allungamento,
   casaSullaMappa,
+  deviazione,
   distanza,
   durata,
   itinerarioSullaMappa,
@@ -238,9 +241,8 @@ export default async function ViaggioPage({
     guida && tuttoItinerario.length > 2
       ? await stradaFra(tuttoItinerario.filter((p) => p.tipo !== 'tappa'))
       : null;
-  const casaMia =
-    scheda === 'itinerario' && !autista ? await casaSullaMappa(me.id) : null;
-  const caseAbordo =
+  const casaMia = scheda === 'itinerario' && !autista ? await casaSullaMappa(me.id) : null;
+  const caseConsentite =
     scheda === 'itinerario' && guida
       ? (
           await Promise.all(
@@ -250,19 +252,63 @@ export default async function ViaggioPage({
                   id: { in: saliti.map((p) => p.userId) },
                   consensoIndirizzoIl: { not: null },
                 },
-                select: { id: true },
+                select: { id: true, indirizzo: true, cap: true, citta: true },
               })
-            ).map(async (u) => ({ id: u.id, casa: await casaSullaMappa(u.id) })),
+            ).map(async (u) => ({ u, casa: await casaSullaMappa(u.id) })),
           )
-        ).flatMap((x) => (x.casa ? [{ ...x.casa, etichetta: `Casa di ${nomi.get(x.id)}` }] : []))
+        ).flatMap((x) => (x.casa ? [{ ...x.casa, u: x.u }] : []))
       : [];
+  const caseAbordo = caseConsentite.map((c) => ({
+    lat: c.lat,
+    lng: c.lng,
+    etichetta: `Casa di ${nomi.get(c.u.id)}`,
+  }));
+  // per chi è senza ritrovo: casa sua, e di quanto allunga passarci
+  const casaDiChiSale = new Map(
+    m.modo === 'RITROVO'
+      ? await Promise.all(
+          caseConsentite
+            .filter((c) => daAssegnare.some((p) => p.userId === c.u.id))
+            .map(async (c) => {
+              const d = await deviazione(tuttoItinerario, c);
+              return [
+                c.u.id,
+                {
+                  indirizzo: casaDi(c.u),
+                  allunga: d ? allungamento(d) : null,
+                  lat: c.lat,
+                  lng: c.lng,
+                },
+              ] as const;
+            }),
+        )
+      : [],
+  );
   let numero = 0;
   const puntiCartina: PuntoCartina[] = visibili.map((p) =>
     p.tipo === 'partenza'
-      ? { lat: p.lat, lng: p.lng, etichetta: `Partenza · ${p.etichetta}`, lettera: 'P', colore: '#60a5fa' }
+      ? {
+          lat: p.lat,
+          lng: p.lng,
+          etichetta: `Partenza · ${p.etichetta}`,
+          lettera: 'P',
+          colore: '#60a5fa',
+        }
       : p.tipo === 'arrivo'
-        ? { lat: p.lat, lng: p.lng, etichetta: `Arrivo · ${p.etichetta}`, lettera: 'A', colore: '#f87171' }
-        : { lat: p.lat, lng: p.lng, etichetta: p.etichetta, lettera: String(++numero), colore: '#fbbf24' },
+        ? {
+            lat: p.lat,
+            lng: p.lng,
+            etichetta: `Arrivo · ${p.etichetta}`,
+            lettera: 'A',
+            colore: '#f87171',
+          }
+        : {
+            lat: p.lat,
+            lng: p.lng,
+            etichetta: p.etichetta,
+            lettera: String(++numero),
+            colore: '#fbbf24',
+          },
   );
   const caseCartina: PuntoCartina[] = [
     ...(casaMia ? [{ ...casaMia, etichetta: 'Casa tua', lettera: '⌂', colore: '#a78bfa' }] : []),
@@ -682,15 +728,60 @@ export default async function ViaggioPage({
             {m.modo === 'RITROVO' && daAssegnare.length > 0 && (
               <div className="mt-4 rounded-lg border border-warn/40 bg-warn/5 p-3">
                 <p className="text-xs text-warn">
-                  Senza ritrovo{guida ? ': aggiungili a un ritrovo col «+ aggiungi»' : ''}
+                  Senza ritrovo{guida ? ': tocca un nome per dire dove sale' : ''}
                 </p>
-                <ChipsTappa
-                  macchinaId={m.id}
-                  tappaId=""
-                  qui={daAssegnare.map((p) => ({ id: p.userId, nome: nomeDi(p.user) }))}
-                  altri={[]}
-                  modifica={false}
-                />
+                {guida ? (
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    {daAssegnare.map((p) => {
+                      const casa = casaDiChiSale.get(p.userId);
+                      const nome = nomeDi(p.user);
+                      return (
+                        <BottoneModale
+                          key={p.userId}
+                          etichetta={nome}
+                          icona="aggiungi"
+                          titolo={`Dove sale ${nome}?`}
+                          className="inline-flex items-center gap-1 rounded-full border border-nvg/40 bg-nvg/10 px-2.5 py-0.5 text-xs text-ink hover:border-nvg"
+                        >
+                          <DoveSale
+                            macchinaId={m.id}
+                            persona={{ id: p.userId, nome }}
+                            casa={
+                              casa ? { indirizzo: casa.indirizzo, allunga: casa.allunga } : null
+                            }
+                            tappe={m.tappe.map((t, i) => ({
+                              id: t.id,
+                              numero: i + 1,
+                              luogo: t.nome ? `${t.nome} · ${t.luogo}` : t.luogo,
+                              chi: chiInTappa(t.id).map((x) => nomeDi(x.user)),
+                            }))}
+                            linea={strada?.linea ?? []}
+                            punti={puntiCartina}
+                            casaCartina={
+                              casa
+                                ? {
+                                    lat: casa.lat,
+                                    lng: casa.lng,
+                                    etichetta: `Casa di ${nome}`,
+                                    lettera: '⌂',
+                                    colore: '#a78bfa',
+                                  }
+                                : null
+                            }
+                          />
+                        </BottoneModale>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <ChipsTappa
+                    macchinaId={m.id}
+                    tappaId=""
+                    qui={daAssegnare.map((p) => ({ id: p.userId, nome: nomeDi(p.user) }))}
+                    altri={[]}
+                    modifica={false}
+                  />
+                )}
               </div>
             )}
             {m.modo === 'PRENDO' && guida && daAssegnare.length > 0 && (

@@ -5,6 +5,25 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.82.0 — 9 dicembre 2026
+
+### Nuovo
+
+- **«Dove sale?» in un tocco.** Nell'itinerario, chi è a bordo senza ritrovo
+  ora si tocca: si apre una finestra con le scelte rapide. **A casa sua**
+  crea un ritrovo lì, messo nel punto della fila dove allunga meno il
+  viaggio (e dice di quanto), con lui già dentro; **in un ritrovo già
+  deciso** lo mette lì e basta; **in un posto nuovo** si sceglie sulla
+  mappa, e il ritrovo nasce nel posto giusto della fila con lui dentro. Se
+  c'è già un ritrovo a due passi, si usa quello invece di farne un doppione.
+
+### Correzioni
+
+- «Suggerisci» del punto intermedio non finisce più sulla partenza quando
+  la strada è solo stimata in linea d'aria.
+- La cartina dentro una finestra prende la sua misura giusta, e il
+  risultato del punto toccato si porta in vista da solo.
+
 ## 3.81.0 — 9 dicembre 2026
 
 ### Nuovo

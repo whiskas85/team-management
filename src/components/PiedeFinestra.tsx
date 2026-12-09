@@ -16,7 +16,7 @@ import { useModale } from './Modale';
  * Modale): la fascia va da bordo a bordo e tocca il fondo. Fuori da una
  * finestra restano solo i pulsanti, a destra.
  */
-export function PiedeFinestra({ children }: { children: ReactNode }) {
+export function PiedeFinestra({ children }: { children?: ReactNode }) {
   const modale = useModale();
   if (!modale) return <div className="flex justify-end gap-2">{children}</div>;
   return (

@@ -3,7 +3,7 @@
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef, useState, useTransition } from 'react';
 import type { Map as MappaLeaflet, LayerGroup, Marker } from 'leaflet';
-import { valutaPunto, type ValutazionePunto } from '@/actions/tragitto';
+import { ritrovoPer, valutaPunto, type ValutazionePunto } from '@/actions/tragitto';
 import { aggiungiTappa } from '@/actions/macchine';
 import { mostraToast } from './Toast';
 import { Icona } from './Icona';
@@ -45,6 +45,16 @@ function puntoSuggerito(linea: [number, number][], case_: { lat: number; lng: nu
     const y = (b.lat - a[0]) * r;
     return Math.sqrt(x * x + y * y) * 6_371_000;
   };
+  // una linea di soli due punti (la stima in linea d'aria) si infittisce
+  if (linea.length < 50)
+    linea = linea.flatMap((a, i) => {
+      const b = linea[i + 1];
+      if (!b) return [a];
+      return Array.from({ length: 50 }, (_, k): [number, number] => [
+        a[0] + ((b[0] - a[0]) * k) / 50,
+        a[1] + ((b[1] - a[1]) * k) / 50,
+      ]);
+    });
   const passo = Math.max(1, Math.floor(linea.length / 400));
   let migliore = linea[0];
   let somma = Infinity;
@@ -67,8 +77,16 @@ export function MappaViaggio({
   linea: [number, number][];
   punti: PuntoCartina[];
   case_?: PuntoCartina[];
-  /** Solo per chi guida: lo strumento del punto intermedio. */
-  strumento?: { macchinaId: string; puoAggiungere: boolean };
+  /**
+   * Solo per chi guida: lo strumento del punto intermedio. Con `per` il punto
+   * diventa il ritrovo di quel passeggero (messo nel posto giusto della fila).
+   */
+  strumento?: {
+    macchinaId: string;
+    puoAggiungere: boolean;
+    per?: { userId: string; nome: string };
+    onFatto?: () => void;
+  };
 }) {
   const contenitore = useRef<HTMLDivElement>(null);
   const mappa = useRef<MappaLeaflet | null>(null);
@@ -85,6 +103,11 @@ export function MappaViaggio({
     if (!strumento) return;
     avvia(async () => setEsito(await valutaPunto(strumento.macchinaId, p.lat, p.lng)));
   };
+  // il risultato si porta in vista: in una finestra stretta finirebbe sotto
+  const risultato = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (esito) risultato.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [esito]);
   const valutaRef = useRef(valuta);
   valutaRef.current = valuta;
 
@@ -130,6 +153,10 @@ export function MappaViaggio({
             icon: L.divIcon({ html: pin('#f59e0b', '★', true), className: '', iconSize: [30, 30] }),
           }).addTo(m);
       };
+      // in una finestra la cartina nasce prima di avere la sua misura
+      const osserva = new ResizeObserver(() => m.invalidateSize());
+      osserva.observe(contenitore.current);
+      m.on('unload', () => osserva.disconnect());
       if (strumento)
         m.on('click', (e) => valutaRef.current({ lat: e.latlng.lat, lng: e.latlng.lng }));
     })();
@@ -152,12 +179,18 @@ export function MappaViaggio({
       fd.set('luogo', esito.indirizzo!);
       fd.set('luogoLat', String(scelto.lat));
       fd.set('luogoLng', String(scelto.lng));
-      const r = await aggiungiTappa({}, fd);
+      const r = strumento.per
+        ? await ritrovoPer(strumento.macchinaId, strumento.per.userId, {
+            ...scelto,
+            luogo: esito.indirizzo,
+          })
+        : await aggiungiTappa({}, fd);
       if (r.errore) mostraToast(r.errore, 'errore');
       else {
         mostraToast(r.ok ?? 'Ritrovo aggiunto.', 'ok');
         setScelto(null);
         setEsito(null);
+        strumento.onFatto?.();
       }
     });
   };
@@ -188,7 +221,7 @@ export function MappaViaggio({
           </div>
 
           {scelto && (
-            <div className="mt-3 space-y-2 border-t border-line pt-3">
+            <div ref={risultato} className="mt-3 space-y-2 border-t border-line pt-3">
               {inCorso || !esito ? (
                 <p className="text-xs text-muted">Calcolo…</p>
               ) : esito.errore ? (
@@ -230,7 +263,11 @@ export function MappaViaggio({
                       className="btn-primary btn-sm"
                     >
                       <Icona nome="aggiungi" size={14} />
-                      {aggiungendo ? 'Aggiungo…' : 'Aggiungi come ritrovo'}
+                      {aggiungendo
+                        ? 'Aggiungo…'
+                        : strumento.per
+                          ? `Ritrovo qui con ${strumento.per.nome}`
+                          : 'Aggiungi come ritrovo'}
                     </button>
                   )}
                 </>
