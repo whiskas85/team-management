@@ -1,4 +1,5 @@
 import { versioneIcona } from '@/lib/icona-app';
+import { Avvio } from '@/components/Avvio';
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { RegistraApp } from '@/components/RegistraApp';
@@ -55,11 +56,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // suoi colori, senza il lampo del tema di partenza prima di quello giusto.
   const { t, css } = await temaPagina();
   return (
-    <html lang="it" data-contrasto={t.forte ? '' : undefined}>
+    // data-avviato lo mette lo script della schermata d'avvio (components/Avvio)
+    <html lang="it" data-contrasto={t.forte ? '' : undefined} suppressHydrationWarning>
       <head>
         <style id="tema" dangerouslySetInnerHTML={{ __html: css }} />
       </head>
       <body className="min-h-[100dvh] antialiased">
+        <Avvio />
         <RegistraApp />
         {children}
       </body>

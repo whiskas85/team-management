@@ -483,33 +483,149 @@ body {
   }
 }
 
-/* Il logo mentre l'app si carica (app/loading.tsx): un alone nel colore
-   principale che respira. Solo ombre, niente che sposti la pagina. */
-@keyframes caricamento-alone {
-  0%,
-  100% {
-    box-shadow:
-      0 0 0 2px rgb(var(--c-nvg) / 0.35),
-      0 0 30px 4px rgb(var(--c-nvg) / 0.25),
-      0 0 90px 20px rgb(var(--c-nvg) / 0.08);
-    transform: scale(1);
-  }
-  50% {
-    box-shadow:
-      0 0 0 2px rgb(var(--c-nvg) / 0.85),
-      0 0 60px 14px rgb(var(--c-nvg) / 0.55),
-      0 0 160px 50px rgb(var(--c-nvg) / 0.22);
-    transform: scale(1.02);
-  }
+/* Il logo al neon (components/LogoNeon): la schermata d'avvio e quella di
+   caricamento delle pagine. Tutto nel colore principale (--c-nvg).
+   - il fumo: due nuvole sfumate dietro, molto più larghe del logo, che girano
+     lente in versi opposti e respirano a tempi diversi;
+   - l'anello: un tubo al neon sul bordo, bianco-colore al centro e bagliore a
+     strati fuori e dentro, che pulsa e ogni tanto tremola;
+   - il logo stesso, un filo acceso dal bagliore.
+   Con «riduci movimento» resta tutto acceso, fermo. */
+.avvio {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+  transition:
+    opacity 0.5s ease,
+    visibility 0.5s;
+}
+html[data-avviato] .avvio {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+html[data-avviato] .avvio * {
+  animation: none !important;
 }
 .caricamento-alone {
-  animation: caricamento-alone 1.8s ease-in-out infinite;
+  position: relative;
+  isolation: isolate;
+}
+.caricamento-alone::before,
+.caricamento-alone::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.caricamento-alone::before {
+  inset: -40%;
+  background:
+    radial-gradient(closest-side at 30% 38%, rgb(var(--c-nvg) / 0.4), transparent),
+    radial-gradient(closest-side at 72% 30%, rgb(var(--c-nvg) / 0.25), transparent),
+    radial-gradient(closest-side at 62% 74%, rgb(var(--c-nvg) / 0.32), transparent),
+    radial-gradient(closest-side at 26% 70%, rgb(var(--c-nvg) / 0.18), transparent);
+  filter: blur(30px);
+  animation:
+    fumo-gira 11s linear infinite,
+    fumo-respira 3.4s ease-in-out infinite;
+}
+.caricamento-alone::after {
+  inset: -70%;
+  background:
+    radial-gradient(closest-side at 70% 60%, rgb(var(--c-nvg) / 0.22), transparent),
+    radial-gradient(closest-side at 35% 25%, rgb(var(--c-nvg) / 0.16), transparent),
+    radial-gradient(closest-side at 40% 80%, rgb(var(--c-nvg) / 0.13), transparent);
+  filter: blur(52px);
+  animation:
+    fumo-gira 17s linear infinite reverse,
+    fumo-respira 5.1s ease-in-out infinite -1.7s;
+}
+/* il tubo al neon, appena fuori dal bordo del logo */
+.neon-anello {
+  position: absolute;
+  inset: -2.5%;
+  border-radius: 50%;
+  border: 4px solid rgb(var(--c-nvg));
+  pointer-events: none;
+  animation:
+    neon-pulsa 2.6s ease-in-out infinite,
+    neon-tremola 7s steps(1, end) infinite;
+}
+.neon-logo {
+  filter: drop-shadow(0 0 6px rgb(var(--c-nvg) / 0.45));
+}
+@keyframes neon-pulsa {
+  0%,
+  100% {
+    border-color: rgb(var(--c-nvg) / 0.85);
+    box-shadow:
+      inset 0 0 8px rgb(var(--c-nvg) / 0.6),
+      inset 0 0 22px rgb(var(--c-nvg) / 0.25),
+      0 0 2px #fff,
+      0 0 8px rgb(var(--c-nvg)),
+      0 0 24px rgb(var(--c-nvg) / 0.7),
+      0 0 60px rgb(var(--c-nvg) / 0.35);
+  }
+  50% {
+    border-color: rgb(var(--c-nvg));
+    box-shadow:
+      inset 0 0 12px rgb(var(--c-nvg) / 0.8),
+      inset 0 0 36px rgb(var(--c-nvg) / 0.35),
+      0 0 4px #fff,
+      0 0 14px rgb(var(--c-nvg)),
+      0 0 40px rgb(var(--c-nvg) / 0.85),
+      0 0 110px rgb(var(--c-nvg) / 0.5);
+  }
+}
+/* il tremolio di un tubo vero: quasi sempre acceso, due colpi ogni tanto */
+@keyframes neon-tremola {
+  0%,
+  71%,
+  74%,
+  76%,
+  100% {
+    opacity: 1;
+  }
+  72% {
+    opacity: 0.35;
+  }
+  75% {
+    opacity: 0.6;
+  }
+}
+@keyframes fumo-gira {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes fumo-respira {
+  0%,
+  100% {
+    opacity: 0.55;
+    scale: 0.92;
+  }
+  50% {
+    opacity: 1;
+    scale: 1.08;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .caricamento-alone {
+  .caricamento-alone::before,
+  .caricamento-alone::after,
+  .neon-anello {
     animation: none;
+  }
+  .neon-anello {
     box-shadow:
-      0 0 0 2px rgb(var(--c-nvg) / 0.6),
-      0 0 50px 10px rgb(var(--c-nvg) / 0.4);
+      inset 0 0 10px rgb(var(--c-nvg) / 0.7),
+      0 0 3px #fff,
+      0 0 12px rgb(var(--c-nvg)),
+      0 0 40px rgb(var(--c-nvg) / 0.7);
   }
 }

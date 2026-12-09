@@ -5,6 +5,20 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.80.4 — 9 dicembre 2026
+
+### Migliorato
+
+- **Il logo al neon, e una schermata d'avvio vera.** Aprendo l'app, subito
+  dopo la schermata del telefono (l'icona, che è del sistema e non si
+  anima), c'è la nostra: il logo grande acceso come un'insegna al neon nel
+  colore principale — un anello luminoso sul bordo che pulsa e ogni tanto
+  tremola, e dietro un fumo largo che gira lento. Resta almeno un attimo e
+  sparisce in dissolvenza quando l'app è pronta. Prima la schermata col logo
+  compariva solo se una pagina era lenta, quindi aprendo l'app non si vedeva
+  quasi mai. La stessa, uguale, quando una pagina ci mette un po'. Con
+  «riduci movimento» resta accesa e ferma.
+
 ## 3.80.3 — 9 dicembre 2026
 
 ### Migliorato
