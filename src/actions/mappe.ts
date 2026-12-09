@@ -3,6 +3,7 @@
 import { requireUser } from '@/lib/auth';
 import { HOST_AMMESSI, eLinkBreve, estraiLuogo } from '@/lib/mappe';
 import { estraiPlusCode, ricostruisci } from '@/lib/pluscode';
+import { dintorni } from '@/lib/dintorni';
 
 export type LuogoRisolto = {
   lat?: number;
@@ -254,36 +255,6 @@ async function completa(l: LuogoRisolto): Promise<LuogoRisolto> {
             .join(', ')
         : l.indirizzo,
   };
-}
-
-/** Le coordinate al contrario: cosa c'è lì (Nominatim, ricerca inversa). */
-async function dintorni(
-  lat: number,
-  lng: number,
-): Promise<{ via?: string; citta?: string; provincia?: string; cap?: string } | null> {
-  try {
-    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&accept-language=it&lat=${lat}&lon=${lng}`;
-    const risposta = await fetch(url, {
-      headers: { 'User-Agent': UA },
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!risposta.ok) return null;
-    const dati = (await risposta.json()) as { address?: Record<string, string> };
-    const a = dati.address;
-    if (!a) return null;
-    const via = a.road ? `${a.road}${a.house_number ? ` ${a.house_number}` : ''}` : undefined;
-    const citta = a.city ?? a.town ?? a.village ?? a.municipality ?? a.hamlet;
-    // «IT-TO» → «TO»: la sigla, come la scriviamo noi
-    const sigla = a['ISO3166-2-lvl6']?.split('-')[1];
-    return {
-      via,
-      citta,
-      provincia: sigla && /^[A-Z]{2}$/.test(sigla) ? sigla : undefined,
-      cap: a.postcode,
-    };
-  } catch {
-    return null;
-  }
 }
 
 async function risolvi(testo: string): Promise<LuogoRisolto> {

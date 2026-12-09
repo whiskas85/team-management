@@ -1,4 +1,12 @@
 import { Persona } from '@/components/Persona';
+import { MappaViaggio, type PuntoCartina } from '@/components/MappaViaggio';
+import {
+  casaSullaMappa,
+  distanza,
+  durata,
+  itinerarioSullaMappa,
+  percorso as stradaFra,
+} from '@/lib/tragitto';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
@@ -213,6 +221,54 @@ export default async function ViaggioPage({
 
   const arrivo = arrivoSuggerito(m.event);
 
+  // ------------------------------------------------ la cartina del percorso
+  // Chi guida vede tutto, con le case dei passeggeri che l'hanno concesso. Gli
+  // altri solo i punti che vedono già nella pagina — la partenza è casa
+  // dell'autista, nel «passo a prenderli» le tappe sono case di altri — e casa
+  // propria: la strada si disegna fra quei punti soltanto.
+  const tuttoItinerario = scheda === 'itinerario' ? await itinerarioSullaMappa(m) : [];
+  const visibili = tuttoItinerario.filter((p) =>
+    guida
+      ? true
+      : p.tipo === 'arrivo' ||
+        (p.tipo === 'tappa' && vedeTappa(m.tappe.find((t) => t.id === p.tappaId)!)),
+  );
+  const strada = await stradaFra(visibili);
+  const diretto =
+    guida && tuttoItinerario.length > 2
+      ? await stradaFra(tuttoItinerario.filter((p) => p.tipo !== 'tappa'))
+      : null;
+  const casaMia =
+    scheda === 'itinerario' && !autista ? await casaSullaMappa(me.id) : null;
+  const caseAbordo =
+    scheda === 'itinerario' && guida
+      ? (
+          await Promise.all(
+            (
+              await prisma.user.findMany({
+                where: {
+                  id: { in: saliti.map((p) => p.userId) },
+                  consensoIndirizzoIl: { not: null },
+                },
+                select: { id: true },
+              })
+            ).map(async (u) => ({ id: u.id, casa: await casaSullaMappa(u.id) })),
+          )
+        ).flatMap((x) => (x.casa ? [{ ...x.casa, etichetta: `Casa di ${nomi.get(x.id)}` }] : []))
+      : [];
+  let numero = 0;
+  const puntiCartina: PuntoCartina[] = visibili.map((p) =>
+    p.tipo === 'partenza'
+      ? { lat: p.lat, lng: p.lng, etichetta: `Partenza · ${p.etichetta}`, lettera: 'P', colore: '#60a5fa' }
+      : p.tipo === 'arrivo'
+        ? { lat: p.lat, lng: p.lng, etichetta: `Arrivo · ${p.etichetta}`, lettera: 'A', colore: '#f87171' }
+        : { lat: p.lat, lng: p.lng, etichetta: p.etichetta, lettera: String(++numero), colore: '#fbbf24' },
+  );
+  const caseCartina: PuntoCartina[] = [
+    ...(casaMia ? [{ ...casaMia, etichetta: 'Casa tua', lettera: '⌂', colore: '#a78bfa' }] : []),
+    ...caseAbordo.map((c) => ({ ...c, lettera: '⌂', colore: '#a78bfa' })),
+  ];
+
   return (
     <>
       <Link
@@ -382,6 +438,42 @@ export default async function ViaggioPage({
       {/* ============================================ itinerario */}
       {scheda === 'itinerario' && (
         <div className="space-y-4">
+          {(puntiCartina.length > 0 || guida) && (
+            <div className="card">
+              <p className="titolo-sezione">Percorso</p>
+              {strada && (
+                <p className="mt-0.5 text-[11px] text-muted">
+                  {guida && diretto ? (
+                    <>
+                      Diretto <span className="num text-ink">{durata(diretto.secondi)}</span> ·{' '}
+                      {distanza(diretto.metri)} — con le fermate{' '}
+                      <span className="num text-ink">{durata(strada.secondi)}</span> ·{' '}
+                      {distanza(strada.metri)}
+                      {strada.secondi > diretto.secondi + 60 &&
+                        ` (+${durata(strada.secondi - diretto.secondi)})`}
+                    </>
+                  ) : (
+                    <>
+                      {guida ? 'Tempo di viaggio' : 'Da qui in poi'}{' '}
+                      <span className="num text-ink">{durata(strada.secondi)}</span> ·{' '}
+                      {distanza(strada.metri)}
+                    </>
+                  )}
+                  {strada.stimato && ' · stima in linea d’aria'}
+                </p>
+              )}
+              <div className="mt-3">
+                <MappaViaggio
+                  linea={strada?.linea ?? []}
+                  punti={puntiCartina}
+                  case_={caseCartina}
+                  strumento={
+                    guida ? { macchinaId: m.id, puoAggiungere: m.modo === 'RITROVO' } : undefined
+                  }
+                />
+              </div>
+            </div>
+          )}
           <div className="card">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <p className="titolo-sezione">Itinerario</p>

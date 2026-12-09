@@ -5,6 +5,32 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.81.0 — 9 dicembre 2026
+
+### Nuovo
+
+- **La cartina del viaggio.** Nella scheda Itinerario di una macchina c'è la
+  mappa vera, navigabile, con la strada disegnata: partenza, ritrovi e
+  arrivo. Chi guida vede tutto, con le case dei passeggeri che hanno detto
+  «chi mi porta può sapere dove abito»; gli altri vedono solo quello che
+  vedevano già (i ritrovi, l'arrivo, la propria tappa) e casa propria — la
+  partenza è casa di chi guida e resta sua.
+- **I tempi, per chi guida.** In cima alla cartina: il viaggio diretto e
+  quello con le fermate, e quanto aggiungono («Diretto 52 min · 48 km — con
+  le fermate 1 h 07 · 61 km (+15 min)»).
+- **Di quanto si allunga il viaggio passando da casa tua.** Sotto «Chiedo un
+  passaggio», per ogni macchina: «da casa tua: +12 min · +9 km». Calcolato
+  dall'indirizzo del profilo, lo legge solo chi chiede.
+- **Il punto intermedio, per chi guida.** Sotto la cartina: si tocca la
+  mappa (o «Suggerisci», il punto della strada più comodo per le case dei
+  passeggeri) e si legge che posto è, di quanto si allunga il viaggio e
+  quanto ci mette ognuno da casa sua. Nel modo «punto di ritrovo» si aggiunge
+  come ritrovo con un tocco.
+- Le case sulla mappa si ricavano dall'indirizzo del profilo, una volta, e
+  si rifanno solo se l'indirizzo cambia. Strade e tempi da OpenStreetMap
+  (OSRM), come i chilometri; se il servizio non risponde si stima in linea
+  d'aria, e lo si dice.
+
 ## 3.80.5 — 9 dicembre 2026
 
 ### Migliorato

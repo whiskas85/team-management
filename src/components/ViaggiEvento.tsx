@@ -6,6 +6,7 @@ import { etichettaModo } from '@/lib/viaggio';
 import { chiediPassaggio, creaMacchina, rispondiPassaggio } from '@/actions/macchine';
 import { AzioneBottone } from './AzioneBottone';
 import { giornoDi } from '@/lib/giorni';
+import { allungamento, casaSullaMappa, deviazione, itinerarioSullaMappa } from '@/lib/tragitto';
 import { BottoneModale } from './Modale';
 import { FormAzione } from './Form';
 import { Invia } from './Bottone';
@@ -66,6 +67,11 @@ export async function ViaggiEvento({
     orderBy: { createdAt: 'asc' },
     include: {
       autista: { select: { id: true, nome: true, cognome: true, callsign: true } },
+      // per dire di quanto si allunga il viaggio passando da casa mia
+      tappe: {
+        orderBy: { ordine: 'asc' },
+        select: { id: true, nome: true, luogo: true, lat: true, lng: true },
+      },
       passeggeri: {
         where: { stato: { not: 'RIFIUTATO' } },
         orderBy: { invitatoIl: 'asc' },
@@ -96,6 +102,28 @@ export async function ViaggiEvento({
   if (macchine.length === 0 && !(aperta && vengo)) return null;
 
   const link = (id: string) => `/calendario/${evento.id}/viaggio/${id}`;
+
+  // Di quanto si allunga ogni viaggio a cui posso chiedere un posto, passando
+  // da casa mia (dall'indirizzo del profilo): lo legge solo chi chiede, e non
+  // dice niente a nessuno di dove abita lui o chi guida.
+  const chiedibili = possoChiedere
+    ? macchine.filter(
+        (m) =>
+          m.pubblica &&
+          m.autistaId !== me.id &&
+          !m.passeggeri.some((p) => p.userId === me.id),
+      )
+    : [];
+  const casaMia = chiedibili.length ? await casaSullaMappa(me.id) : null;
+  const allunga = new Map<string, string>();
+  if (casaMia) {
+    await Promise.all(
+      chiedibili.map(async (m) => {
+        const d = await deviazione(await itinerarioSullaMappa(m), casaMia);
+        if (d) allunga.set(m.id, allungamento(d));
+      }),
+    );
+  }
   // per accettare un «passo a prenderti» con un tocco: consenso già dato e
   // casa nel profilo
   const mieiDati = offerte.some((m) => m.modo === 'PRENDO')
@@ -305,14 +333,21 @@ export async function ViaggiEvento({
                 )}
                 {/* un posto libero lo si chiede, senza aspettare l'invito */}
                 {possoChiedere && m.pubblica && !coinvolto && (liberi == null || liberi > 0) && (
-                  <AzioneBottone
-                    azione={chiediPassaggio}
-                    valori={{ id: m.id }}
-                    icona="macchina"
-                    className="btn-ghost btn-sm"
-                  >
-                    Chiedo un passaggio
-                  </AzioneBottone>
+                  <span className="flex flex-col items-end gap-0.5">
+                    <AzioneBottone
+                      azione={chiediPassaggio}
+                      valori={{ id: m.id }}
+                      icona="macchina"
+                      className="btn-ghost btn-sm"
+                    >
+                      Chiedo un passaggio
+                    </AzioneBottone>
+                    {allunga.has(m.id) && (
+                      <span className="num text-[11px] text-muted">
+                        da casa tua: {allunga.get(m.id)}
+                      </span>
+                    )}
+                  </span>
                 )}
               </li>
             );
