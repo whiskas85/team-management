@@ -482,3 +482,34 @@ body {
     opacity: 0;
   }
 }
+
+/* Il logo mentre l'app si carica (app/loading.tsx): un alone nel colore
+   principale che respira. Solo ombre, niente che sposti la pagina. */
+@keyframes caricamento-alone {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px rgb(var(--c-nvg) / 0.35),
+      0 0 14px 2px rgb(var(--c-nvg) / 0.25),
+      0 0 36px 8px rgb(var(--c-nvg) / 0.08);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1px rgb(var(--c-nvg) / 0.8),
+      0 0 26px 6px rgb(var(--c-nvg) / 0.55),
+      0 0 70px 22px rgb(var(--c-nvg) / 0.22);
+    transform: scale(1.03);
+  }
+}
+.caricamento-alone {
+  animation: caricamento-alone 1.8s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .caricamento-alone {
+    animation: none;
+    box-shadow:
+      0 0 0 1px rgb(var(--c-nvg) / 0.6),
+      0 0 24px 5px rgb(var(--c-nvg) / 0.4);
+  }
+}

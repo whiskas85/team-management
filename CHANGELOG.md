@@ -5,6 +5,16 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.80.2 — 9 dicembre 2026
+
+### Migliorato
+
+- **Il logo che respira mentre l'app si carica.** All'apertura (subito dopo
+  la schermata d'avvio del telefono) e ogni volta che una pagina ci mette un
+  attimo, al centro c'è il logo della squadra con un alone che pulsa nel
+  colore principale: il lime da noi, quello della squadra per le altre. Con
+  «riduci movimento» attivo sul telefono, l'alone resta acceso e fermo.
+
 ## 3.80.1 — 9 dicembre 2026
 
 ### Migliorato
