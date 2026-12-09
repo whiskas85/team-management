@@ -59,6 +59,7 @@ import {
 } from '@/actions/macchine';
 import { Badge, Campo, Intestazione } from '@/components/ui';
 import { BottoneModale } from '@/components/Modale';
+import { PiedeFinestra } from '@/components/PiedeFinestra';
 import { FormAzione } from '@/components/Form';
 import { Invia } from '@/components/Bottone';
 import { AzioneBottone } from '@/components/AzioneBottone';
@@ -236,12 +237,15 @@ export default async function ViaggioPage({
       : p.tipo === 'arrivo' ||
         (p.tipo === 'tappa' && vedeTappa(m.tappe.find((t) => t.id === p.tappaId)!)),
   );
-  const strada = await stradaFra(visibili);
   const diretto =
     guida && tuttoItinerario.length > 2
       ? await stradaFra(tuttoItinerario.filter((p) => p.tipo !== 'tappa'))
       : null;
   const casaMia = scheda === 'itinerario' && !autista ? await casaSullaMappa(me.id) : null;
+  // chi sale e non ha ancora un ritrovo: la strada da casa sua all'arrivo, così
+  // la cartina non resta con due puntini soli
+  const daCasa = !guida && !!casaMia && !visibili.some((p) => p.tipo === 'tappa');
+  const strada = await stradaFra(daCasa && casaMia ? [casaMia, ...visibili] : visibili);
   const caseConsentite =
     scheda === 'itinerario' && guida
       ? (
@@ -341,7 +345,9 @@ export default async function ViaggioPage({
                 <FormAzione azione={salvaMacchina}>
                   <input type="hidden" name="id" value={m.id} />
                   <FormMacchina valori={m} arrivoDa={arrivo.cosa} giorno={giornoViaggio} />
-                  <Invia icona="salva">Salva</Invia>
+                  <PiedeFinestra>
+                    <Invia icona="salva">Salva</Invia>
+                  </PiedeFinestra>
                 </FormAzione>
                 <div className="mt-6 flex items-center justify-between gap-3 border-t border-line pt-4">
                   <p className="text-xs text-muted">
@@ -500,7 +506,11 @@ export default async function ViaggioPage({
                     </>
                   ) : (
                     <>
-                      {guida ? 'Tempo di viaggio' : 'Da qui in poi'}{' '}
+                      {guida
+                        ? 'Tempo di viaggio'
+                        : daCasa
+                          ? 'Da casa tua all’arrivo'
+                          : 'Da qui in poi'}{' '}
                       <span className="num text-ink">{durata(strada.secondi)}</span> ·{' '}
                       {distanza(strada.metri)}
                     </>
@@ -556,7 +566,9 @@ export default async function ViaggioPage({
                           />
                         </fieldset>
                       )}
-                      <Invia icona="salva">Aggiungi</Invia>
+                      <PiedeFinestra>
+                        <Invia icona="salva">Aggiungi</Invia>
+                      </PiedeFinestra>
                     </FormAzione>
                   </BottoneModale>
                 )}
@@ -829,7 +841,9 @@ export default async function ViaggioPage({
                           spento: p.occupato,
                         }))}
                     />
-                    <Invia icona="invita">Manda gli inviti</Invia>
+                    <PiedeFinestra>
+                      <Invia icona="invita">Manda gli inviti</Invia>
+                    </PiedeFinestra>
                   </FormAzione>
                 </BottoneModale>
               )}
@@ -1174,7 +1188,9 @@ export default async function ViaggioPage({
                       />
                     </Campo>
                   </div>
-                  <Invia icona="salva">Salva</Invia>
+                  <PiedeFinestra>
+                    <Invia icona="salva">Salva</Invia>
+                  </PiedeFinestra>
                 </FormAzione>
               </BottoneModale>
             )}
@@ -1223,7 +1239,9 @@ export default async function ViaggioPage({
                     <Campo label="Nota">
                       <input name="note" className="input" placeholder="es. casello di Brescia" />
                     </Campo>
-                    <Invia icona="salva">Segna</Invia>
+                    <PiedeFinestra>
+                      <Invia icona="salva">Segna</Invia>
+                    </PiedeFinestra>
                   </FormAzione>
                 </BottoneModale>
               )}
@@ -1520,7 +1538,9 @@ function ModificaTappa({
             <Spunte persone={saliti.map((p) => ({ id: p.id, nome: p.nome, scelto: p.qui }))} />
           </fieldset>
         )}
-        <Invia icona="salva">Salva</Invia>
+        <PiedeFinestra>
+          <Invia icona="salva">Salva</Invia>
+        </PiedeFinestra>
       </FormAzione>
       {ritrovo && (
         <div className="mt-6 flex items-center justify-between gap-3 border-t border-line pt-4">

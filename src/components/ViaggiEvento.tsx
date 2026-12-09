@@ -8,6 +8,7 @@ import { AzioneBottone } from './AzioneBottone';
 import { giornoDi } from '@/lib/giorni';
 import { allungamento, casaSullaMappa, deviazione, itinerarioSullaMappa } from '@/lib/tragitto';
 import { BottoneModale } from './Modale';
+import { PiedeFinestra } from './PiedeFinestra';
 import { FormAzione } from './Form';
 import { Invia } from './Bottone';
 import { FormMacchina } from './FormMacchina';
@@ -108,10 +109,7 @@ export async function ViaggiEvento({
   // dice niente a nessuno di dove abita lui o chi guida.
   const chiedibili = possoChiedere
     ? macchine.filter(
-        (m) =>
-          m.pubblica &&
-          m.autistaId !== me.id &&
-          !m.passeggeri.some((p) => p.userId === me.id),
+        (m) => m.pubblica && m.autistaId !== me.id && !m.passeggeri.some((p) => p.userId === me.id),
       )
     : [];
   const casaMia = chiedibili.length ? await casaSullaMappa(me.id) : null;
@@ -179,7 +177,9 @@ export async function ViaggiEvento({
             <FormAzione azione={creaMacchina}>
               <input type="hidden" name="eventId" value={evento.id} />
               <FormMacchina {...suggeriti} />
-              <Invia icona="salva">Metto la macchina</Invia>
+              <PiedeFinestra>
+                <Invia icona="salva">Metto la macchina</Invia>
+              </PiedeFinestra>
             </FormAzione>
           </BottoneModale>
         )}

@@ -5,6 +5,18 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.82.1 — 9 dicembre 2026
+
+### Correzioni
+
+- **«Salva» sempre in vista anche nelle finestre del viaggio.** «Metto la
+  macchina», «Modifica» della macchina, «Chi porti?», «Aggiungi ritrovo», le
+  spese e le altre finestre del viaggio hanno «Annulla» e il pulsante che
+  salva nel piede fisso, in basso a destra.
+- **La cartina di chi sale non resta vuota.** Finché non ha un ritrovo, il
+  passeggero vede la strada da casa sua all'arrivo, con il tempo («Da casa
+  tua all'arrivo 1 h 05 · 72 km»).
+
 ## 3.82.0 — 9 dicembre 2026
 
 ### Nuovo
