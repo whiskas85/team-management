@@ -5,6 +5,24 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.80.1 — 9 dicembre 2026
+
+### Migliorato
+
+- **«Salva» sempre in vista, in basso a destra, con «Annulla».** Nelle
+  finestre di modifica e di creazione di un'attività i pulsanti stanno in un
+  piede fisso: il modulo scorre, il piede no, e non si va più a cercare
+  «Salva modifiche» in fondo a una scheda lunga. «Annulla» chiude senza
+  salvare. Regola nuova in CLAUDE.md.
+- **Le schede in cima a una finestra si raggiungono tutte.** Quando non ci
+  stanno («Elimina» tagliata), compaiono le frecce ‹ › ai lati, la rotellina
+  del mouse le fa scorrere di lato e la scheda scelta viene sempre portata in
+  vista. Col dito si trascinano come prima.
+- **Referenti: prima chi viene.** Nella scelta dei responsabili, sotto gli
+  scelti ci sono in un gruppo a parte quelli che hanno detto «ci sono», poi
+  tutti gli altri. Niente più riquadro con la sua barra di scorrimento dentro
+  la finestra: l'elenco scorre con la finestra.
+
 ## 3.80.0 — 8 dicembre 2026
 
 ### Nuovo

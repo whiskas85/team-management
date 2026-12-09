@@ -131,6 +131,7 @@ export function FormEvento({
   casse = [],
   squadra = [],
   referenti = [],
+  presenti = [],
   collegabili = [],
   condivisaDa,
   gestitaCon,
@@ -171,6 +172,8 @@ export function FormEvento({
   squadra?: { id: string; nome: string; cognome: string; callsign: string | null }[];
   /** I referenti già scelti, per ritrovarli spuntati riaprendo il modulo. */
   referenti?: string[];
+  /** Chi ha detto «ci sono»: fra i referenti si propongono per primi. */
+  presenti?: string[];
   /**
    * Organizzata da un'altra squadra collegata: titolo, date, descrizione e
    * luoghi li decide lei e arrivano da soli. Qui restano le cose nostre.
@@ -291,7 +294,7 @@ export function FormEvento({
           un'uscita all'altra, e spesso li si sistema il giorno prima —
           esattamente come il punto di ritrovo. */}
       {conReferenti && squadra.length > 0 && (
-        <SceltaReferenti squadra={squadra} scelti={referenti} />
+        <SceltaReferenti squadra={squadra} scelti={referenti} presenti={presenti} />
       )}
     </Sezione>
   );
@@ -636,7 +639,7 @@ export function FormEvento({
                           titolo="Responsabili"
                           sottotitolo="Chi tiene in mano l'attività: il nome a cui si chiede com'è la giornata."
                         >
-                          <SceltaReferenti squadra={squadra} scelti={referenti} />
+                          <SceltaReferenti squadra={squadra} scelti={referenti} presenti={presenti} />
                         </Sezione>
                       ),
                     },

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Icona } from './Icona';
 import { Campo } from './ui';
 
@@ -32,13 +32,22 @@ const piatto = (s: string) =>
  * cosa si stia cercando: un elenco in cui la ricerca nasconde una scelta già
  * fatta è un elenco che fa togliere i referenti per sbaglio, senza che nessuno
  * se ne accorga fino alla domenica.
+ *
+ * Sotto gli scelti, **prima chi viene** (ha detto «ci sono»): il referente di
+ * una giornata è quasi sempre uno che c'è. Poi tutti gli altri, a parte.
+ *
+ * Niente riquadro con la sua barra di scorrimento: dentro una finestra ce ne
+ * sarebbero due. L'elenco è lungo quanto serve e scorre la finestra.
  */
 export function SceltaReferenti({
   squadra,
   scelti: iniziali,
+  presenti = [],
 }: {
   squadra: Candidabile[];
   scelti: string[];
+  /** Chi ha detto «ci sono» a questa attività: in elenco prima degli altri. */
+  presenti?: string[];
 }) {
   const [scelti, setScelti] = useState<string[]>(iniziali);
   const [cerca, setCerca] = useState('');
@@ -50,7 +59,9 @@ export function SceltaReferenti({
   // gli spuntati in cima, e sempre visibili: la ricerca non deve poter
   // nascondere una scelta già fatta
   const presi = squadra.filter((o) => scelti.includes(o.id));
-  const altri = squadra.filter((o) => !scelti.includes(o.id) && combacia(o));
+  const liberi = squadra.filter((o) => !scelti.includes(o.id) && combacia(o));
+  const vengono = liberi.filter((o) => presenti.includes(o.id));
+  const altri = liberi.filter((o) => !presenti.includes(o.id));
 
   const cambia = (id: string, dentro: boolean) =>
     setScelti((p) => (dentro ? [...p, id] : p.filter((x) => x !== id)));
@@ -88,18 +99,34 @@ export function SceltaReferenti({
         />
       </div>
 
-      <div className="max-h-44 space-y-1 overflow-y-auto rounded-md border border-line p-2">
-        {presi.map((o) => (
-          <Voce key={o.id} operatore={o} scelto onCambia={cambia} />
-        ))}
+      <div className="space-y-3 rounded-md border border-line p-2">
+        {presi.length > 0 && (
+          <Gruppo titolo="Scelti">
+            {presi.map((o) => (
+              <Voce key={o.id} operatore={o} scelto onCambia={cambia} />
+            ))}
+          </Gruppo>
+        )}
 
-        {presi.length > 0 && altri.length > 0 && <div className="my-1 border-t border-line" />}
+        {vengono.length > 0 && (
+          <Gruppo titolo={`Vengono · ${vengono.length}`}>
+            {vengono.map((o) => (
+              <Voce key={o.id} operatore={o} scelto={false} onCambia={cambia} />
+            ))}
+          </Gruppo>
+        )}
 
-        {altri.map((o) => (
-          <Voce key={o.id} operatore={o} scelto={false} onCambia={cambia} />
-        ))}
+        {altri.length > 0 && (
+          <Gruppo
+            titolo={presenti.length > 0 || presi.length > 0 ? `Gli altri · ${altri.length}` : null}
+          >
+            {altri.map((o) => (
+              <Voce key={o.id} operatore={o} scelto={false} onCambia={cambia} />
+            ))}
+          </Gruppo>
+        )}
 
-        {presi.length === 0 && altri.length === 0 && (
+        {presi.length === 0 && liberi.length === 0 && (
           <p className="px-1 py-2 text-xs text-muted">
             {squadra.length === 0
               ? 'Nessun atleta in rosa: i referenti si scelgono fra loro.'
@@ -114,6 +141,19 @@ export function SceltaReferenti({
           : `${scelti.length} ${scelti.length === 1 ? 'referente scelto' : 'referenti scelti'}.`}
       </p>
     </Campo>
+  );
+}
+
+function Gruppo({ titolo, children }: { titolo: string | null; children: ReactNode }) {
+  return (
+    <div>
+      {titolo && (
+        <p className="mb-1 px-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">
+          {titolo}
+        </p>
+      )}
+      <div className="space-y-1">{children}</div>
+    </div>
   );
 }
 

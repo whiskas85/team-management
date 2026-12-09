@@ -1,4 +1,5 @@
 import { puo } from '@/lib/permessi';
+import { PiedeFinestra } from '@/components/PiedeFinestra';
 import { soloAtleti } from '@/lib/ruoli';
 import { PagaEvento } from '@/components/PagaEvento';
 import Link from 'next/link';
@@ -290,10 +291,12 @@ export default async function CalendarioPage({
                       casse={casse}
                       compatto
                     />
-                    <Invia icona="aggiungi">Crea attività</Invia>
                     <p className="text-xs text-muted">
                       Nasce in bozza: sceglierai dopo se rilasciarla alla squadra o a tutti.
                     </p>
+                    <PiedeFinestra>
+                      <Invia icona="aggiungi">Crea attività</Invia>
+                    </PiedeFinestra>
                   </FormAzione>
                 ) : undefined
               }
@@ -312,10 +315,12 @@ export default async function CalendarioPage({
                     stagioni={stagioni}
                       casse={casse}
                     />
-                    <Invia icona="aggiungi">Crea attività</Invia>
                     <p className="text-xs text-muted">
                       Nasce in bozza: sceglierai dopo se rilasciarla alla squadra o a tutti.
                     </p>
+                    <PiedeFinestra>
+                      <Invia icona="aggiungi">Crea attività</Invia>
+                    </PiedeFinestra>
                   </FormAzione>
                 </Fisarmonica>
               )}

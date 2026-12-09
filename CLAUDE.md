@@ -49,3 +49,8 @@ Indicazioni fisse di chi gestisce il gestionale: valgono per ogni modifica.
 - **Trovato un posto, il resto si compila da solo.** Dalle coordinate si
   ricavano via, città e provincia (`actions/mappe.ts`): chi scrive non deve
   ricopiare quello che la mappa sa già.
+- **Nelle finestre, «Salva» sta in basso a destra, sempre in vista.** Il
+  pulsante che salva e «Annulla» stanno nel piede fisso della finestra
+  (`components/PiedeFinestra.tsx`): il modulo scorre, il piede no. Le schede in
+  cima, se non ci stanno, si raggiungono con le frecce e con la rotellina
+  (`SchedeModulo`).

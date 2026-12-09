@@ -1,4 +1,5 @@
 import { puo } from '@/lib/permessi';
+import { PiedeFinestra } from '@/components/PiedeFinestra';
 import { RUOLI_PER_PERMESSI } from '@/lib/ruoli';
 import { AvvisoCambioOra } from '@/components/CambioOra';
 import Link from 'next/link';
@@ -1353,6 +1354,9 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                     <FormEvento
                       squadra={rosa}
                       referenti={referentiScelti}
+                      presenti={evento.rsvps
+                        .filter((r) => r.status === 'PRESENTE')
+                        .map((r) => r.userId)}
                       giorni={giorniEvento.length}
                       campi={campi}
                       tipologie={tipologie}
@@ -1390,7 +1394,9 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                       }
                     />
                     <TranneInScheda chiave={['allegati', 'elimina']}>
-                      <Invia icona="salva">Salva modifiche</Invia>
+                      <PiedeFinestra>
+                        <Invia icona="salva">Salva modifiche</Invia>
+                      </PiedeFinestra>
                     </TranneInScheda>
                   </FormAzione>
                   {/* Gli allegati sono una scheda della modifica, come «Dove»: chi

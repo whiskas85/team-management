@@ -37,5 +37,9 @@ export function TranneInScheda({
 }) {
   const c = useContext(Contesto);
   const escluse = Array.isArray(chiave) ? chiave : [chiave];
-  return <div hidden={!!c?.attiva && escluse.includes(c.attiva)}>{children}</div>;
+  // nascosto: niente; visibile: nessun riquadro suo (contents), così quello
+  // che ha dentro si comporta come se stesse nel modulo — il piede fisso di una
+  // finestra (PiedeFinestra) resta attaccato al fondo invece che al riquadro
+  if (c?.attiva && escluse.includes(c.attiva)) return null;
+  return <div className="contents">{children}</div>;
 }

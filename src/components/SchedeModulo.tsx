@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useSchedeCondivise } from './SchedeCondivise';
 
 /**
@@ -32,6 +32,44 @@ export function SchedeModulo({
   };
   const pannelli = useRef<Record<string, HTMLDivElement | null>>({});
 
+  // Le schede che non ci stanno si raggiungono: col dito trascinando, col mouse
+  // con la rotellina o con le frecce ai lati. Senza, sul computer le ultime
+  // («Eliminazione») restavano tagliate e non c'era modo di arrivarci
+  const barra = useRef<HTMLDivElement>(null);
+  const [lati, setLati] = useState({ sx: false, dx: false });
+  const misura = useCallback(() => {
+    const b = barra.current;
+    if (!b) return;
+    setLati({ sx: b.scrollLeft > 2, dx: b.scrollLeft + b.clientWidth < b.scrollWidth - 2 });
+  }, []);
+  useEffect(() => {
+    const b = barra.current;
+    if (!b) return;
+    misura();
+    const osserva = new ResizeObserver(misura);
+    osserva.observe(b);
+    // la rotellina verticale sposta le schede di lato, solo se c'è da spostare
+    const ruota = (e: WheelEvent) => {
+      if (b.scrollWidth <= b.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      e.preventDefault();
+      b.scrollLeft += e.deltaY;
+    };
+    b.addEventListener('wheel', ruota, { passive: false });
+    return () => {
+      osserva.disconnect();
+      b.removeEventListener('wheel', ruota);
+    };
+  }, [misura]);
+  // la scheda scelta sempre in vista, anche se era in fondo alla fila
+  useEffect(() => {
+    barra.current
+      ?.querySelector<HTMLElement>('[aria-selected="true"]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+  }, [attiva]);
+  const sposta = (verso: number) =>
+    barra.current?.scrollBy({ left: verso * barra.current.clientWidth * 0.6, behavior: 'smooth' });
+  const freccia = 'absolute bottom-0 top-5 z-20 flex w-9 items-center text-xl text-muted hover:text-ink';
+
   return (
     <div
       onInvalidCapture={(e) => {
@@ -40,31 +78,55 @@ export function SchedeModulo({
         if (dove && dove.chiave !== attiva) setAttiva(dove.chiave);
       }}
     >
-      <div
-        role="tablist"
-        // solo di lato: mentre si scorrono le schede la pagina non va su e
-        // giù, e il foglio che le contiene non si chiude.
-        // Ferma in cima mentre il modulo scorre sotto: la barra di
-        // scorrimento è una sola, quella della finestra (-top-5: il margine
-        // interno della finestra, così si attacca al bordo).
-        className="sticky -top-5 z-10 -mx-1 -mt-5 mb-4 flex touch-pan-x gap-1 overflow-x-auto overscroll-x-contain border-b border-line bg-surface px-1 pt-5 [scrollbar-width:none]"
-      >
-        {[...schede, ...(condivise ? esterne : [])].map((s) => (
+      {/* Ferma in cima mentre il modulo scorre sotto: la barra di
+          scorrimento è una sola, quella della finestra (-top-5: il margine
+          interno della finestra, così si attacca al bordo). */}
+      <div className="sticky -top-5 z-10 -mx-1 -mt-5 mb-4 bg-surface pt-5">
+        {lati.sx && (
           <button
-            key={s.chiave}
             type="button"
-            role="tab"
-            aria-selected={s.chiave === attiva}
-            onClick={() => setAttiva(s.chiave)}
-            className={`-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-sm ${
-              s.chiave === attiva
-                ? 'border-nvg font-medium text-nvg'
-                : 'border-transparent text-muted hover:text-ink'
-            }`}
+            aria-label="Schede precedenti"
+            onClick={() => sposta(-1)}
+            className={`${freccia} left-0 justify-start bg-gradient-to-r from-surface via-surface to-transparent pl-0.5`}
           >
-            {s.titolo}
+            ‹
           </button>
-        ))}
+        )}
+        {lati.dx && (
+          <button
+            type="button"
+            aria-label="Schede successive"
+            onClick={() => sposta(1)}
+            className={`${freccia} right-0 justify-end bg-gradient-to-l from-surface via-surface to-transparent pr-0.5`}
+          >
+            ›
+          </button>
+        )}
+        <div
+          ref={barra}
+          role="tablist"
+          onScroll={misura}
+          // solo di lato: mentre si scorrono le schede la pagina non va su e
+          // giù, e il foglio che le contiene non si chiude
+          className="flex touch-pan-x gap-1 overflow-x-auto overscroll-x-contain border-b border-line px-1 [scrollbar-width:none]"
+        >
+          {[...schede, ...(condivise ? esterne : [])].map((s) => (
+            <button
+              key={s.chiave}
+              type="button"
+              role="tab"
+              aria-selected={s.chiave === attiva}
+              onClick={() => setAttiva(s.chiave)}
+              className={`-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-sm ${
+                s.chiave === attiva
+                  ? 'border-nvg font-medium text-nvg'
+                  : 'border-transparent text-muted hover:text-ink'
+              }`}
+            >
+              {s.titolo}
+            </button>
+          ))}
+        </div>
       </div>
       {/* Niente scorrimento qui dentro: scorre la finestra, una barra sola.
           Due barre una dentro l'altra non vanno mai bene. */}
