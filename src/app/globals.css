@@ -489,17 +489,17 @@ body {
   0%,
   100% {
     box-shadow:
-      0 0 0 1px rgb(var(--c-nvg) / 0.35),
-      0 0 14px 2px rgb(var(--c-nvg) / 0.25),
-      0 0 36px 8px rgb(var(--c-nvg) / 0.08);
+      0 0 0 2px rgb(var(--c-nvg) / 0.35),
+      0 0 30px 4px rgb(var(--c-nvg) / 0.25),
+      0 0 90px 20px rgb(var(--c-nvg) / 0.08);
     transform: scale(1);
   }
   50% {
     box-shadow:
-      0 0 0 1px rgb(var(--c-nvg) / 0.8),
-      0 0 26px 6px rgb(var(--c-nvg) / 0.55),
-      0 0 70px 22px rgb(var(--c-nvg) / 0.22);
-    transform: scale(1.03);
+      0 0 0 2px rgb(var(--c-nvg) / 0.85),
+      0 0 60px 14px rgb(var(--c-nvg) / 0.55),
+      0 0 160px 50px rgb(var(--c-nvg) / 0.22);
+    transform: scale(1.02);
   }
 }
 .caricamento-alone {
@@ -509,7 +509,7 @@ body {
   .caricamento-alone {
     animation: none;
     box-shadow:
-      0 0 0 1px rgb(var(--c-nvg) / 0.6),
-      0 0 24px 5px rgb(var(--c-nvg) / 0.4);
+      0 0 0 2px rgb(var(--c-nvg) / 0.6),
+      0 0 50px 10px rgb(var(--c-nvg) / 0.4);
   }
 }

@@ -5,6 +5,14 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.80.3 — 9 dicembre 2026
+
+### Migliorato
+
+- **Il logo del caricamento è grande.** Sul computer occupa circa il 40% del
+  lato corto dello schermo, sul telefono metà della larghezza, a piena
+  risoluzione e su tutta la pagina; l'alone è cresciuto con lui.
+
 ## 3.80.2 — 9 dicembre 2026
 
 ### Migliorato
