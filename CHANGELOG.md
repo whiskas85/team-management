@@ -5,6 +5,17 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.80.5 — 9 dicembre 2026
+
+### Migliorato
+
+- **Schermata d'avvio: solo la nube, e attaccata a quella del telefono.**
+  Tolto l'anello luminoso attorno al logo: resta la nube di luce dietro. La
+  prima schermata, quella col logo, è di Android (icona e fondo dell'app) e
+  non si toglie: adesso la nostra parte identica — stesso logo, stesso posto,
+  stessa misura, stesso fondo — e la nube si accende piano intorno. Si vede
+  un logo solo che si illumina, non due schermate una dopo l'altra.
+
 ## 3.80.4 — 9 dicembre 2026
 
 ### Migliorato
