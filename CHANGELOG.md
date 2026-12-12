@@ -5,6 +5,24 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.83.0 — 12 dicembre 2026
+
+### Nuovo
+
+- **Cercare un posto come su Maps.** «Cerca» accanto a un indirizzo (il
+  luogo di un'attività, il ritrovo, la partenza e l'arrivo della macchina)
+  apre una finestra con tutti i posti trovati, in elenco e numerati sulla
+  mappa, con i più vicini ai campi della squadra in cima. Se ne tocca uno, e
+  se il punto non è proprio quello giusto si trascina il segnaposto o si
+  tocca la mappa dove dev'essere: si salvano le coordinate del segnaposto.
+  Un link di Google Maps incollato dà il punto esatto del link.
+- **«Correggi sulla mappa»** sotto la posizione già presa: riapre la mappa
+  sul punto, da spostare.
+
+### Correzioni
+
+- Con una finestra aperta sopra un'altra, Esc chiude solo quella sopra.
+
 ## 3.82.1 — 9 dicembre 2026
 
 ### Correzioni

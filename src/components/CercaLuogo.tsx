@@ -1,10 +1,10 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 import { Campo } from './ui';
 import { Icona } from './Icona';
 import { Mappa } from './Mappa';
-import { risolviLuogo } from '@/actions/mappe';
+import { SceltaPosto, type PostoScelto } from './SceltaPosto';
 
 /**
  * Un posto che si cerca invece di digitarlo.
@@ -50,39 +50,20 @@ export function CercaLuogo({
     lat != null && lng != null ? { lat, lng } : null,
   );
   const [esito, setEsito] = useState<{ ok: boolean; testo: string } | null>(null);
-  const [inCorso, avvia] = useTransition();
+  // la finestra della ricerca: aperta per cercare, o per correggere il punto
+  const [finestra, setFinestra] = useState<null | 'cerca' | 'correggi'>(null);
 
-  const cerca = () => {
-    const query = testo.trim();
-    if (!query) return;
-
-    avvia(async () => {
-      const trovato = await risolviLuogo(query);
-      if (trovato.lat != null && trovato.lng != null) {
-        setPunto({ lat: trovato.lat, lng: trovato.lng });
-        // se il testo era un link, al suo posto resta il nome del posto: un
-        // link lungo cinquanta caratteri non è una cosa da leggere in pagina
-        const daLink = /^https?:\/\//i.test(query) || query.includes('maps.app.goo.gl');
-        if (trovato.nome && daLink) {
-          // col campo del nome a parte, qui va l'indirizzo per intero: il link
-          // lo dice tutto, nome in testa («Bar Puccini, Via Puccini 12, …»)
-          const pieno = trovato.indirizzo?.trim();
-          const via =
-            nomePosto && pieno && pieno.startsWith(`${trovato.nome},`)
-              ? pieno.slice(trovato.nome.length + 1).trim()
-              : null;
-          setTesto(via || [trovato.nome, trovato.citta].filter(Boolean).join(', '));
-          // e il nome, se c'è il campo e non l'ha già scritto lui
-          if (nomePosto && !nomeDato.trim()) setNomeDato(trovato.nome);
-        }
-        setEsito({ ok: true, testo: 'Trovato: guarda se è il posto giusto.' });
-      } else {
-        setEsito({
-          ok: false,
-          testo: trovato.errore ?? 'Non l’ho trovato. Il testo resta, ma senza il pulsante Naviga.',
-        });
-      }
-    });
+  const scelto = (p: PostoScelto) => {
+    setPunto({ lat: p.lat, lng: p.lng });
+    // col campo del nome a parte, qui va l'indirizzo; senza, nome e indirizzo
+    // insieme («Valsusa Rugby, Via …, Sant'Ambrogio di Torino»)
+    if (nomePosto) {
+      if (!nomeDato.trim() && p.nome) setNomeDato(p.nome);
+      setTesto(p.indirizzo || p.nome);
+    } else {
+      setTesto([p.nome, p.indirizzo].filter(Boolean).join(', '));
+    }
+    setEsito({ ok: true, testo: 'Posizione presa: è quella del segnaposto.' });
   };
 
   return (
@@ -114,7 +95,7 @@ export function CercaLuogo({
               // sta ancora scegliendo il posto, non si sta salvando l'attività
               if (e.key === 'Enter') {
                 e.preventDefault();
-                cerca();
+                if (testo.trim()) setFinestra('cerca');
               }
             }}
             className="input flex-1"
@@ -122,12 +103,11 @@ export function CercaLuogo({
           />
           <button
             type="button"
-            onClick={cerca}
-            disabled={inCorso || !testo.trim()}
+            onClick={() => setFinestra('cerca')}
             className="btn-ghost btn-sm shrink-0"
           >
             <Icona nome="cerca" size={15} />
-            {inCorso ? 'Cerco…' : 'Cerca'}
+            Cerca
           </button>
         </div>
       </Campo>
@@ -141,10 +121,27 @@ export function CercaLuogo({
       )}
       {!esito && aiuto && <p className="mt-1 text-[11px] text-muted">{aiuto}</p>}
 
+      {finestra && (
+        <SceltaPosto
+          testo={finestra === 'correggi' ? '' : testo}
+          punto={finestra === 'correggi' ? punto : null}
+          onScelto={scelto}
+          onChiuso={() => setFinestra(null)}
+        />
+      )}
+
       {punto && (
         <div className="mt-2">
           <Mappa lat={punto.lat} lng={punto.lng} nome={testo || etichetta} altezza={170} />
-          <div className="mt-1.5 flex justify-end">
+          <div className="mt-1.5 flex flex-wrap justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setFinestra('correggi')}
+              className="btn-ghost btn-sm"
+            >
+              <Icona nome="naviga" size={14} />
+              Correggi sulla mappa
+            </button>
             <button
               type="button"
               onClick={() => {

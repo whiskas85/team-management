@@ -1,6 +1,7 @@
 'use server';
 
 import { requireUser } from '@/lib/auth';
+import { prisma } from '@/lib/db';
 import { HOST_AMMESSI, eLinkBreve, estraiLuogo } from '@/lib/mappe';
 import { estraiPlusCode, ricostruisci } from '@/lib/pluscode';
 import { dintorni } from '@/lib/dintorni';
@@ -363,4 +364,183 @@ async function risolvi(testo: string): Promise<LuogoRisolto> {
     provincia: parti.provincia,
     avviso: `Ho preso il nome ("${parti.posto}") ma non sono riuscito a ricavare le coordinate. Puoi indicarle a mano, oppure aprire il punto su Maps e copiare il link dalla barra degli indirizzi.`,
   };
+}
+
+// ------------------------------------------------------------ più risultati
+
+export type PostoTrovato = {
+  id: string;
+  /** Il nome del posto («Valsusa Rugby»), o la via se è un indirizzo. */
+  nome: string;
+  /** Il resto: via, paese, provincia. */
+  indirizzo: string;
+  lat: number;
+  lng: number;
+  /** Da dove viene: un link di Maps è il punto esatto, la ricerca va guardata. */
+  fonte: 'link' | 'ricerca';
+};
+
+/**
+ * Dove si gioca di solito: il centro dei campi della squadra. Le ricerche
+ * preferiscono i posti lì vicino («Valsusa Rugby» in Val di Susa, non a
+ * Milano), senza escludere gli altri.
+ */
+async function centroSquadra(): Promise<Punto> {
+  const c = await prisma.field.aggregate({
+    where: { lat: { not: null }, lng: { not: null } },
+    _avg: { lat: true, lng: true },
+  });
+  return c._avg.lat != null && c._avg.lng != null
+    ? { lat: c._avg.lat, lng: c._avg.lng }
+    : { lat: 42.5, lng: 12.5 };
+}
+
+type ProprietaPhoton = {
+  name?: string;
+  street?: string;
+  housenumber?: string;
+  postcode?: string;
+  city?: string;
+  town?: string;
+  village?: string;
+  district?: string;
+  county?: string;
+  state?: string;
+  country?: string;
+  osm_type?: string;
+  osm_id?: number;
+};
+
+async function photonTanti(q: string, centro: Punto): Promise<PostoTrovato[]> {
+  try {
+    const url = `https://photon.komoot.io/api/?limit=8&lang=it&lat=${centro.lat}&lon=${centro.lng}&q=${encodeURIComponent(q)}`;
+    const r = await fetch(url, {
+      headers: { 'User-Agent': UA },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!r.ok) return [];
+    const dati = (await r.json()) as {
+      features?: { geometry?: { coordinates?: [number, number] }; properties?: ProprietaPhoton }[];
+    };
+    return (dati.features ?? []).flatMap((f, i) => {
+      const c = f.geometry?.coordinates;
+      const p = f.properties ?? {};
+      if (!c) return [];
+      const via = [p.street, p.housenumber].filter(Boolean).join(' ');
+      const paese = p.city ?? p.town ?? p.village ?? p.district;
+      const nome = p.name ?? via ?? paese ?? q;
+      const indirizzo = [
+        p.name ? via : null,
+        [p.postcode, paese].filter(Boolean).join(' '),
+        p.county && p.county !== paese ? p.county : null,
+        p.country && p.country !== 'Italia' ? p.country : null,
+      ]
+        .filter(Boolean)
+        .join(', ');
+      return [
+        {
+          id: `p${p.osm_type ?? ''}${p.osm_id ?? i}`,
+          nome: nome || q,
+          indirizzo,
+          lat: c[1],
+          lng: c[0],
+          fonte: 'ricerca' as const,
+        },
+      ];
+    });
+  } catch {
+    return [];
+  }
+}
+
+async function nominatimTanti(q: string, centro: Punto): Promise<PostoTrovato[]> {
+  try {
+    // il riquadro attorno alla squadra è una preferenza (bounded=0), non un limite
+    const d = 1.5;
+    const box = [centro.lng - d, centro.lat + d, centro.lng + d, centro.lat - d].join(',');
+    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=6&accept-language=it&addressdetails=1&viewbox=${box}&q=${encodeURIComponent(q)}`;
+    const r = await fetch(url, {
+      headers: { 'User-Agent': UA },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!r.ok) return [];
+    const v = (await r.json()) as {
+      place_id: number;
+      lat: string;
+      lon: string;
+      name?: string;
+      display_name: string;
+    }[];
+    return v.map((x) => {
+      const pezzi = x.display_name.split(',').map((s) => s.trim());
+      const nome = x.name || pezzi[0];
+      const resto = pezzi.filter((s) => s !== nome && s !== 'Italia');
+      return {
+        id: `n${x.place_id}`,
+        nome,
+        indirizzo: resto.slice(0, 4).join(', '),
+        lat: Number(x.lat),
+        lng: Number(x.lon),
+        fonte: 'ricerca' as const,
+      };
+    });
+  } catch {
+    return [];
+  }
+}
+
+const vicini = (a: Punto, b: Punto) =>
+  Math.abs(a.lat - b.lat) < 0.0008 && Math.abs(a.lng - b.lng) < 0.0011; // ~90 m
+
+/**
+ * La ricerca come su Maps: tutti i posti che corrispondono, non solo il primo,
+ * da guardare sulla mappa e scegliere. Un link di Maps (o delle coordinate)
+ * dà invece il punto esatto, da solo.
+ */
+export async function cercaPosti(
+  testo: string,
+): Promise<{ risultati: PostoTrovato[]; errore?: string }> {
+  await requireUser();
+  const q = testo.trim();
+  if (q.length < 3) return { risultati: [], errore: 'Scrivi almeno tre lettere.' };
+
+  const sembraUnLink = /^https?:\/\//i.test(q) || q.includes('maps.app.goo.gl');
+  if (sembraUnLink || estraiLuogo(q)?.lat !== undefined) {
+    const l = await completa(await risolvi(q));
+    if (l.lat == null || l.lng == null)
+      return {
+        risultati: [],
+        errore: l.errore ?? l.avviso ?? 'Da questo link non ricavo il punto.',
+      };
+    return {
+      risultati: [
+        {
+          id: 'link',
+          nome: l.nome ?? 'Il punto del link',
+          indirizzo:
+            l.indirizzo && l.nome && l.indirizzo.startsWith(`${l.nome},`)
+              ? l.indirizzo.slice(l.nome.length + 1).trim()
+              : (l.indirizzo ?? [l.citta, l.provincia].filter(Boolean).join(' ')),
+          lat: l.lat,
+          lng: l.lng,
+          fonte: sembraUnLink ? 'link' : 'ricerca',
+        },
+      ],
+    };
+  }
+
+  const centro = await centroSquadra();
+  const [a, b] = await Promise.all([photonTanti(q, centro), nominatimTanti(q, centro)]);
+  const risultati: PostoTrovato[] = [];
+  for (const r of [...a, ...b]) {
+    if (!risultati.some((x) => vicini(x, r))) risultati.push(r);
+    if (risultati.length >= 10) break;
+  }
+  if (risultati.length === 0)
+    return {
+      risultati,
+      errore:
+        'Non trovo niente. Prova con il paese («Valsusa Rugby Sant’Ambrogio»), con l’indirizzo, o incolla il link di Maps del posto.',
+    };
+  return { risultati };
 }

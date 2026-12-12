@@ -34,6 +34,8 @@ import {
 
 const DURATA = 260;
 const ContestoFoglio = createContext<{ chiudi: () => void } | null>(null);
+/** I fogli aperti, l'ultimo in cima: Esc chiude solo quello. */
+const aperti: object[] = [];
 export const useFoglio = () => useContext(ContestoFoglio);
 
 export function Foglio({
@@ -107,10 +109,17 @@ export function Foglio({
   }, []);
 
   useEffect(() => {
-    if (soloDaDentro) return;
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && chiudi();
+    const io = {};
+    aperti.push(io);
+    // una finestra aperta da un'altra (la ricerca del posto dal modulo
+    // dell'attività): Esc chiude quella sopra, non tutte e due
+    const esc = (e: KeyboardEvent) =>
+      e.key === 'Escape' && !soloDaDentro && aperti[aperti.length - 1] === io && chiudi();
     document.addEventListener('keydown', esc);
-    return () => document.removeEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('keydown', esc);
+      aperti.splice(aperti.indexOf(io), 1);
+    };
   }, [chiudi, soloDaDentro]);
 
   // La pagina sotto è ferma. Su iPhone «overflow: hidden» sul body non basta:
