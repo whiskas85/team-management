@@ -839,6 +839,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     ],
     // la casella da cui partono le email (Aruba o altro server SMTP)
     ['sistema.posta', { href: '/admin/posta', label: 'Posta', icona: 'email', gruppo: 'comando' }],
+    // la chiave di Google per cercare i posti come su Maps (facoltativa)
+    ['sistema.mappe', { href: '/admin/mappe', label: 'Mappe', icona: 'naviga', gruppo: 'comando' }],
     [
       'squadra.statistiche',
       { href: '/admin/statistiche', label: 'Statistiche', icona: 'grafici', gruppo: 'comando' },

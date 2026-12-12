@@ -5,6 +5,7 @@ import { prisma } from '@/lib/db';
 import { HOST_AMMESSI, eLinkBreve, estraiLuogo } from '@/lib/mappe';
 import { estraiPlusCode, ricostruisci } from '@/lib/pluscode';
 import { dintorni } from '@/lib/dintorni';
+import { cercaSuGoogle } from '@/lib/google-posti';
 
 export type LuogoRisolto = {
   lat?: number;
@@ -376,8 +377,11 @@ export type PostoTrovato = {
   indirizzo: string;
   lat: number;
   lng: number;
-  /** Da dove viene: un link di Maps è il punto esatto, la ricerca va guardata. */
-  fonte: 'link' | 'ricerca';
+  /**
+   * Da dove viene: un link di Maps è il punto esatto; «google» la ricerca di
+   * Google, «ricerca» quella di OpenStreetMap, da guardare.
+   */
+  fonte: 'link' | 'google' | 'ricerca';
 };
 
 /**
@@ -530,6 +534,12 @@ export async function cercaPosti(
   }
 
   const centro = await centroSquadra();
+  // prima Google, se la squadra ha la chiave e il mese ha ancora ricerche; se
+  // non c'è o non trova niente, OpenStreetMap come sempre
+  const google = await cercaSuGoogle(q, centro);
+  if (google && google.length > 0)
+    return { risultati: google.map((g) => ({ ...g, fonte: 'google' as const })) };
+
   const [a, b] = await Promise.all([photonTanti(q, centro), nominatimTanti(q, centro)]);
   const risultati: PostoTrovato[] = [];
   for (const r of [...a, ...b]) {

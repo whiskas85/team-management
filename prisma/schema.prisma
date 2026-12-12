@@ -3444,6 +3444,26 @@ model ServerPosta {
   aggiornatoIl    DateTime  @updatedAt
 }
 
+/// La chiave di Google per cercare i posti (Places API): facoltativa. Con
+/// lei «Cerca» trova i posti come Google Maps, con le sue coordinate; senza,
+/// o finito il limite del mese, si cerca su OpenStreetMap come prima.
+/// Le ricerche si contano: Google ne regala un tot al mese, e il limite tiene
+/// il conto sotto quella soglia, così non si paga niente.
+model ChiaveMappe {
+  id             String    @id @default("google")
+  chiaveCifrata  String
+  /// Quante ricerche al mese al massimo: poi si passa a OpenStreetMap.
+  limiteMese     Int       @default(4500)
+  /// Il mese che si sta contando («2026-12») e quante ricerche ci sono state.
+  mese           String    @default("")
+  ricercheMese   Int       @default(0)
+  salvataDa      String?
+  salvataIl      DateTime  @default(now())
+  /// L'ultima risposta di Google, e com'è andata (vuoto: bene).
+  provatoIl      DateTime?
+  erroreProva    String?
+}
+
 /// Chi ha provato il portale demo. Lo racconta la demo stessa (lib/demo-visite)
 /// a questo gestionale: lei ogni notte si svuota, qui resta. Nome e contatti
 /// solo quelli che il visitatore lascia di sua mano per entrare; niente

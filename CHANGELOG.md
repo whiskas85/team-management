@@ -5,6 +5,20 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.84.0 — 12 dicembre 2026
+
+### Nuovo
+
+- **Cercare i posti con Google.** In Comando → Mappe si incolla la chiave di
+  Google (Places API): da lì «Cerca» trova i posti come Google Maps, con le
+  sue coordinate, e sotto l'elenco dice da dove vengono i risultati. Se Google
+  non trova niente, se la chiave non c'è o non risponde, si cerca su
+  OpenStreetMap come prima.
+- **Il limite del mese.** Google regala 5000 ricerche al mese: il portale le
+  conta e si ferma prima (di serie a 4500, si cambia lì); arrivati al limite,
+  fino al mese dopo si cerca su OpenStreetMap, e Google non costa niente. La
+  chiave si prova salvandola, si salva cifrata e la usa solo il server.
+
 ## 3.83.0 — 12 dicembre 2026
 
 ### Nuovo

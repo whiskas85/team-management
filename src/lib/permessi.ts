@@ -557,6 +557,13 @@ export const CATALOGO: Area[] = [
           { chiave: 'sistema.stato', titolo: 'Stato del sistema e archivi', preset: [A] },
           { chiave: 'sistema.errori', titolo: 'Registro dei guasti', preset: [A] },
           { chiave: 'sistema.posta', titolo: 'Server di posta', preset: [A] },
+          {
+            chiave: 'sistema.mappe',
+            titolo: 'Ricerca dei posti con Google',
+            spiega:
+              'Mettere o togliere la chiave di Google per cercare i posti, e il limite del mese.',
+            preset: [A],
+          },
           { chiave: 'sistema.app', titolo: 'App collegate', preset: [A] },
           {
             chiave: 'sistema.siti',

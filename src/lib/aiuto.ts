@@ -293,6 +293,20 @@ export const AIUTO: VoceAiuto[] = [
     parole: 'interessati lead rubrica sito',
   },
   {
+    percorso: '/admin/mappe',
+    chiave: 'mappe',
+    area: 'Amministrazione',
+    titolo: 'Mappe',
+    cosa: 'Come «Cerca» trova i posti: con la ricerca di Google, se c’è la chiave, se no con OpenStreetMap.',
+    perChi: 'Admin',
+    passi: [
+      { titolo: 'Collegare Google', testo: 'Su Google Cloud crea un progetto, attiva **Places API (New)** e crea una chiave limitata a quella API. Incollala qui e premi [[p:salva|Salva e prova la chiave]]: si prova subito con una ricerca vera.' },
+      { titolo: 'Quanto costa', testo: 'Google regala 5000 ricerche al mese. Il **limite** (di serie 4500) si ferma prima: arrivati lì, fino al mese dopo si cerca su OpenStreetMap. Così non si paga niente.' },
+      { titolo: 'Senza chiave', testo: 'Tutto funziona lo stesso con OpenStreetMap. Anche con la chiave, se Google non trova niente si cerca su OpenStreetMap.' },
+    ],
+    parole: 'google maps places chiave api ricerca posti coordinate',
+  },
+  {
     percorso: '/admin/posta',
     chiave: 'posta',
     area: 'Comunicazione',

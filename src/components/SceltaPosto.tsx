@@ -270,6 +270,11 @@ export function SceltaPosto({
               ))}
             </ul>
           )}
+          {risultati.length > 0 && risultati[0].fonte !== 'link' && (
+            <p className="mt-1.5 text-right text-[11px] text-muted">
+              Risultati di {risultati[0].fonte === 'google' ? 'Google' : 'OpenStreetMap'}
+            </p>
+          )}
           {risultati.length === 0 && !cercando && !errore && !punto && (
             <p className="mt-3 text-xs text-muted">
               Scrivi il nome del posto e il paese, o incolla il link di Google Maps: il link dà il
