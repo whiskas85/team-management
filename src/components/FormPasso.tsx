@@ -4,7 +4,7 @@ import { useRef, useState, useTransition } from 'react';
 import { FormAzione } from './Form';
 import { Invia } from './Bottone';
 import { Campo } from './ui';
-import { EditoreMarkdown } from './EditoreMarkdown';
+import { EditoreConDati } from './EditoreConDati';
 import { PiedeFinestra } from './PiedeFinestra';
 import { Icona } from './Icona';
 import { mostraToast } from './Toast';
@@ -46,21 +46,7 @@ export function FormPasso({
   const [testo, setTesto] = useState(passo?.testo ?? '');
   const [titolo, setTitolo] = useState(passo?.titolo ?? '');
   const [importando, avvia] = useTransition();
-  const area = useRef<HTMLTextAreaElement>(null);
   const fileDocx = useRef<HTMLInputElement>(null);
-
-  const inserisci = (chiave: string) => {
-    const el = area.current;
-    const s = `{${chiave}}`;
-    if (!el) return setTesto(testo + s);
-    const da = el.selectionStart ?? testo.length;
-    const a = el.selectionEnd ?? da;
-    setTesto(testo.slice(0, da) + s + testo.slice(a));
-    requestAnimationFrame(() => {
-      el.focus();
-      el.setSelectionRange(da + s.length, da + s.length);
-    });
-  };
 
   const importa = (f: File) =>
     avvia(async () => {
@@ -107,53 +93,40 @@ export function FormPasso({
       </div>
 
       <div>
-        <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-          <span className="label">{tipo === 'FIRMA' ? 'Il documento' : 'Il testo'}</span>
-          <div className="flex flex-wrap gap-2">
-            <select
-              value=""
-              onChange={(e) => e.target.value && inserisci(e.target.value)}
-              className="input h-8 w-auto py-0 text-xs"
-              aria-label="Inserisci un dato"
-            >
-              <option value="">+ Inserisci un dato…</option>
-              {segnaposti.map((s) => (
-                <option key={s.chiave} value={s.chiave}>
-                  {s.spiega} {`{${s.chiave}}`}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              onClick={() => fileDocx.current?.click()}
-              disabled={importando}
-              className="btn-ghost btn-sm"
-            >
-              <Icona nome="carica" size={14} />
-              {importando ? 'Importo…' : 'Importa da Word'}
-            </button>
-            <input
-              ref={fileDocx}
-              type="file"
-              accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-              className="hidden"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) importa(f);
-                e.target.value = '';
-              }}
-            />
-          </div>
-        </div>
-        <EditoreMarkdown
+        <span className="label">{tipo === 'FIRMA' ? 'Il documento' : 'Il testo'}</span>
+        <EditoreConDati
           nome="testo"
           righe={12}
-          areaRef={area}
+          segnaposti={segnaposti}
           controllato={{ valore: testo, onChange: setTesto }}
           segnaposto={
             tipo === 'FIRMA'
               ? 'Il testo del documento. I dati della persona con i segnaposto: «Io sottoscritto {nomeCompleto}, nato a {luogoNascita} il {dataNascita}…»'
               : 'Cosa significa, cosa si accetta.'
+          }
+          azioni={
+            <>
+              <button
+                type="button"
+                onClick={() => fileDocx.current?.click()}
+                disabled={importando}
+                className="btn-ghost btn-sm"
+              >
+                <Icona nome="carica" size={14} />
+                {importando ? 'Importo…' : 'Importa da Word'}
+              </button>
+              <input
+                ref={fileDocx}
+                type="file"
+                accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) importa(f);
+                  e.target.value = '';
+                }}
+              />
+            </>
           }
         />
         <p className="mt-1 text-[11px] text-muted">

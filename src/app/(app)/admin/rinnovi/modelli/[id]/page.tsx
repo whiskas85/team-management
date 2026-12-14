@@ -9,7 +9,8 @@ import { FormAzione } from '@/components/Form';
 import { Invia } from '@/components/Bottone';
 import { AzioneBottone } from '@/components/AzioneBottone';
 import { ElencoOrdinabile } from '@/components/ElencoOrdinabile';
-import { EditoreMarkdown } from '@/components/EditoreMarkdown';
+import { STRUMENTI_EMAIL } from '@/components/EditoreMarkdown';
+import { EditoreConDati } from '@/components/EditoreConDati';
 import { FormPasso } from '@/components/FormPasso';
 import {
   campiPdfPasso,
@@ -304,16 +305,17 @@ export default async function ModelloPage({ params }: { params: Promise<{ id: st
             </Campo>
             <div>
               <span className="label">Messaggio</span>
-              <EditoreMarkdown
+              <EditoreConDati
                 nome="inoltroTesto"
                 valore={m.inoltroTesto ?? ''}
-                righe={5}
-                strumenti={[]}
-                senzaAnteprima
+                righe={6}
+                segnaposti={SEGNAPOSTI}
+                strumenti={STRUMENTI_EMAIL}
                 segnaposto="In allegato i documenti firmati da {nomeCompleto} per l’iscrizione {anno} a {squadra}."
               />
               <p className="mt-1 text-[11px] text-muted">
-                Si possono usare i segnaposto: {'{nomeCompleto}'}, {'{codiceFiscale}'}, {'{anno}'}…
+                Con «Inserisci un dato» metti i dati di chi si iscrive; anche nell’oggetto si
+                possono scrivere a mano, es. {'{nomeCompleto}'}.
               </p>
             </div>
           </div>

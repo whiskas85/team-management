@@ -5,6 +5,15 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.86.1 — 14 dicembre 2026
+
+### Correzioni
+
+- **Il messaggio di inoltro ha l'editor vero.** Nella pagina del modello il
+  messaggio che accompagna i documenti inoltrati ha la barra della
+  formattazione (grassetto, titoli, elenchi, link…) e «+ Inserisci un dato»,
+  come i documenti; la mail parte formattata.
+
 ## 3.86.0 — 14 dicembre 2026
 
 ### Nuovo

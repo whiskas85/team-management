@@ -4,6 +4,7 @@ import { readFile } from 'fs/promises';
 import { percorsoAssoluto } from './storage';
 import { inviaEmail } from './posta';
 import { marchio } from './mia-squadra';
+import { markdownInHtml } from './email-corpo';
 import { stagioneAttiva } from './stagioni';
 
 /**
@@ -391,16 +392,19 @@ async function inoltraSeServe(pr: PraticaCompleta) {
       tipo: r!.fileTipo ?? 'application/pdf',
     })),
   );
+  const messaggio = compila(
+    m.inoltroTesto ||
+      'In allegato i documenti firmati da {nomeCompleto} per l’iscrizione {anno} a {squadra}.',
+    valori,
+  );
   const esito = await inviaEmail({
     a: m.inoltroA,
     cc: m.inoltroCc ?? undefined,
     ccn: m.inoltroCcn ?? undefined,
     oggetto: compila(m.inoltroOggetto || 'Documenti di {nomeCompleto} · {anno}', valori),
-    testo: compila(
-      m.inoltroTesto ||
-        'In allegato i documenti firmati da {nomeCompleto} per l’iscrizione {anno} a {squadra}.',
-      valori,
-    ),
+    testo: messaggio,
+    // il messaggio è Markdown: in HTML si legge come è stato scritto
+    html: markdownInHtml(messaggio),
     allegati,
   });
   await prisma.praticaIscrizione.update({
