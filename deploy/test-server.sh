@@ -239,12 +239,25 @@ proxy() {
   # l'impronta della password si calcola una volta sola: bcrypt ha un sale
   # casuale, e rifarla a ogni rilascio cambierebbe il file senza motivo. Sta
   # fuori da .env.test perche' i suoi «$» il compose li leggerebbe come variabili
-  if [ ! -s "$TEST/proxy.hash" ]; then
+  # «test» si apre come la produzione: si entra con l'accesso del gestionale,
+  # senza la password del proxy prima (chiesta da chi lo prova: non se la
+  # ricordava mai). test2 resta chiuso dietro la password.
+  local protezione=''
+  if [ "$ISTANZA" != test ]; then
+    protezione=1
+  fi
+  if [ -n "$protezione" ] && [ ! -s "$TEST/proxy.hash" ]; then
     (umask 077; docker exec zd-proxy caddy hash-password --plaintext "$(leggi PROXY_PASSWORD)" \
       > "$TEST/proxy.hash")
   fi
-  local hash
-  hash=$(cat "$TEST/proxy.hash")
+  local hash='' blocco=''
+  if [ -n "$protezione" ]; then
+    hash=$(cat "$TEST/proxy.hash")
+    blocco="	@protetto not path /api/federazione/* /manifest.webmanifest /api/icona/* /icona-*.png /apple-touch-icon.png /favicon.ico
+	basic_auth @protetto {
+		$(leggi PROXY_UTENTE) $hash
+	}"
+  fi
   mkdir -p "$PROD/siti"
   cat > "$SITO_CADDY.nuovo" <<EOF
 # Scritto da deploy/test-server.sh: si rigenera a ogni rilascio del test.
@@ -269,10 +282,7 @@ $DOMINIO_TEST {
 	# senza password (e su Android li riscarica anche il server di Google che
 	# costruisce l'app), e con la password l'app «non può essere installata».
 	# Dentro c'è solo il nome della squadra e il suo logo.
-	@protetto not path /api/federazione/* /manifest.webmanifest /api/icona/* /icona-*.png /apple-touch-icon.png /favicon.ico
-	basic_auth @protetto {
-		$(leggi PROXY_UTENTE) $hash
-	}
+$blocco
 
 	reverse_proxy zd-$ISTANZA-app:3000 {
 		header_up X-Real-IP {remote_host}
@@ -490,6 +500,13 @@ stato() {
       codice=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 \
         ${ip:+--resolve "$DOMINIO_TEST:443:$ip"} "https://$DOMINIO_TEST/login" || true)
       echo "portale demo: https://$DOMINIO_TEST/login risponde $codice (200 e' giusto: e' aperto)"
+      return
+    fi
+    if [ "$ISTANZA" = test ]; then
+      # senza la password del proxy: risponde direttamente la pagina di accesso
+      codice=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 \
+        ${ip:+--resolve "$DOMINIO_TEST:443:$ip"} "https://$DOMINIO_TEST/login" || true)
+      echo "test: https://$DOMINIO_TEST/login risponde $codice (200 e' giusto: si entra col gestionale)"
       return
     fi
     case "$codice" in
