@@ -457,14 +457,19 @@ export async function pdfDaTesto(m: {
   y -= 8;
   const destra = margine + larghezza / 2 + 20;
   const dimF = 10;
-  pagina.drawText('Data', { x: margine, y, size: 8.5, font: f.grassetto, color: GRIGIO });
+  pagina.drawText('Data e ora', { x: margine, y, size: 8.5, font: f.grassetto, color: GRIGIO });
   pagina.drawText('Firma', { x: destra, y, size: 8.5, font: f.grassetto, color: GRIGIO });
   const linea = y - 58;
   pagina.drawText(
     m.firma
-      ? new Intl.DateTimeFormat('it-IT', { dateStyle: 'long', timeZone: 'Europe/Rome' }).format(
-          m.firma.quando,
-        )
+      ? // quando è stata messa la firma: giorno e ora, all'ora italiana
+        new Intl.DateTimeFormat('it-IT', {
+          dateStyle: 'long',
+          timeStyle: 'short',
+          timeZone: 'Europe/Rome',
+        })
+          .format(m.firma.quando)
+          .replace(/,? alle ore /, ', ore ')
       : '',
     { x: margine, y: linea + 4, size: dimF, font: f.normale, color: INCHIOSTRO },
   );

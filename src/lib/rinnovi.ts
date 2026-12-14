@@ -305,6 +305,21 @@ export const ETICHETTA_TAPPA: Record<Tappa, string> = {
   fatto: 'Completata',
 };
 
+// ------------------------------------------------------------------ cronologia
+
+/** Un passaggio nella cronologia della pratica, con data e ora di adesso. */
+export async function registra(
+  praticaId: string,
+  cosa: string,
+  dettaglio?: string | null,
+  chiId?: string | null,
+  db: Pick<typeof prisma, 'eventoPratica'> = prisma,
+) {
+  await db.eventoPratica.create({
+    data: { praticaId, cosa, dettaglio: dettaglio ?? null, chiId: chiId ?? null },
+  });
+}
+
 // ------------------------------------------------------------------ chiusura
 
 /**
@@ -326,6 +341,7 @@ export async function verificaPratica(id: string): Promise<boolean> {
       data: { stato: 'COMPLETATA', completataIl: new Date() },
     });
     if (ok.count === 0) return;
+    await registra(pr.id, 'COMPLETATA', `In squadra per il ${pr.stagione.nome}`, null, tx);
     const attive = pr.quote.filter((q) => q.status !== 'ANNULLATO');
     const quota = attive.length ? attive.reduce((t, q) => t + Number(q.importo), 0) : null;
     await tx.membership.upsert({
@@ -436,4 +452,13 @@ async function inoltraSeServe(pr: PraticaCompleta) {
       ? { erroreInoltro: esito.errore }
       : { inoltrataIl: new Date(), erroreInoltro: null },
   });
+  // un errore si scrive una volta, non a ogni tentativo
+  if (!esito.errore || pr.erroreInoltro !== esito.errore)
+    await registra(
+      pr.id,
+      'INOLTRO',
+      esito.errore
+        ? `Inoltro non partito: ${esito.errore}`
+        : `${allegati.length} ${allegati.length === 1 ? 'documento inoltrato' : 'documenti inoltrati'} a ${[m.inoltroA, m.inoltroCc && `cc ${m.inoltroCc}`, m.inoltroCcn && `ccn ${m.inoltroCcn}`].filter(Boolean).join(', ')}`,
+    );
 }

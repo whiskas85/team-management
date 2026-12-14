@@ -5,6 +5,21 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.89.0 — 14 dicembre 2026
+
+### Nuovo
+
+- **La cronologia della pratica.** Toccando un nome in Rinnovi e iscrizioni
+  si apre la sua pratica: a sinistra ogni passaggio con data e ora e chi
+  l'ha fatto — richiesta inviata, accettata (o rifiutata, col perché), dati
+  confermati o aggiornati, ogni testo accettato o no, ogni documento
+  firmato col dito o caricato (o non firmato, o rifatto), le quote create,
+  segnalate pagate e confermate dalla cassa, l'inoltro dei documenti (a chi,
+  o perché non è partito), il completamento. A destra i documenti firmati,
+  con data e ora, e le quote.
+- **Data e ora sulla firma.** Nel PDF firmato col dito, accanto alla firma
+  c'è «Data e ora»: il giorno e l'ora in cui è stata messa.
+
 ## 3.88.0 — 14 dicembre 2026
 
 ### Nuovo

@@ -2966,9 +2966,26 @@ model PraticaIscrizione {
   erroreInoltro String?
 
   risposte RispostaPasso[]
+  eventi   EventoPratica[]
 
   @@unique([userId, stagioneId])
   @@index([stagioneId, stato])
+}
+
+/// La cronologia di una pratica: ogni passaggio con data e ora, e chi l'ha
+/// fatto. Le quote non si scrivono qui: le loro date (creata, segnalata,
+/// pagata) stanno nei pagamenti, e la cronologia le legge da lì.
+model EventoPratica {
+  id        String            @id @default(cuid())
+  praticaId String
+  pratica   PraticaIscrizione @relation(fields: [praticaId], references: [id], onDelete: Cascade)
+  quando    DateTime          @default(now())
+  /// INVIATA, ACCETTATA, RIFIUTATA, DATI, LETTURA, FIRMA, INOLTRO, COMPLETATA…
+  cosa      String
+  dettaglio String?
+  chiId     String?
+
+  @@index([praticaId, quando])
 }
 
 /// Com'è andato un passo: accettato (o no), firmato, caricato.

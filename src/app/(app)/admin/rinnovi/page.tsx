@@ -185,7 +185,14 @@ export default async function RinnoviPage({
                   <li key={p.id} className="py-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-medium">{nomeCompleto(p.user)}</p>
+                        <p className="truncate text-sm font-medium">
+                          <Link
+                            href={`/admin/rinnovi/pratiche/${p.id}`}
+                            className="hover:text-nvg hover:underline"
+                          >
+                            {nomeCompleto(p.user)}
+                          </Link>
+                        </p>
                         <p className="text-[11px] text-muted">
                           {p.modello.nome} · {ETICHETTA_TAPPA[a.tappa]}
                           {a.dichiarato && ' · dice di aver pagato'}
@@ -221,7 +228,12 @@ export default async function RinnoviPage({
                     className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
                   >
                     <span>
-                      {nomeCompleto(p.user)}
+                      <Link
+                        href={`/admin/rinnovi/pratiche/${p.id}`}
+                        className="hover:text-nvg hover:underline"
+                      >
+                        {nomeCompleto(p.user)}
+                      </Link>
                       <span className="block text-[11px] text-muted">
                         {p.modello.nome} · il {fmtDate(p.rifiutataIl)}
                         {p.motivoRifiuto && ` · «${p.motivoRifiuto}»`}
@@ -264,7 +276,14 @@ export default async function RinnoviPage({
                 <tbody className="divide-y divide-line">
                   {completate.map(({ p, a }) => (
                     <tr key={p.id}>
-                      <td className="py-2 pr-3">{nomeCompleto(p.user)}</td>
+                      <td className="py-2 pr-3">
+                        <Link
+                          href={`/admin/rinnovi/pratiche/${p.id}`}
+                          className="hover:text-nvg hover:underline"
+                        >
+                          {nomeCompleto(p.user)}
+                        </Link>
+                      </td>
                       <td className="py-2 pr-3 text-muted">{p.modello.nome}</td>
                       <td className="num py-2 pr-3">{fmtDate(p.completataIl)}</td>
                       <td className="num py-2 pr-3">{a.quota > 0 ? fmtEuro(a.quota) : '—'}</td>

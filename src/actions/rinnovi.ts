@@ -17,6 +17,7 @@ import {
   CAMPI_DI_SERIE,
   campiDi,
   importoVoce,
+  registra,
   includePratica,
   stagioneIscrizioni,
   verificaPratica,
@@ -285,7 +286,13 @@ export async function inviaPratiche(_p: StatoForm, fd: FormData): Promise<StatoF
       if (gia.has(userId)) continue;
       gia.add(userId);
       await prisma.praticaIscrizione.create({
-        data: { modelloId: g.modelloId, userId, stagioneId: stagione.id, inviataDaId: me.id },
+        data: {
+          modelloId: g.modelloId,
+          userId,
+          stagioneId: stagione.id,
+          inviataDaId: me.id,
+          eventi: { create: { cosa: 'INVIATA', chiId: me.id } },
+        },
       });
       mandate++;
       avvisati.push(userId);
@@ -416,6 +423,7 @@ export async function accettaPratica(_p: StatoForm, fd: FormData): Promise<Stato
       where: { id: pr.id },
       data: { stato: 'ACCETTATA', accettataIl: new Date(), rifiutataIl: null, motivoRifiuto: null },
     });
+    await registra(pr.id, 'ACCETTATA', null, me.id, tx);
   });
   aggiorna();
   redirect(`/iscrizione/${pr.id}`);
@@ -432,6 +440,7 @@ export async function rifiutaPratica(_p: StatoForm, fd: FormData): Promise<Stato
       where: { id: pr.id },
       data: { stato: 'RIFIUTATA', rifiutataIl: new Date(), motivoRifiuto: strOpt(fd, 'motivo') },
     });
+    await registra(pr.id, 'RIFIUTATA', strOpt(fd, 'motivo'), pr.userId, tx);
   });
   aggiorna();
   redirect('/dashboard');
@@ -472,6 +481,7 @@ export async function salvaDatiPratica(_p: StatoForm, fd: FormData): Promise<Sta
     prisma.user.update({ where: { id: me.id }, data: dati }),
     prisma.praticaIscrizione.update({ where: { id: pr.id }, data: { datiIl: new Date() } }),
   ]);
+  await registra(pr.id, 'DATI', pr.datiIl ? 'Dati aggiornati' : 'Dati confermati', me.id);
   await verificaPratica(pr.id);
   aggiorna();
   // fatto un passo si va al prossimo da fare
@@ -491,6 +501,12 @@ export async function rispondiLettura(_p: StatoForm, fd: FormData): Promise<Stat
     create: { praticaId: pr.id, passoId: passo.id, accettato },
     update: { accettato, fattoIl: new Date() },
   });
+  await registra(
+    pr.id,
+    'LETTURA',
+    `${accettato ? 'Accettato' : 'Non accettato'} «${passo.titolo}»`,
+    pr.userId,
+  );
   await verificaPratica(pr.id);
   aggiorna();
   redirect(`/iscrizione/${pr.id}`);
@@ -538,6 +554,7 @@ export async function firmaColDito(
       fattoIl: new Date(),
     },
   });
+  await registra(pr.id, 'FIRMA', `Firmato col dito «${passo.titolo}»`, pr.userId);
   await verificaPratica(pr.id);
   aggiorna();
   return { ok: 'Firmato.' };
@@ -592,6 +609,7 @@ export async function caricaFirmato(_p: StatoForm, fd: FormData): Promise<StatoF
     create: { praticaId: pr.id, passoId, ...dati },
     update: { ...dati, fattoIl: new Date() },
   });
+  await registra(pr.id, 'FIRMA', `Caricato firmato su carta «${passo.titolo}»`, pr.userId);
   await verificaPratica(pr.id);
   aggiorna();
   redirect(`/iscrizione/${pr.id}`);
@@ -615,6 +633,7 @@ export async function saltaFirma(_p: StatoForm, fd: FormData): Promise<StatoForm
       fattoIl: new Date(),
     },
   });
+  await registra(pr.id, 'FIRMA', `Scelto di non firmare «${passo.titolo}»`, pr.userId);
   await verificaPratica(pr.id);
   aggiorna();
   redirect(`/iscrizione/${pr.id}`);
@@ -627,6 +646,9 @@ export async function rifaiFirma(_p: StatoForm, fd: FormData): Promise<StatoForm
   await prisma.rispostaPasso.deleteMany({
     where: { praticaId: pr.id, passoId: str(fd, 'passoId') },
   });
+  const rifatto = pr.modello.passi.find((x) => x.id === str(fd, 'passoId'));
+  if (rifatto)
+    await registra(pr.id, 'FIRMA', `Tolta la firma di «${rifatto.titolo}» per rifarla`, pr.userId);
   aggiorna();
   redirect(`/iscrizione/${pr.id}?p=${str(fd, 'passoId')}`);
 }
