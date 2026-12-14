@@ -11,7 +11,13 @@ import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { puo } from '@/lib/permessi';
 import { bool, data, enumVal, num, str, strOpt, type StatoForm } from '@/lib/form';
-import { UPLOAD_DIR, percorsoAssoluto, salvaAllegato, type RegoleFile } from '@/lib/storage';
+import {
+  UPLOAD_DIR,
+  copiaAllegato,
+  percorsoAssoluto,
+  salvaAllegato,
+  type RegoleFile,
+} from '@/lib/storage';
 import {
   CAMPI_DATI,
   CAMPI_DI_SERIE,
@@ -131,6 +137,70 @@ export async function salvaModello(_p: StatoForm, fd: FormData): Promise<StatoFo
   });
   aggiorna();
   redirect(`/admin/rinnovi/modelli/${m.id}`);
+}
+
+/**
+ * Duplica un modello in tutto: i dati da chiedere, i passi coi loro testi e i
+ * PDF dei moduli (copiati, non condivisi: cambiarne uno non tocca l'altro), il
+ * logo e l'intestazione, le voci della quota, l'inoltro e il ringraziamento.
+ * Le pratiche no: la copia nasce senza.
+ */
+export async function duplicaModello(_p: StatoForm, fd: FormData): Promise<StatoForm> {
+  if (!(await gestore())) return { errore: 'Non hai i permessi.' };
+  const m = await prisma.modelloIscrizione.findUnique({
+    where: { id: str(fd, 'id') },
+    include: { passi: true, quote: true },
+  });
+  if (!m) return { errore: 'Modello non trovato.' };
+  const copia = async (rel: string | null, cartella: string) =>
+    rel ? await copiaAllegato(rel, cartella).catch(() => null) : null;
+  const [logoPath, pdf] = await Promise.all([
+    copia(m.logoPath, 'rinnovi/loghi'),
+    Promise.all(m.passi.map((p) => copia(p.pdfPath, 'rinnovi/modelli'))),
+  ]);
+  const ultimo = await prisma.modelloIscrizione.aggregate({ _max: { ordine: true } });
+  const nuovo = await prisma.modelloIscrizione.create({
+    data: {
+      nome: `${m.nome} (copia)`,
+      descrizione: m.descrizione,
+      tipo: m.tipo,
+      attivo: m.attivo,
+      ordine: (ultimo._max.ordine ?? -1) + 1,
+      campi: m.campi as Prisma.InputJsonValue,
+      inoltroA: m.inoltroA,
+      inoltroCc: m.inoltroCc,
+      inoltroCcn: m.inoltroCcn,
+      inoltroOggetto: m.inoltroOggetto,
+      inoltroTesto: m.inoltroTesto,
+      logoPath,
+      intestazione: m.intestazione,
+      messaggioFine: m.messaggioFine,
+      passi: {
+        create: m.passi.map((p, i) => ({
+          ordine: p.ordine,
+          tipo: p.tipo,
+          titolo: p.titolo,
+          testo: p.testo,
+          obbligatorio: p.obbligatorio,
+          inoltra: p.inoltra,
+          pdfPath: pdf[i],
+          pdfNome: pdf[i] ? p.pdfNome : null,
+          mappaCampi: p.mappaCampi as Prisma.InputJsonValue,
+        })),
+      },
+      quote: {
+        create: m.quote.map((v) => ({
+          ordine: v.ordine,
+          tariffaId: v.tariffaId,
+          nome: v.nome,
+          importo: v.importo,
+          cassaId: v.cassaId,
+        })),
+      },
+    },
+  });
+  aggiorna();
+  redirect(`/admin/rinnovi/modelli/${nuovo.id}`);
 }
 
 export async function eliminaModello(_p: StatoForm, fd: FormData): Promise<StatoForm> {

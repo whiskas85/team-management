@@ -20,6 +20,7 @@ import { InvioPratiche, type Candidato } from '@/components/InvioPratiche';
 import { SceltaAnno } from '@/components/SceltaAnno';
 import {
   impostaAnnoIscrizioni,
+  duplicaModello,
   rimandaPratica,
   salvaModello,
   togliPratica,
@@ -366,10 +367,10 @@ export default async function RinnoviPage({
           ) : (
             <ul className="mt-3 divide-y divide-line">
               {modelli.map((m) => (
-                <li key={m.id}>
+                <li key={m.id} className="flex items-center gap-2">
                   <Link
                     href={`/admin/rinnovi/modelli/${m.id}`}
-                    className="flex items-center justify-between gap-3 py-3 hover:text-nvg"
+                    className="flex min-w-0 flex-1 items-center justify-between gap-3 py-3 hover:text-nvg"
                   >
                     <span className="min-w-0">
                       <span className="block text-sm font-medium">{m.nome}</span>
@@ -384,6 +385,14 @@ export default async function RinnoviPage({
                     </span>
                     {!m.attivo && <Badge>Disattivato</Badge>}
                   </Link>
+                  <AzioneBottone
+                    azione={duplicaModello}
+                    valori={{ id: m.id }}
+                    icona="condividi"
+                    className="btn-ghost btn-sm shrink-0"
+                  >
+                    Duplica
+                  </AzioneBottone>
                 </li>
               ))}
             </ul>

@@ -5,6 +5,16 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.94.0 — 14 dicembre 2026
+
+### Nuovo
+
+- **Duplicare un modello.** Sulla riga di ogni modello c'è «Duplica»: nasce
+  «… (copia)» con tutto dentro — i dati da chiedere, i passi coi loro testi
+  e i PDF dei moduli (copiati, non condivisi: cambiarne uno non tocca
+  l'altro), logo e intestazione, le voci della quota, l'inoltro e il
+  messaggio di ringraziamento. Le pratiche no: la copia nasce senza.
+
 ## 3.93.0 — 14 dicembre 2026
 
 ### Nuovo
