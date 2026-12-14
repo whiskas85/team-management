@@ -106,6 +106,7 @@ export async function salvaModello(_p: StatoForm, fd: FormData): Promise<StatoFo
     inoltroCcn: strOpt(fd, 'inoltroCcn'),
     inoltroOggetto: strOpt(fd, 'inoltroOggetto'),
     inoltroTesto: strOpt(fd, 'inoltroTesto'),
+    ...(fd.has('messaggioFine') ? { messaggioFine: strOpt(fd, 'messaggioFine') } : {}),
     ...(fd.has('intestazione') ? { intestazione: strOpt(fd, 'intestazione') } : {}),
     ...(logo ?? {}),
   };

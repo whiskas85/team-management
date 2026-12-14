@@ -356,6 +356,22 @@ export default async function ModelloPage({ params }: { params: Promise<{ id: st
           </div>
 
           <div className="card space-y-3">
+            <p className="titolo-sezione">Messaggio di ringraziamento</p>
+            <p className="text-[11px] text-muted">
+              Si legge nel riquadro d’oro quando l’iscrizione è andata a buon fine. Vuoto: «Fatto:
+              sei in squadra per il {'{anno}'}.»
+            </p>
+            <EditoreConDati
+              nome="messaggioFine"
+              valore={m.messaggioFine ?? ''}
+              righe={5}
+              segnaposti={SEGNAPOSTI}
+              strumenti={STRUMENTI_EMAIL}
+              segnaposto="Grazie {nome}! Sei in squadra per il {anno}: ci vediamo in campo."
+            />
+          </div>
+
+          <div className="card space-y-3">
             <p className="titolo-sezione">Inoltro dei documenti</p>
             <p className="text-[11px] text-muted">
               Quando chi si iscrive ha firmato tutti i documenti segnati «da inoltrare», partono

@@ -1,6 +1,13 @@
 import Link from 'next/link';
 import { prisma } from '@/lib/db';
-import { ETICHETTA_TAPPA, avanzamento, includePratica, verificaPratica } from '@/lib/rinnovi';
+import {
+  ETICHETTA_TAPPA,
+  avanzamento,
+  includePratica,
+  messaggioFine,
+  verificaPratica,
+} from '@/lib/rinnovi';
+import { Markdown } from './Markdown';
 import { fmtEuro } from '@/lib/format';
 import { FormAzione } from './Form';
 import { Invia } from './Bottone';
@@ -54,9 +61,9 @@ export async function RiquadroIscrizione({ userId }: { userId: string }) {
 
         {pr.stato === 'COMPLETATA' ? (
           <>
-            <p className="mt-2 text-sm text-[#3d2c00]">
-              Fatto: sei in squadra per il <strong>{pr.stagione.nome}</strong>.
-            </p>
+            <div className="mt-1 text-[#3d2c00]">
+              <Markdown testo={await messaggioFine(pr)} />
+            </div>
             <div className="mt-4 flex justify-end">
               <FormAzione azione={chiudiRiquadroPratica} className="contents">
                 <input type="hidden" name="id" value={pr.id} />

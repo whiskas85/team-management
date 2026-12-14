@@ -2882,6 +2882,9 @@ model ModelloIscrizione {
   /// (nome dell'associazione, indirizzo, contatti). Vuota: il nome della squadra.
   logoPath       String?
   intestazione   String?
+  /// Il ringraziamento che si legge a iscrizione completata (Markdown, coi
+  /// segnaposto). Vuoto: «Fatto: sei in squadra per il {anno}.»
+  messaggioFine  String?
   creatoIl     DateTime      @default(now())
   aggiornatoIl DateTime      @updatedAt
 

@@ -11,6 +11,7 @@ import {
   campiDi,
   compila,
   includePratica,
+  messaggioFine,
   passoFatto,
   valoriSegnaposti,
   verificaPratica,
@@ -399,9 +400,9 @@ export default async function PraticaPage({
       {pr.stato === 'COMPLETATA' && (
         <div className="lingotto mb-6">
           <div className="lingotto-luce" aria-hidden />
-          <p className="relative text-lg font-bold text-[#2b1f00]">
-            Fatto: sei in squadra per il {pr.stagione.nome}.
-          </p>
+          <div className="relative text-[#2b1f00]">
+            <Markdown testo={await messaggioFine(pr)} />
+          </div>
           <p className="relative text-sm text-[#3d2c00]">
             Completata il {fmtDate(pr.completataIl)}.
           </p>

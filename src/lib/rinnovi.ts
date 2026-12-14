@@ -178,6 +178,23 @@ export function compila(testo: string, valori: Record<string, string>) {
   );
 }
 
+/**
+ * Il ringraziamento a iscrizione completata: quello scritto nel modello, coi
+ * segnaposto riempiti; se non c'è, quello di serie.
+ */
+export async function messaggioFine(pr: {
+  userId: string;
+  stagione: { nome: string };
+  modello: { messaggioFine: string | null };
+}) {
+  const testo = pr.modello.messaggioFine?.trim() || 'Fatto: sei in squadra per il **{anno}**.';
+  const u = await prisma.user.findUnique({
+    where: { id: pr.userId },
+    select: SELEZIONE_SEGNAPOSTI,
+  });
+  return u ? compila(testo, await valoriSegnaposti(u, pr.stagione.nome)) : testo;
+}
+
 // ------------------------------------------------------------------ anno
 
 /** L'anno delle iscrizioni: quello scelto in Rinnovi, se no la stagione in corso. */

@@ -5,6 +5,15 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.92.0 — 14 dicembre 2026
+
+### Nuovo
+
+- **Il messaggio di ringraziamento.** Nella pagina del modello si scrive il
+  messaggio che si legge nel riquadro d'oro quando l'iscrizione è andata a
+  buon fine, con la formattazione e «Inserisci un dato» («Grazie {nome}! Sei
+  in squadra per il {anno}»). Vuoto, resta quello di serie.
+
 ## 3.91.0 — 14 dicembre 2026
 
 ### Nuovo
