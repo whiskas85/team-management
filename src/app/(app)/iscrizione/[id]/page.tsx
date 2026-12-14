@@ -375,14 +375,48 @@ export default async function PraticaPage({ params }: { params: Promise<{ id: st
           <Parte
             id="pagamento"
             numero={1 + (letture.length > 0 ? 1 : 0) + (firme.length > 0 ? 1 : 0) + 1}
-            titolo="La quota"
+            titolo="Le quote"
             fatto={a.pagato}
             attiva={aperta && a.tappa === 'pagamento'}
           >
-            <p className="text-sm">
-              <span className="num text-lg font-semibold">{fmtEuro(a.quota)}</span>
-              <span className="text-muted"> · {pr.modello.quotaNome || pr.modello.nome}</span>
-            </p>
+            {pr.stato === 'INVIATA' ? (
+              <p className="text-sm">
+                <span className="num text-lg font-semibold">{fmtEuro(a.quota)}</span>
+              </p>
+            ) : (
+              <ul className="divide-y divide-line">
+                {pr.quote
+                  .filter((q) => q.status !== 'ANNULLATO')
+                  .map((q) => (
+                    <li key={q.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                      <span className="min-w-0">
+                        <span className="block">{q.descrizione}</span>
+                        <span className="block text-[11px] text-muted">
+                          {!q.cassa
+                            ? 'Cassa del club'
+                            : /^cassa/i.test(q.cassa.nome)
+                              ? q.cassa.nome
+                              : `Cassa ${q.cassa.nome}`}
+                        </span>
+                      </span>
+                      <span className="flex shrink-0 items-center gap-2">
+                        <span className="num">{fmtEuro(Number(q.importo))}</span>
+                        {q.status === 'PAGATO' || q.status === 'NON_GESTITO' ? (
+                          <Badge tono="ok">Pagata</Badge>
+                        ) : q.dichiaratoIl ? (
+                          <Badge tono="warn">Da confermare</Badge>
+                        ) : (
+                          <Badge>Da pagare</Badge>
+                        )}
+                      </span>
+                    </li>
+                  ))}
+                <li className="flex justify-between py-2 text-sm font-semibold">
+                  <span>Totale</span>
+                  <span className="num">{fmtEuro(a.quota)}</span>
+                </li>
+              </ul>
+            )}
             <p className="mt-1 text-sm text-muted">
               {a.pagato
                 ? 'Pagata: grazie.'

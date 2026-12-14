@@ -5,6 +5,20 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.87.0 — 14 dicembre 2026
+
+### Nuovo
+
+- **Le quote dei modelli, a voci.** Nella pagina del modello la card «Quote»
+  è un elenco: si aggiungono le voci **dal listino** (in cima le tariffe
+  d'iscrizione e di rinnovo, quella del tipo del modello prima) o **a mano**,
+  con nome, importo e **cassa** in cui entrano i soldi. Una voce dal listino
+  segue la tariffa: se lì cambia l'importo, chi accetta dopo paga il nuovo.
+- **Una quota per voce.** Accettando l'iscrizione nasce una quota da pagare
+  per ogni voce, ognuna nella sua cassa: chi si iscrive le vede una per una
+  (da pagare, da confermare, pagata) con il totale, e il passo è fatto quando
+  la cassa le ha confermate tutte.
+
 ## 3.86.1 — 14 dicembre 2026
 
 ### Correzioni

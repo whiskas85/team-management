@@ -16,6 +16,7 @@ import {
   CAMPI_DATI,
   CAMPI_DI_SERIE,
   campiDi,
+  importoVoce,
   includePratica,
   stagioneIscrizioni,
   verificaPratica,
@@ -93,16 +94,12 @@ export async function salvaModello(_p: StatoForm, fd: FormData): Promise<StatoFo
     await writeFile(percorsoAssoluto(rel), b);
     logo = { logoPath: rel };
   } else if (bool(fd, 'togliLogo')) logo = { logoPath: null };
-  const quota = num(fd, 'quota');
-  if (quota != null && quota < 0) return { errore: 'La quota non può essere negativa.' };
   const valori = {
     nome,
     descrizione: strOpt(fd, 'descrizione'),
     tipo: enumVal(fd, 'tipo', ['ISCRIZIONE', 'REISCRIZIONE'] as const, 'REISCRIZIONE'),
     attivo: id ? bool(fd, 'attivo') : true,
     campi: campi as Prisma.InputJsonValue,
-    quota,
-    quotaNome: strOpt(fd, 'quotaNome'),
     inoltroA: strOpt(fd, 'inoltroA'),
     inoltroCc: strOpt(fd, 'inoltroCc'),
     inoltroCcn: strOpt(fd, 'inoltroCcn'),
@@ -122,6 +119,7 @@ export async function salvaModello(_p: StatoForm, fd: FormData): Promise<StatoFo
   if (id) {
     await prisma.modelloIscrizione.update({ where: { id }, data: valori });
     aggiorna();
+    revalidatePath(`/admin/rinnovi/modelli/${id}`);
     return { ok: 'Modello salvato.' };
   }
   const ultimo = await prisma.modelloIscrizione.aggregate({ _max: { ordine: true } });
@@ -313,17 +311,66 @@ export async function togliPratica(_p: StatoForm, fd: FormData): Promise<StatoFo
   if (!(await gestore())) return { errore: 'Non hai i permessi.' };
   const pr = await prisma.praticaIscrizione.findUnique({
     where: { id: str(fd, 'id') },
-    include: { payment: true },
   });
   if (!pr) return { errore: 'Pratica non trovata.' };
   if (pr.stato === 'COMPLETATA') return { errore: 'È completata: la persona è già in squadra.' };
   await prisma.$transaction(async (tx) => {
-    if (pr.payment && pr.payment.status === 'DA_PAGARE' && Number(pr.payment.pagato) === 0)
-      await tx.payment.delete({ where: { id: pr.payment.id } });
+    await togliQuoteNonPagate(tx, pr.id);
     await tx.praticaIscrizione.delete({ where: { id: pr.id } });
   });
   aggiorna();
   return { ok: 'Pratica tolta.' };
+}
+
+/** Le quote di una pratica ancora da pagare (e non toccate) spariscono. */
+async function togliQuoteNonPagate(tx: Prisma.TransactionClient, praticaId: string) {
+  await tx.payment.deleteMany({
+    where: { praticaId, status: 'DA_PAGARE', pagato: 0, dichiaratoIl: null },
+  });
+}
+
+// ------------------------------------------------------------------ quote del modello
+
+/**
+ * Una voce della quota: dal listino (la tariffa scelta) o a mano (nome,
+ * importo, cassa).
+ */
+export async function aggiungiVoceQuota(_p: StatoForm, fd: FormData): Promise<StatoForm> {
+  if (!(await gestore())) return { errore: 'Non hai i permessi.' };
+  const modelloId = str(fd, 'modelloId');
+  const tariffaId = str(fd, 'tariffaId');
+  let dati: { nome: string; importo: number; cassaId: string | null; tariffaId: string | null };
+  if (tariffaId) {
+    const t = await prisma.tariffa.findUnique({ where: { id: tariffaId } });
+    if (!t) return { errore: 'Voce del listino non trovata.' };
+    dati = { nome: t.nome, importo: Number(t.importo), cassaId: t.cassaId, tariffaId: t.id };
+  } else {
+    const nome = str(fd, 'nome');
+    const importo = num(fd, 'importo');
+    if (!nome) return { errore: 'Scrivi come si chiama la voce (es. «Tesseramento FIGT»).' };
+    if (importo == null || importo <= 0) return { errore: 'Scrivi l’importo.' };
+    const cassaId = str(fd, 'cassaId') || null;
+    if (cassaId && !(await prisma.cassa.findUnique({ where: { id: cassaId } })))
+      return { errore: 'Cassa non trovata.' };
+    dati = { nome, importo, cassaId, tariffaId: null };
+  }
+  const ultimo = await prisma.voceQuotaModello.aggregate({
+    where: { modelloId },
+    _max: { ordine: true },
+  });
+  await prisma.voceQuotaModello.create({
+    data: { ...dati, modelloId, ordine: (ultimo._max.ordine ?? -1) + 1 },
+  });
+  revalidatePath(`/admin/rinnovi/modelli/${modelloId}`);
+  aggiorna();
+  return { ok: 'Voce aggiunta.' };
+}
+
+export async function eliminaVoceQuota(_p: StatoForm, fd: FormData): Promise<StatoForm> {
+  if (!(await gestore())) return { errore: 'Non hai i permessi.' };
+  const v = await prisma.voceQuotaModello.delete({ where: { id: str(fd, 'id') } });
+  revalidatePath(`/admin/rinnovi/modelli/${v.modelloId}`);
+  return { ok: 'Voce tolta.' };
 }
 
 // ------------------------------------------------------------------ operatore
@@ -340,31 +387,34 @@ export async function accettaPratica(_p: StatoForm, fd: FormData): Promise<Stato
   const { me, pr } = await miaPratica(str(fd, 'id'));
   if (!pr) return { errore: 'Pratica non trovata.' };
   if (pr.stato !== 'INVIATA' && pr.stato !== 'RIFIUTATA') return { errore: 'L’hai già accettata.' };
-  const quota = pr.modello.quota ? Number(pr.modello.quota) : 0;
   await prisma.$transaction(async (tx) => {
-    let paymentId = pr.paymentId;
-    if (quota > 0 && !paymentId) {
-      const pag = await tx.payment.create({
-        data: {
-          userId: me.id,
-          tipo: 'ISCRIZIONE',
-          descrizione: `${pr.modello.quotaNome || pr.modello.nome} · ${pr.stagione.nome}`,
-          importo: quota,
-          status: 'DA_PAGARE',
-          recordedById: pr.inviataDaId,
-        },
-      });
-      paymentId = pag.id;
+    // una quota per voce, ognuna nella sua cassa: le voci dal listino prendono
+    // importo, nome e cassa della tariffa di adesso
+    const gia = await tx.payment.count({
+      where: { praticaId: pr.id, status: { not: 'ANNULLATO' } },
+    });
+    if (gia === 0) {
+      for (const v of pr.modello.quote) {
+        const t = v.tariffa?.attiva ? v.tariffa : null;
+        const importo = importoVoce(v);
+        if (importo <= 0) continue;
+        await tx.payment.create({
+          data: {
+            userId: me.id,
+            tipo: 'ISCRIZIONE',
+            descrizione: `${t?.nome ?? v.nome} · ${pr.stagione.nome}`,
+            importo,
+            status: 'DA_PAGARE',
+            cassaId: t ? t.cassaId : v.cassaId,
+            praticaId: pr.id,
+            recordedById: pr.inviataDaId,
+          },
+        });
+      }
     }
     await tx.praticaIscrizione.update({
       where: { id: pr.id },
-      data: {
-        stato: 'ACCETTATA',
-        accettataIl: new Date(),
-        rifiutataIl: null,
-        motivoRifiuto: null,
-        paymentId,
-      },
+      data: { stato: 'ACCETTATA', accettataIl: new Date(), rifiutataIl: null, motivoRifiuto: null },
     });
   });
   aggiorna();
@@ -377,10 +427,7 @@ export async function rifiutaPratica(_p: StatoForm, fd: FormData): Promise<Stato
   if (!pr) return { errore: 'Pratica non trovata.' };
   if (pr.stato === 'COMPLETATA') return { errore: 'È già completata.' };
   await prisma.$transaction(async (tx) => {
-    if (pr.payment && pr.payment.status === 'DA_PAGARE' && Number(pr.payment.pagato) === 0) {
-      await tx.praticaIscrizione.update({ where: { id: pr.id }, data: { paymentId: null } });
-      await tx.payment.delete({ where: { id: pr.payment.id } });
-    }
+    await togliQuoteNonPagate(tx, pr.id);
     await tx.praticaIscrizione.update({
       where: { id: pr.id },
       data: { stato: 'RIFIUTATA', rifiutataIl: new Date(), motivoRifiuto: strOpt(fd, 'motivo') },

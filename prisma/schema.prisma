@@ -1207,6 +1207,8 @@ model Tariffa {
 
   /// È la polizza di ripiego scelta nelle impostazioni.
   ripiegoDi Impostazioni[]
+  /// Le voci di quota dei modelli di iscrizione che la usano.
+  vociModelli VoceQuotaModello[]
 
   @@index([nome])
 }
@@ -1603,8 +1605,9 @@ model Payment {
   /// Ordine del merchandising da cui nasce questa quota, se ne viene.
   ordine Ordine?
 
-  /// La pratica di iscrizione di cui è la quota, se ne viene.
-  pratica PraticaIscrizione?
+  /// La pratica di iscrizione di cui è una quota, se ne viene.
+  praticaId String?
+  pratica   PraticaIscrizione? @relation(fields: [praticaId], references: [id], onDelete: SetNull)
 
   /// Quota di cui questo movimento è il rimborso.
   rimborsoDiId String?  @unique
@@ -1696,6 +1699,7 @@ model Cassa {
   ripiegoDi         Impostazioni[]
   tariffe       Tariffa[]
   vociAttivita  VoceAttivita[]
+  vociModelli   VoceQuotaModello[]
   /// Le attività i cui ospiti pagano in questa cassa.
   eventiOspiti  Event[]           @relation("CassaOspiti")
   /// Entrate e uscite scritte a mano: un fondo iniziale, una spesa.
@@ -2868,9 +2872,6 @@ model ModelloIscrizione {
   /// I dati personali da chiedere: { telefono: "obbligatorio", allergie:
   /// "facoltativo" }. Un dato che non c'è non si mostra.
   campi       Json           @default("{}")
-  /// La quota: vuota o zero, niente da pagare.
-  quota       Decimal?       @db.Decimal(10, 2)
-  quotaNome   String?
   /// Dove finiscono i documenti segnati «da inoltrare», quando ci sono tutti.
   inoltroA       String?
   inoltroCc      String?
@@ -2886,8 +2887,29 @@ model ModelloIscrizione {
 
   passi    PassoIscrizione[]
   pratiche PraticaIscrizione[]
+  quote    VoceQuotaModello[]
 
   @@index([attivo, ordine])
+}
+
+/// Una voce della quota di un modello: «Quota associativa» 25 € nella cassa
+/// del club, «Tesseramento FIGT» 50 € nella cassa della federazione. Presa
+/// dal listino (allora importo, nome e cassa sono quelli della tariffa quando
+/// la persona accetta) o scritta a mano. Ogni voce diventa una quota da pagare.
+model VoceQuotaModello {
+  id        String            @id @default(cuid())
+  modelloId String
+  modello   ModelloIscrizione @relation(fields: [modelloId], references: [id], onDelete: Cascade)
+  ordine    Int               @default(0)
+  tariffaId String?
+  tariffa   Tariffa?          @relation(fields: [tariffaId], references: [id], onDelete: SetNull)
+  nome      String
+  importo   Decimal           @db.Decimal(10, 2)
+  /// Vuota: la cassa del club.
+  cassaId   String?
+  cassa     Cassa?            @relation(fields: [cassaId], references: [id], onDelete: Restrict)
+
+  @@index([modelloId, ordine])
 }
 
 /// Un passo di un modello: un testo da accettare, uno da firmare, un PDF.
@@ -2935,8 +2957,8 @@ model PraticaIscrizione {
   completataIl  DateTime?
   rifiutataIl   DateTime?
   motivoRifiuto String?
-  paymentId     String?           @unique
-  payment       Payment?          @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  /// Le quote da pagare, una per voce del modello: nascono accettando.
+  quote         Payment[]
   inoltrataIl   DateTime?
   erroreInoltro String?
 

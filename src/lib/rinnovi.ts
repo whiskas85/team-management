@@ -193,9 +193,25 @@ export async function stagioneIscrizioni() {
 // ------------------------------------------------------------------ avanzamento
 
 export const includePratica = {
-  modello: { include: { passi: { orderBy: { ordine: 'asc' as const } } } },
+  modello: {
+    include: {
+      passi: { orderBy: { ordine: 'asc' as const } },
+      quote: { orderBy: { ordine: 'asc' as const }, include: { tariffa: true } },
+    },
+  },
   risposte: true,
-  payment: { select: { id: true, importo: true, pagato: true, status: true, dichiaratoIl: true } },
+  quote: {
+    orderBy: { createdAt: 'asc' as const },
+    select: {
+      id: true,
+      descrizione: true,
+      importo: true,
+      pagato: true,
+      status: true,
+      dichiaratoIl: true,
+      cassa: { select: { nome: true } },
+    },
+  },
   stagione: { select: { id: true, nome: true } },
 } satisfies Prisma.PraticaIscrizioneInclude;
 
@@ -212,6 +228,15 @@ export function passoFatto(p: Passo, r: PraticaCompleta['risposte'][number] | un
   return !!r?.filePath || (!p.obbligatorio && r?.accettato === false);
 }
 
+/**
+ * Quanto vale una voce della quota: quella presa dal listino segue la tariffa
+ * (se è ancora attiva), quella scritta a mano il suo importo.
+ */
+export const importoVoce = (v: {
+  importo: Prisma.Decimal | number;
+  tariffa?: { importo: Prisma.Decimal | number; attiva: boolean } | null;
+}) => Number(v.tariffa?.attiva ? v.tariffa.importo : v.importo);
+
 export type Tappa = 'accetta' | 'dati' | 'letture' | 'firme' | 'pagamento' | 'fatto';
 
 /** Le quattro parti di una pratica, quante sono fatte, e dove si è arrivati. */
@@ -222,27 +247,24 @@ export function avanzamento(pr: PraticaCompleta) {
   const firme = passi.filter((p) => p.tipo === 'FIRMA');
   const lettureFatte = letture.filter((p) => passoFatto(p, risposta(p.id))).length;
   const firmeFatte = firme.filter((p) => passoFatto(p, risposta(p.id))).length;
-  // prima di accettare la quota non c'è ancora: si dice quella del modello
-  const quota = pr.payment
-    ? Number(pr.payment.importo)
-    : pr.stato === 'INVIATA' && pr.modello.quota
-      ? Number(pr.modello.quota)
-      : 0;
-  const pagato =
-    !pr.payment ||
-    quota <= 0 ||
-    pr.payment.status === 'PAGATO' ||
-    pr.payment.status === 'NON_GESTITO';
+  // le quote nascono accettando: prima si dice il totale delle voci del modello
+  const attive = pr.quote.filter((q) => q.status !== 'ANNULLATO');
+  const quota =
+    pr.stato === 'INVIATA'
+      ? pr.modello.quote.reduce((t, v) => t + importoVoce(v), 0)
+      : attive.reduce((t, q) => t + Number(q.importo), 0);
+  const pagato = attive.every((q) => q.status === 'PAGATO' || q.status === 'NON_GESTITO');
   const dati = !!pr.datiIl;
 
   // i pezzi, per la barra: accettazione, dati, ogni lettura, ogni firma, la quota
-  const totale = 2 + letture.length + firme.length + (pr.payment && quota > 0 ? 1 : 0);
+  const conQuota = pr.stato !== 'INVIATA' && attive.length > 0;
+  const totale = 2 + letture.length + firme.length + (conQuota ? 1 : 0);
   const fatti =
     (pr.stato !== 'INVIATA' ? 1 : 0) +
     (dati ? 1 : 0) +
     lettureFatte +
     firmeFatte +
-    (pr.payment && quota > 0 && pagato ? 1 : 0);
+    (conQuota && pagato ? 1 : 0);
 
   const tappa: Tappa =
     pr.stato === 'COMPLETATA'
@@ -264,7 +286,7 @@ export function avanzamento(pr: PraticaCompleta) {
     letture: { fatte: lettureFatte, totale: letture.length },
     firme: { fatte: firmeFatte, totale: firme.length },
     pagato,
-    dichiarato: !!pr.payment?.dichiaratoIl && !pagato,
+    dichiarato: !pagato && attive.some((q) => q.dichiaratoIl),
     quota,
     fatti,
     totale,
@@ -304,7 +326,8 @@ export async function verificaPratica(id: string): Promise<boolean> {
       data: { stato: 'COMPLETATA', completataIl: new Date() },
     });
     if (ok.count === 0) return;
-    const quota = pr.payment ? Number(pr.payment.importo) : null;
+    const attive = pr.quote.filter((q) => q.status !== 'ANNULLATO');
+    const quota = attive.length ? attive.reduce((t, q) => t + Number(q.importo), 0) : null;
     await tx.membership.upsert({
       where: { userId_stagioneId: { userId: pr.userId, stagioneId: pr.stagioneId } },
       create: {
@@ -313,7 +336,7 @@ export async function verificaPratica(id: string): Promise<boolean> {
         tipo: pr.modello.tipo,
         status: 'ATTIVA',
         quota,
-        dettaglioQuota: pr.modello.quotaNome,
+        dettaglioQuota: attive.map((q) => q.descrizione).join(' + ') || null,
         compilataIl: pr.datiIl,
         decisaIl: new Date(),
         invitedById: pr.inviataDaId,

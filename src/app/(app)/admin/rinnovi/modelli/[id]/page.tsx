@@ -1,8 +1,13 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { readFile } from 'fs/promises';
 import { requirePermesso } from '@/lib/auth';
+import { percorsoAssoluto } from '@/lib/storage';
+import { campiDelPdf } from '@/lib/rinnovi-pdf';
 import { prisma } from '@/lib/db';
-import { CAMPI_DATI, SEGNAPOSTI, campiDi } from '@/lib/rinnovi';
+import { CAMPI_DATI, SEGNAPOSTI, campiDi, importoVoce, stagioneIscrizioni } from '@/lib/rinnovi';
+import { fmtEuro } from '@/lib/format';
+import { FormVoceQuota, type VoceListino } from '@/components/FormVoceQuota';
 import { Badge, Campo, Intestazione } from '@/components/ui';
 import { BottoneModale } from '@/components/Modale';
 import { FormAzione } from '@/components/Form';
@@ -13,8 +18,8 @@ import { STRUMENTI_EMAIL } from '@/components/EditoreMarkdown';
 import { EditoreConDati } from '@/components/EditoreConDati';
 import { FormPasso } from '@/components/FormPasso';
 import {
-  campiPdfPasso,
   eliminaModello,
+  eliminaVoceQuota,
   eliminaPasso,
   riordinaPassi,
   salvaModello,
@@ -28,13 +33,58 @@ export default async function ModelloPage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   const m = await prisma.modelloIscrizione.findUnique({
     where: { id },
-    include: { passi: { orderBy: { ordine: 'asc' } }, _count: { select: { pratiche: true } } },
+    include: {
+      passi: { orderBy: { ordine: 'asc' } },
+      quote: {
+        orderBy: { ordine: 'asc' },
+        include: { tariffa: { include: { cassa: true } }, cassa: true },
+      },
+      _count: { select: { pratiche: true } },
+    },
   });
   if (!m) notFound();
   const campi = campiDi(m.campi);
+  const anno = await stagioneIscrizioni();
+  const [tariffe, casse] = await Promise.all([
+    prisma.tariffa.findMany({
+      where: { attiva: true, OR: [{ stagioneId: null }, { stagioneId: anno.id }] },
+      include: { cassa: { select: { nome: true } }, stagione: { select: { nome: true } } },
+      orderBy: { nome: 'asc' },
+    }),
+    prisma.cassa.findMany({
+      where: { attiva: true },
+      select: { id: true, nome: true },
+      orderBy: { nome: 'asc' },
+    }),
+  ]);
+  // in cima le tariffe d'iscrizione e di rinnovo, quella del tipo del modello prima
+  const uso = m.tipo;
+  const listino: VoceListino[] = tariffe
+    .map((t) => ({
+      id: t.id,
+      nome: t.nome,
+      importo: fmtEuro(Number(t.importo)),
+      cassa: t.cassa?.nome ?? '',
+      anno: t.stagione?.nome ?? null,
+      proposta: t.usi.includes('ISCRIZIONE') || t.usi.includes('REISCRIZIONE'),
+      peso:
+        (t.usi.includes(uso) ? 0 : 1) +
+        (t.usi.includes('ISCRIZIONE') || t.usi.includes('REISCRIZIONE') ? 0 : 2),
+    }))
+    .sort((x, y) => x.peso - y.peso)
+    .map(({ peso: _p, ...v }) => v);
+  const totale = m.quote.reduce((t, v) => t + importoVoce(v), 0);
   const pdf = new Map(
     await Promise.all(
-      m.passi.filter((p) => p.pdfPath).map(async (p) => [p.id, await campiPdfPasso(p.id)] as const),
+      m.passi
+        .filter((p) => p.pdfPath)
+        .map(
+          async (p) =>
+            [
+              p.id,
+              await campiDelPdf(await readFile(percorsoAssoluto(p.pdfPath!))).catch(() => []),
+            ] as const,
+        ),
     ),
   );
 
@@ -142,6 +192,67 @@ export default async function ModelloPage({ params }: { params: Promise<{ id: st
           )}
         </div>
 
+        <div className="card">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="titolo-sezione">Quote</p>
+              <p className="mt-0.5 text-[11px] text-muted">
+                {m.quote.length === 0
+                  ? 'Niente da pagare. Aggiungi le voci: dal listino o a mano, ognuna nella sua cassa.'
+                  : `${m.quote.length} ${m.quote.length === 1 ? 'voce' : 'voci'} · totale ${fmtEuro(totale)} · accettando nascono le quote, una per voce`}
+              </p>
+            </div>
+            <BottoneModale
+              etichetta="Aggiungi"
+              icona="aggiungi"
+              titolo="Una voce della quota"
+              className="btn-primary btn-sm"
+            >
+              <FormVoceQuota modelloId={m.id} listino={listino} casse={casse} />
+            </BottoneModale>
+          </div>
+          {m.quote.length > 0 && (
+            <ul className="mt-3 divide-y divide-line">
+              {m.quote.map((v) => (
+                <li key={v.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                  <span className="min-w-0">
+                    <span className="block">{v.tariffa?.nome ?? v.nome}</span>
+                    <span className="block text-[11px] text-muted">
+                      {v.tariffa
+                        ? v.tariffa.attiva
+                          ? 'dal listino'
+                          : 'dal listino (tariffa spenta: vale l’importo salvato)'
+                        : 'scritta a mano'}
+                      {' · '}
+                      {(v.tariffa ? v.tariffa.cassa?.nome : v.cassa?.nome) ?? 'cassa del club'}
+                    </span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-2">
+                    <span className="num">{fmtEuro(importoVoce(v))}</span>
+                    <AzioneBottone
+                      azione={eliminaVoceQuota}
+                      valori={{ id: v.id }}
+                      conferma={`Togliere «${v.tariffa?.nome ?? v.nome}» dalla quota?`}
+                      icona="elimina"
+                      className="btn-ghost btn-sm"
+                    >
+                      <span className="sr-only">Togli</span>
+                    </AzioneBottone>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="mt-2 text-[11px] text-muted">
+            Il passo «quota» è fatto quando la cassa conferma l’incasso di tutte le voci. Le tariffe
+            si preparano nel{' '}
+            <Link href="/admin/tariffe" className="underline">
+              listino
+            </Link>
+            .
+          </p>
+        </div>
+
         <FormAzione azione={salvaModello} restaAperto>
           <input type="hidden" name="id" value={m.id} />
           <div className="card space-y-4">
@@ -242,34 +353,6 @@ export default async function ModelloPage({ params }: { params: Promise<{ id: st
                 />
               </Campo>
             </div>
-          </div>
-
-          <div className="card space-y-3">
-            <p className="titolo-sezione">Quota</p>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Campo label="Importo (vuoto: niente da pagare)">
-                <input
-                  name="quota"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  defaultValue={m.quota ? Number(m.quota) : ''}
-                  className="input"
-                />
-              </Campo>
-              <Campo label="Come si chiama">
-                <input
-                  name="quotaNome"
-                  defaultValue={m.quotaNome ?? ''}
-                  className="input"
-                  placeholder="es. Quota associativa"
-                />
-              </Campo>
-            </div>
-            <p className="text-[11px] text-muted">
-              Accettando l’iscrizione nasce la quota da pagare; il passo è fatto quando la cassa
-              conferma l’incasso.
-            </p>
           </div>
 
           <div className="card space-y-3">

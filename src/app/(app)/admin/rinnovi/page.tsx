@@ -5,6 +5,7 @@ import { fmtDate, fmtEuro, inputDate, nomeCompleto } from '@/lib/format';
 import {
   ETICHETTA_TAPPA,
   avanzamento,
+  importoVoce,
   includePratica,
   stagioneIscrizioni,
   verificaPratica,
@@ -53,7 +54,10 @@ export default async function RinnoviPage({
     }),
     prisma.modelloIscrizione.findMany({
       orderBy: [{ attivo: 'desc' }, { ordine: 'asc' }],
-      include: { _count: { select: { passi: true, pratiche: true } } },
+      include: {
+        _count: { select: { passi: true, pratiche: true } },
+        quote: { include: { tariffa: true } },
+      },
     }),
     prisma.praticaIscrizione.findMany({
       where: { stagioneId: stagione.id },
@@ -336,8 +340,8 @@ export default async function RinnoviPage({
                       <span className="block text-[11px] text-muted">
                         {m.tipo === 'ISCRIZIONE' ? 'Nuovi' : 'Squadra'} · {m._count.passi}{' '}
                         {m._count.passi === 1 ? 'passo' : 'passi'}
-                        {m.quota && Number(m.quota) > 0
-                          ? ` · ${fmtEuro(Number(m.quota))}`
+                        {m.quote.length > 0
+                          ? ` · ${fmtEuro(m.quote.reduce((t, v) => t + importoVoce(v), 0))}`
                           : ' · senza quota'}
                         {m._count.pratiche > 0 && ` · ${m._count.pratiche} pratiche`}
                       </span>
