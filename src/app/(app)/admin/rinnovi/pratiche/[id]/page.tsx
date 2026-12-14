@@ -12,6 +12,7 @@ export const dynamic = 'force-dynamic';
 
 const COSA: Record<string, string> = {
   INVIATA: 'Richiesta inviata',
+  AVVISO: 'Avviso',
   ACCETTATA: 'Iscrizione accettata',
   RIFIUTATA: 'Iscrizione rifiutata',
   DATI: 'Dati personali',

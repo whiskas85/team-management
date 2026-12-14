@@ -5,6 +5,17 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.93.0 — 14 dicembre 2026
+
+### Nuovo
+
+- **L'invito arriva anche per email.** Quando si manda (o si rimanda)
+  un'iscrizione, oltre alla notifica sul telefono parte un'email
+  all'indirizzo dell'account, con lo stile della squadra, la descrizione del
+  modello e il link «Apri la tua iscrizione». La notifica ora porta dritta
+  alla pratica. Nella cronologia resta com'è andata («Notifica ed email
+  mandate a…», o perché l'email non è partita).
+
 ## 3.92.0 — 14 dicembre 2026
 
 ### Nuovo

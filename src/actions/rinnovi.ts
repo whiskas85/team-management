@@ -4,12 +4,12 @@ import { randomUUID } from 'crypto';
 import path from 'path';
 import { mkdir, readFile, writeFile } from 'fs/promises';
 import { revalidatePath } from 'next/cache';
+import { after } from 'next/server';
 import { redirect } from 'next/navigation';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { puo } from '@/lib/permessi';
-import { avvisa } from '@/lib/push';
 import { bool, data, enumVal, num, str, strOpt, type StatoForm } from '@/lib/form';
 import { UPLOAD_DIR, percorsoAssoluto, salvaAllegato, type RegoleFile } from '@/lib/storage';
 import {
@@ -17,6 +17,7 @@ import {
   CAMPI_DI_SERIE,
   campiDi,
   importoVoce,
+  avvisaInvito,
   registra,
   includePratica,
   stagioneIscrizioni,
@@ -286,7 +287,7 @@ export async function inviaPratiche(_p: StatoForm, fd: FormData): Promise<StatoF
     for (const userId of g.persone) {
       if (gia.has(userId)) continue;
       gia.add(userId);
-      await prisma.praticaIscrizione.create({
+      const creata = await prisma.praticaIscrizione.create({
         data: {
           modelloId: g.modelloId,
           userId,
@@ -296,15 +297,11 @@ export async function inviaPratiche(_p: StatoForm, fd: FormData): Promise<StatoF
         },
       });
       mandate++;
-      avvisati.push(userId);
+      avvisati.push(creata.id);
     }
   }
-  await avvisa(avvisati, {
-    titolo: `Iscrizione ${stagione.nome}`,
-    testo: 'È arrivata la tua iscrizione: aprila per accettarla e completarla.',
-    url: '/dashboard',
-    tag: 'iscrizione',
-  }).catch(() => null);
+  // la notifica e l'email a ognuno: dopo la risposta, chi gestisce non aspetta
+  after(() => avvisaInvito(avvisati).catch(() => null));
   aggiorna();
   return {
     ok:
@@ -341,12 +338,7 @@ export async function rimandaPratica(_p: StatoForm, fd: FormData): Promise<Stato
     });
     await registra(pr.id, 'INVIATA', 'Rimandata dopo il rifiuto', me.id, tx);
   });
-  await avvisa([pr.userId], {
-    titolo: `Iscrizione ${pr.stagione.nome}`,
-    testo: 'Ti abbiamo rimandato l’iscrizione: aprila per accettarla e completarla.',
-    url: '/dashboard',
-    tag: 'iscrizione',
-  }).catch(() => null);
+  after(() => avvisaInvito([pr.id], true).catch(() => null));
   aggiorna();
   revalidatePath(`/admin/rinnovi/pratiche/${pr.id}`);
   return { ok: 'Pratica rimandata: la ritrova nel riquadro d’oro.' };

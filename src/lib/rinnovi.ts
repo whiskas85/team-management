@@ -2,7 +2,10 @@ import type { Prisma, StatoOperatore } from '@prisma/client';
 import { prisma } from './db';
 import { readFile } from 'fs/promises';
 import { percorsoAssoluto } from './storage';
-import { inviaEmail } from './posta';
+import { indirizzoPubblico, inviaEmail } from './posta';
+import { avvisa } from './push';
+import { componiCorpo } from './email-corpo';
+import { stileDellaSquadra } from './email-stile';
 import { marchio } from './mia-squadra';
 import { markdownInHtml } from './email-corpo';
 import { stagioneAttiva } from './stagioni';
@@ -335,6 +338,69 @@ export async function registra(
   await db.eventoPratica.create({
     data: { praticaId, cosa, dettaglio: dettaglio ?? null, chiId: chiId ?? null },
   });
+}
+
+// ------------------------------------------------------------------ avvisi
+
+/**
+ * L'invito a iscriversi: la notifica sul telefono (a chi le ha accese) e
+ * un'email all'indirizzo dell'account, con lo stile della squadra e il link
+ * alla pratica. Nella cronologia resta com'è andata.
+ */
+export async function avvisaInvito(praticaIds: string[], rimandata = false) {
+  if (praticaIds.length === 0) return;
+  const pratiche = await prisma.praticaIscrizione.findMany({
+    where: { id: { in: praticaIds } },
+    include: {
+      modello: { select: { nome: true, tipo: true, descrizione: true } },
+      stagione: { select: { nome: true } },
+      user: { select: { id: true, nome: true, email: true } },
+    },
+  });
+  const [{ nome: squadra }, base, stile] = await Promise.all([
+    marchio(),
+    indirizzoPubblico(),
+    stileDellaSquadra().catch(() => null),
+  ]);
+  for (const pr of pratiche) {
+    const cosa = `${pr.modello.tipo === 'ISCRIZIONE' ? 'iscrizione' : 'reiscrizione'} ${pr.stagione.nome}`;
+    await avvisa([pr.userId], {
+      titolo: `La tua ${cosa}`,
+      testo: rimandata
+        ? 'Ti abbiamo rimandato l’iscrizione: aprila per accettarla e completarla.'
+        : 'È arrivata la tua iscrizione: aprila per accettarla e completarla.',
+      url: `/iscrizione/${pr.id}`,
+      tag: 'iscrizione',
+    }).catch(() => null);
+    if (!pr.user.email) continue;
+    const link = `${base}/iscrizione/${pr.id}`;
+    const testo = [
+      `Ciao ${pr.user.nome},`,
+      '',
+      rimandata
+        ? `ti abbiamo rimandato la tua **${cosa}** a ${squadra}.`
+        : `è arrivata la tua **${cosa}** a ${squadra}.`,
+      ...(pr.modello.descrizione ? ['', pr.modello.descrizione] : []),
+      '',
+      'Aprila dal gestionale per accettarla e completarla un passo alla volta: i tuoi dati, i testi da leggere, i documenti da firmare e la quota.',
+      '',
+      `[Apri la tua iscrizione](${link})`,
+    ].join('\n');
+    const corpo = componiCorpo('MARKDOWN', testo, {}, stile);
+    const esito = await inviaEmail({
+      a: pr.user.email,
+      oggetto: `${squadra}: la tua ${cosa}`,
+      testo: corpo.testo,
+      html: corpo.html,
+    });
+    await registra(
+      pr.id,
+      'AVVISO',
+      esito.errore
+        ? `Email non partita: ${esito.errore}`
+        : `Notifica ed email mandate a ${pr.user.email}`,
+    );
+  }
 }
 
 // ------------------------------------------------------------------ chiusura
