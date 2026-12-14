@@ -388,7 +388,7 @@ export default async function RinnoviPage({
                   <AzioneBottone
                     azione={duplicaModello}
                     valori={{ id: m.id }}
-                    icona="condividi"
+                    icona="duplica"
                     className="btn-ghost btn-sm shrink-0"
                   >
                     Duplica

@@ -7,6 +7,7 @@ import { campiDelPdf } from '@/lib/rinnovi-pdf';
 import { prisma } from '@/lib/db';
 import { CAMPI_DATI, SEGNAPOSTI, campiDi, importoVoce, stagioneIscrizioni } from '@/lib/rinnovi';
 import { fmtEuro } from '@/lib/format';
+import { PiedeFinestra } from '@/components/PiedeFinestra';
 import { FormVoceQuota, type VoceListino } from '@/components/FormVoceQuota';
 import { Badge, Campo, Intestazione } from '@/components/ui';
 import { BottoneModale } from '@/components/Modale';
@@ -20,6 +21,7 @@ import { FormPasso } from '@/components/FormPasso';
 import {
   eliminaModello,
   eliminaVoceQuota,
+  rinominaModello,
   eliminaPasso,
   riordinaPassi,
   salvaModello,
@@ -154,6 +156,32 @@ export default async function ModelloPage({ params }: { params: Promise<{ id: st
         titolo={m.nome}
         sottotitolo={`${m.tipo === 'ISCRIZIONE' ? 'Per i nuovi' : 'Per chi è in squadra'} · ${m._count.pratiche} pratiche`}
         etichette={!m.attivo ? <Badge>Disattivato</Badge> : undefined}
+        azioni={
+          <BottoneModale
+            etichetta="Rinomina"
+            icona="modifica"
+            titolo="Nome e descrizione"
+            className="btn-ghost btn-sm"
+          >
+            <FormAzione azione={rinominaModello}>
+              <input type="hidden" name="id" value={m.id} />
+              <Campo label="Nome *">
+                <input name="nome" required defaultValue={m.nome} className="input" />
+              </Campo>
+              <Campo label="Descrizione">
+                <input
+                  name="descrizione"
+                  defaultValue={m.descrizione ?? ''}
+                  className="input"
+                  placeholder="Si legge nel riquadro d’oro e nell’email d’invito"
+                />
+              </Campo>
+              <PiedeFinestra>
+                <Invia icona="salva">Salva</Invia>
+              </PiedeFinestra>
+            </FormAzione>
+          </BottoneModale>
+        }
       />
 
       <div className="space-y-4">

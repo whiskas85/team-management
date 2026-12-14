@@ -5,6 +5,15 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.94.1 — 14 dicembre 2026
+
+### Correzioni
+
+- **Rinominare un modello.** In cima alla pagina del modello c'è «Rinomina»:
+  nome e descrizione in una finestra, senza cercare il campo in fondo.
+- **L'icona di «Duplica»** sono due fogli sovrapposti, non più quella della
+  condivisione.
+
 ## 3.94.0 — 14 dicembre 2026
 
 ### Nuovo

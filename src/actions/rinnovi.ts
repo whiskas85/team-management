@@ -203,6 +203,21 @@ export async function duplicaModello(_p: StatoForm, fd: FormData): Promise<Stato
   redirect(`/admin/rinnovi/modelli/${nuovo.id}`);
 }
 
+/** Il nome e la descrizione di un modello, da soli: «Rinomina». */
+export async function rinominaModello(_p: StatoForm, fd: FormData): Promise<StatoForm> {
+  if (!(await gestore())) return { errore: 'Non hai i permessi.' };
+  const id = str(fd, 'id');
+  const nome = str(fd, 'nome');
+  if (!nome) return { errore: 'Scrivi il nome del modello.' };
+  await prisma.modelloIscrizione.update({
+    where: { id },
+    data: { nome, descrizione: strOpt(fd, 'descrizione') },
+  });
+  aggiorna();
+  revalidatePath(`/admin/rinnovi/modelli/${id}`);
+  return { ok: 'Modello rinominato.' };
+}
+
 export async function eliminaModello(_p: StatoForm, fd: FormData): Promise<StatoForm> {
   if (!(await gestore())) return { errore: 'Non hai i permessi.' };
   const id = str(fd, 'id');
