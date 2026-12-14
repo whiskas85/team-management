@@ -4,7 +4,14 @@ import { RUOLI_PER_PERMESSI, SELEZIONE_RUOLI } from '@/lib/ruoli';
 import Link from 'next/link';
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { certificatoInScadenza, inRegola, statoEffettivo, devePortareCertificato, eAtleta, soloAtleti } from '@/lib/domain';
+import {
+  certificatoInScadenza,
+  inRegola,
+  statoEffettivo,
+  devePortareCertificato,
+  eAtleta,
+  soloAtleti,
+} from '@/lib/domain';
 import { fmtDate, fmtDateTime, iniziali, nomeCompleto, perAvatar } from '@/lib/format';
 import { stagioneAttiva } from '@/lib/stagioni';
 import { VERSIONE } from '@/lib/versione';
@@ -15,6 +22,7 @@ import { ElencoOperatori, type RigaOperatore } from '@/components/ElencoOperator
 import { ElencoRegolarita, type RigaRegolarita } from '@/components/ElencoRegolarita';
 import { BottoneCreaOperatore } from '@/components/FormOperatore';
 import { ElencoNotifiche, type RigaNotifiche } from '@/components/ElencoNotifiche';
+import { SceltaStagione } from '@/components/SceltaStagione';
 import { ScegliVista } from '@/components/ScegliVista';
 
 export const dynamic = 'force-dynamic';
@@ -36,16 +44,17 @@ export const dynamic = 'force-dynamic';
 export default async function OperatoriPage({
   searchParams,
 }: {
-  searchParams: Promise<{ vista?: string }>;
+  searchParams: Promise<{ vista?: string; stagione?: string }>;
 }) {
   const me = await requirePermesso('persone.vedi');
-  const { vista } = await searchParams;
+  const { vista, stagione } = await searchParams;
   if (!puo(me, 'persone.tabella')) return <Regolarita />;
   if (vista === 'notifiche') return <Notifiche />;
   if (vista === 'compleanni') return <Compleanni />;
   return (
     <Gestione
       tutti={vista === 'tutti'}
+      stagioneScelta={stagione}
       puoEliminare={puo(me, 'persone.elimina')}
       puoAssegnareRuoli={puo(me, 'persone.ruoli')}
     />
@@ -186,7 +195,13 @@ async function Compleanni() {
             className={`flex items-center gap-3 px-4 py-3 ${p.giorni === 0 ? 'bg-nvg/10' : ''}`}
           >
             <div className="min-w-0 flex-1">
-              <Persona persona={perAvatar(p)} href={`/admin/operatori/${p.id}`} className="break-words text-sm">{nomeCompleto(p)}</Persona>
+              <Persona
+                persona={perAvatar(p)}
+                href={`/admin/operatori/${p.id}`}
+                className="break-words text-sm"
+              >
+                {nomeCompleto(p)}
+              </Persona>
               <p className="num text-xs text-muted">
                 {p.anni} anni · {giornoMese.format(p.data)}, ne compie {p.compie}
               </p>
@@ -217,7 +232,9 @@ async function Compleanni() {
             {conData.map((p) => (
               <tr key={p.id} className={p.giorni === 0 ? 'bg-nvg/10' : undefined}>
                 <td>
-                  <Persona persona={perAvatar(p)} href={`/admin/operatori/${p.id}`}>{nomeCompleto(p)}</Persona>
+                  <Persona persona={perAvatar(p)} href={`/admin/operatori/${p.id}`}>
+                    {nomeCompleto(p)}
+                  </Persona>
                 </td>
                 <td className="num text-muted">{fmtDate(p.nascita)}</td>
                 <td className="num text-right">{p.anni}</td>
@@ -244,7 +261,9 @@ async function Compleanni() {
           {senzaData.map((p, i) => (
             <span key={p.id}>
               {i > 0 && ', '}
-              <Persona persona={perAvatar(p)} href={`/admin/operatori/${p.id}`}>{nomeCompleto(p)}</Persona>
+              <Persona persona={perAvatar(p)} href={`/admin/operatori/${p.id}`}>
+                {nomeCompleto(p)}
+              </Persona>
             </span>
           ))}
           .
@@ -335,9 +354,9 @@ async function Notifiche() {
       <ElencoNotifiche righe={righe} />
 
       <p className="mt-4 text-xs text-muted">
-        Il permesso lo concede il telefono, e da qui non si può né darlo né
-        togliere: ognuno lo accende dal proprio profilo. Chi non compare fra i raggiunti non ha
-        fatto niente di male: ha solo detto di no a una finestra, magari mesi fa.
+        Il permesso lo concede il telefono, e da qui non si può né darlo né togliere: ognuno lo
+        accende dal proprio profilo. Chi non compare fra i raggiunti non ha fatto niente di male: ha
+        solo detto di no a una finestra, magari mesi fa.
       </p>
     </>
   );
@@ -358,26 +377,42 @@ async function Notifiche() {
  */
 async function Gestione({
   tutti,
+  stagioneScelta,
   puoEliminare,
   puoAssegnareRuoli,
 }: {
   tutti: boolean;
+  /** Un'altra stagione da guardare; vuota: quella in corso. */
+  stagioneScelta?: string;
   puoEliminare: boolean;
   puoAssegnareRuoli: boolean;
 }) {
-
   // Chi è da riconfermare va tenuto dentro: aprendo una stagione tutta la rosa
   // passa in quello stato, e finché non compariva qui restava invisibile —
   // impossibile riconfermarlo, modificarlo o cancellarlo dall'applicazione.
   // I contatti da valutare non stanno qui: hanno la loro pagina, «Nuovi».
-  const stagione = await stagioneAttiva();
+  const corrente = await stagioneAttiva();
+  const stagioni = await prisma.stagione.findMany({
+    orderBy: { inizio: 'desc' },
+    select: { id: true, nome: true },
+  });
+  // di serie la stagione in corso; un'altra si sceglie in alto
+  const stagione = stagioni.find((s) => s.id === stagioneScelta) ?? corrente;
+  const passata = stagione.id !== corrente.id;
   const operatori = await prisma.user.findMany({
-    where: tutti
-      ? { stato: { in: ['SQUADRA', 'SOSPESO', 'DA_RICONFERMARE', 'DISABILITATO'] } }
-      : // Nel libro i disabilitati non ci sono: senza la colonna dello stato
-        // sembrerebbero atleti in forza, e in campo non ci vengono piu'. Li
-        // si ritrova in «Tutti».
-        { stato: { in: ['SQUADRA', 'SOSPESO', 'DA_RICONFERMARE'] }, ...soloAtleti },
+    where: passata
+      ? // un'altra stagione: chi quell'anno era iscritto (iscrizione attiva),
+        // com'è messo oggi non conta
+        {
+          memberships: { some: { stagioneId: stagione.id, status: 'ATTIVA' } },
+          ...(tutti ? {} : soloAtleti),
+        }
+      : tutti
+        ? { stato: { in: ['SQUADRA', 'SOSPESO', 'DA_RICONFERMARE', 'DISABILITATO'] } }
+        : // Nel libro i disabilitati non ci sono: senza la colonna dello stato
+          // sembrerebbero atleti in forza, e in campo non ci vengono piu'. Li
+          // si ritrova in «Tutti».
+          { stato: { in: ['SQUADRA', 'SOSPESO', 'DA_RICONFERMARE'] }, ...soloAtleti },
     orderBy: [{ cognome: 'asc' }, { nome: 'asc' }],
     include: {
       ruoli: SELEZIONE_RUOLI,
@@ -391,7 +426,11 @@ async function Gestione({
       _count: { select: { iscrizioniPush: true } },
       // i debiti col club: una quota del corso di Mario non è un debito verso la squadra
       payments: { where: { cassaId: null }, select: { importo: true, pagato: true, status: true } },
-      rsvps: { select: { status: true, presente: true } },
+      // in un'altra stagione, adesioni e presenze di quell'anno
+      rsvps: {
+        where: passata ? { event: { stagioneId: stagione.id } } : undefined,
+        select: { status: true, presente: true },
+      },
     },
   });
 
@@ -456,19 +495,24 @@ async function Gestione({
    * conti e la domenica non c'è. Si contano quelli in forza: un sospeso o un
    * disabilitato è nel libro ma quella domenica non si schiera.
    */
-  const atletiInForza = righe.filter((r) => eAtleta(r) && r.stato === 'SQUADRA').length;
+  const atletiInForza = passata
+    ? righe.filter((r) => eAtleta(r)).length
+    : righe.filter((r) => eAtleta(r) && r.stato === 'SQUADRA').length;
 
   return (
     <>
       <Intestazione
         titolo={tutti ? 'Operatori' : 'Libro atleti'}
         sottotitolo={
-          tutti
-            ? 'Tutti quelli del club, atleti e non · anagrafica completa'
-            : 'Chi scende in campo · anagrafica completa'
+          passata
+            ? `Stagione ${stagione.nome}: ${tutti ? 'chi era iscritto' : 'gli atleti iscritti'} quell’anno`
+            : tutti
+              ? 'Tutti quelli del club, atleti e non · anagrafica completa'
+              : 'Chi scende in campo · anagrafica completa'
         }
         azioni={
           <>
+            <SceltaStagione stagioni={stagioni} attuale={stagione.id} corrente={corrente.id} />
             <ScegliVista viste={VISTE_OPERATORI} attuale={tutti ? 'tutti' : 'elenco'} />
             <BottoneCreaOperatore />
           </>
@@ -480,7 +524,15 @@ async function Gestione({
             davvero. Nell'elenco di tutti la domanda cambia — lì si guarda
             quanti sono del club — e il riquadro la segue. */}
         <Statistica
-          etichetta={tutti ? 'In squadra' : 'Atleti in forza'}
+          etichetta={
+            passata
+              ? tutti
+                ? 'Iscritti'
+                : 'Atleti iscritti'
+              : tutti
+                ? 'In squadra'
+                : 'Atleti in forza'
+          }
           valore={tutti ? inSquadra : atletiInForza}
           dettaglio={daRiconfermare > 0 ? `${daRiconfermare} da riconfermare` : undefined}
           tono="ok"
@@ -529,17 +581,17 @@ async function Gestione({
       <p className="mt-4 text-xs text-muted">
         {tutti ? (
           <>
-            Tutti quelli del club: <strong className="text-ink">atleti e non</strong>. Chi non ha
-            il ruolo atleta è del club come gli altri — si iscrive, paga, viene alle cene — ma in
-            campo non ci va: non gli si chiede il certificato, non fa numero nelle statistiche e
-            non compare fra chi si può schierare.
+            Tutti quelli del club: <strong className="text-ink">atleti e non</strong>. Chi non ha il
+            ruolo atleta è del club come gli altri — si iscrive, paga, viene alle cene — ma in campo
+            non ci va: non gli si chiede il certificato, non fa numero nelle statistiche e non
+            compare fra chi si può schierare.
           </>
         ) : (
           <>
-            Il libro atleti è <strong className="text-ink">chi scende in campo</strong>, ed è
-            quello che fa numero nelle statistiche. Chi tiene i conti, le tessere o la segreteria
-            sta in <strong className="text-ink">Tutti</strong>: si gestisce da lì, e lì gli si può
-            dare il ruolo atleta il giorno che comincia a giocare.
+            Il libro atleti è <strong className="text-ink">chi scende in campo</strong>, ed è quello
+            che fa numero nelle statistiche. Chi tiene i conti, le tessere o la segreteria sta in{' '}
+            <strong className="text-ink">Tutti</strong>: si gestisce da lì, e lì gli si può dare il
+            ruolo atleta il giorno che comincia a giocare.
           </>
         )}
       </p>

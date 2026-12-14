@@ -5,6 +5,15 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.90.0 — 14 dicembre 2026
+
+### Nuovo
+
+- **Il libro atleti per stagione.** In alto c'è la stagione: di serie quella
+  in corso, com'era prima. Scegliendone un'altra si vedono gli atleti che
+  quell'anno erano iscritti (iscrizione attiva), con la tessera FIGT e le
+  adesioni e presenze di quella stagione. Vale anche per «Tutti».
+
 ## 3.89.0 — 14 dicembre 2026
 
 ### Nuovo
