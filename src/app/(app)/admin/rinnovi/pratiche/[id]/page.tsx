@@ -5,6 +5,8 @@ import { prisma } from '@/lib/db';
 import { fmtDateTime, fmtEuro, nomeCompleto } from '@/lib/format';
 import { ETICHETTA_TAPPA, avanzamento, includePratica, verificaPratica } from '@/lib/rinnovi';
 import { Badge, Intestazione } from '@/components/ui';
+import { AzioneBottone } from '@/components/AzioneBottone';
+import { rimandaPratica } from '@/actions/rinnovi';
 
 export const dynamic = 'force-dynamic';
 
@@ -128,6 +130,24 @@ export default async function PraticaGestionePage({ params }: { params: Promise<
           </>
         }
       />
+
+      {pr.stato === 'RIFIUTATA' && (
+        <div className="card mb-4 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm">
+            Ha rifiutato il {fmtDateTime(pr.rifiutataIl)}
+            {pr.motivoRifiuto && <span className="text-muted"> · «{pr.motivoRifiuto}»</span>}.
+          </p>
+          <AzioneBottone
+            azione={rimandaPratica}
+            valori={{ id: pr.id }}
+            conferma="Rimandare l’iscrizione? La ritroverà da accettare, e le arriva la notifica."
+            icona="invita"
+            className="btn-primary btn-sm"
+          >
+            Rimanda l’iscrizione
+          </AzioneBottone>
+        </div>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
         <div className="card">

@@ -5,6 +5,15 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.91.0 — 14 dicembre 2026
+
+### Nuovo
+
+- **Rimandare un'iscrizione rifiutata.** Fra le rifiutate (e nella pagina
+  della pratica) c'è «Rimanda»: la pratica torna nel riquadro d'oro della
+  persona, da accettare, e le arriva la notifica. Quello che aveva già fatto
+  resta, e nella cronologia si legge «Rimandata dopo il rifiuto».
+
 ## 3.90.0 — 14 dicembre 2026
 
 ### Nuovo

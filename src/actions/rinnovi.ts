@@ -313,6 +313,44 @@ export async function inviaPratiche(_p: StatoForm, fd: FormData): Promise<StatoF
   };
 }
 
+/**
+ * Chi gestisce rimanda una pratica rifiutata: torna nel riquadro d'oro della
+ * persona, da accettare, e le arriva di nuovo la notifica. Quello che aveva
+ * già fatto (dati, letture, firme) resta.
+ */
+export async function rimandaPratica(_p: StatoForm, fd: FormData): Promise<StatoForm> {
+  const me = await gestore();
+  if (!me) return { errore: 'Le iscrizioni le rimanda chi le gestisce.' };
+  const pr = await prisma.praticaIscrizione.findUnique({
+    where: { id: str(fd, 'id') },
+    include: { stagione: { select: { nome: true } } },
+  });
+  if (!pr) return { errore: 'Pratica non trovata.' };
+  if (pr.stato !== 'RIFIUTATA') return { errore: 'Si rimanda solo una pratica rifiutata.' };
+  await prisma.$transaction(async (tx) => {
+    await tx.praticaIscrizione.update({
+      where: { id: pr.id },
+      data: {
+        stato: 'INVIATA',
+        inviataIl: new Date(),
+        inviataDaId: me.id,
+        rifiutataIl: null,
+        motivoRifiuto: null,
+      },
+    });
+    await registra(pr.id, 'INVIATA', 'Rimandata dopo il rifiuto', me.id, tx);
+  });
+  await avvisa([pr.userId], {
+    titolo: `Iscrizione ${pr.stagione.nome}`,
+    testo: 'Ti abbiamo rimandato l’iscrizione: aprila per accettarla e completarla.',
+    url: '/dashboard',
+    tag: 'iscrizione',
+  }).catch(() => null);
+  aggiorna();
+  revalidatePath(`/admin/rinnovi/pratiche/${pr.id}`);
+  return { ok: 'Pratica rimandata: la ritrova nel riquadro d’oro.' };
+}
+
 /** Chi gestisce toglie una pratica non completata (mandata per sbaglio). */
 export async function togliPratica(_p: StatoForm, fd: FormData): Promise<StatoForm> {
   if (!(await gestore())) return { errore: 'Non hai i permessi.' };

@@ -18,7 +18,12 @@ import { AzioneBottone } from '@/components/AzioneBottone';
 import { PiedeFinestra } from '@/components/PiedeFinestra';
 import { InvioPratiche, type Candidato } from '@/components/InvioPratiche';
 import { SceltaAnno } from '@/components/SceltaAnno';
-import { impostaAnnoIscrizioni, salvaModello, togliPratica } from '@/actions/rinnovi';
+import {
+  impostaAnnoIscrizioni,
+  rimandaPratica,
+  salvaModello,
+  togliPratica,
+} from '@/actions/rinnovi';
 
 export const dynamic = 'force-dynamic';
 
@@ -239,14 +244,26 @@ export default async function RinnoviPage({
                         {p.motivoRifiuto && ` · «${p.motivoRifiuto}»`}
                       </span>
                     </span>
-                    <AzioneBottone
-                      azione={togliPratica}
-                      valori={{ id: p.id }}
-                      icona="elimina"
-                      className="btn-ghost btn-sm"
-                    >
-                      Togli
-                    </AzioneBottone>
+                    <span className="flex gap-2">
+                      <AzioneBottone
+                        azione={togliPratica}
+                        valori={{ id: p.id }}
+                        conferma={`Togliere la pratica di ${p.user.nome}?`}
+                        icona="elimina"
+                        className="btn-ghost btn-sm"
+                      >
+                        Togli
+                      </AzioneBottone>
+                      <AzioneBottone
+                        azione={rimandaPratica}
+                        valori={{ id: p.id }}
+                        conferma={`Rimandare l’iscrizione a ${p.user.nome}? La ritroverà da accettare.`}
+                        icona="invita"
+                        className="btn-primary btn-sm"
+                      >
+                        Rimanda
+                      </AzioneBottone>
+                    </span>
                   </li>
                 ))}
               </ul>
