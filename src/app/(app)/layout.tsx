@@ -660,6 +660,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   if (puo(utente, 'nuovi.iscrizioni')) {
     voci.push(
+      // rinnovi e iscrizioni a modelli: invio, avanzamento, completate, modelli
+      {
+        href: '/admin/rinnovi',
+        label: 'Rinnovi e iscrizioni',
+        icona: 'tessera',
+        gruppo: 'amministrazione',
+      },
       {
         href: '/admin/inviti',
         label: 'Invio richieste',

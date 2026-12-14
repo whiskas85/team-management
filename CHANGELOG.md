@@ -5,6 +5,38 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.85.0 — 14 dicembre 2026
+
+### Nuovo
+
+- **Rinnovi e iscrizioni, in una pagina.** In Amministrazione → Rinnovi e
+  iscrizioni: l'anno a cui si riferiscono (si sceglie una volta, o se ne crea
+  uno nuovo), l'invio, l'avanzamento di ognuno con la barra, le completate e
+  i modelli.
+- **I modelli.** «Iscrizione nuovi», «Reiscrizione tesserati», «Reiscrizione
+  soci»…: si aggiungono e si tolgono. Ognuno dice quali dati personali
+  chiedere (e quali sono obbligatori), i testi da leggere e accettare
+  (obbligatori, o facoltativi come il permesso per le foto), i documenti da
+  firmare, la quota, e a chi inoltrare i documenti firmati (A, Cc, Ccn, con
+  oggetto e messaggio).
+- **I documenti da firmare.** Si importa il proprio .docx («Importa da
+  Word»), lo si sistema e si mettono i segnaposto ({nomeCompleto},
+  {codiceFiscale}, {anno}…) che si riempiono coi dati di chi firma; oppure si
+  carica un PDF con i campi (il modulo della federazione) e si abbina ogni
+  campo a un dato. Chi firma sceglie: **col dito** nel portale, e il PDF
+  firmato lo fa il portale; o **su carta**: scarica il PDF già compilato, lo
+  firma e ricarica la foto o la scansione.
+- **L'invio.** La squadra già tutta spuntata, i nuovi da scegliere, in cima
+  chi ha giocato di più; un modello per gruppo. Arriva la notifica.
+- **Il riquadro d'oro.** L'iscrizione compare in cima alla pagina iniziale,
+  un lingotto che luccica: «Accetta l'iscrizione» o «Rifiuta». Accettata,
+  resta lì e porta al passo a cui si è arrivati; dentro, in alto, si può
+  sempre rifiutare.
+- **Si completa da sola**: dati confermati, testi accettati, documenti
+  firmati, quota confermata dalla cassa. Chi completa entra in squadra per
+  l'anno delle iscrizioni (con la tessera federale da recuperare). Quando ci
+  sono tutti i documenti «da inoltrare», partono insieme per email.
+
 ## 3.84.0 — 12 dicembre 2026
 
 ### Nuovo

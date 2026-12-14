@@ -301,6 +301,7 @@ model User {
   creditiRegistrati     MovimentoCredito[]      @relation("CreditiRegistrati")
   versamentiCredito     VersamentoCredito[]
   memberships           Membership[]            @relation("MembershipUser")
+  praticheIscrizione    PraticaIscrizione[]     @relation("PraticaUtente")
   invitiInviati         Membership[]            @relation("MembershipInviter")
   decisiMships          Membership[]            @relation("MembershipDecider")
   figtCards             FigtCard[]
@@ -1150,6 +1151,7 @@ model Stagione {
 
   memberships Membership[]
   figtCards   FigtCard[]
+  pratiche    PraticaIscrizione[]
   eventi      Event[]
   tariffe     Tariffa[]
 
@@ -1598,6 +1600,9 @@ model Payment {
 
   /// Ordine del merchandising da cui nasce questa quota, se ne viene.
   ordine Ordine?
+
+  /// La pratica di iscrizione di cui è la quota, se ne viene.
+  pratica PraticaIscrizione?
 
   /// Quota di cui questo movimento è il rimborso.
   rimborsoDiId String?  @unique
@@ -2809,7 +2814,148 @@ model Impostazioni {
   /// La cassa in cui entra la polizza scritta a mano: vuota, quella del club.
   polizzaRipiegoCassaId   String?
   polizzaRipiegoCassa     Cassa?   @relation(fields: [polizzaRipiegoCassaId], references: [id], onDelete: SetNull)
+  /// L'anno (la stagione) a cui si riferiscono le iscrizioni e i rinnovi che
+  /// si mandano adesso: lo si sceglie una volta, in Rinnovi, e vale per tutti.
+  stagioneIscrizioniId String?
   aggiornatoIl        DateTime @updatedAt
+}
+
+// ------------------------------------------------------------------ rinnovi
+
+/// Che cosa chiede un passo di un modello di iscrizione.
+enum TipoPassoIscrizione {
+  /// Un testo da leggere e accettare (o no, se è facoltativo: le foto).
+  LETTURA
+  /// Un documento da firmare: un modello (testo con i segnaposto, nato da un
+  /// .docx importato, oppure un PDF con i campi) che il portale compila coi
+  /// dati della persona. Lei sceglie: lo firma col dito nel portale e il PDF
+  /// firmato lo facciamo noi, oppure scarica il PDF, lo firma a mano e lo
+  /// ricarica.
+  FIRMA
+}
+
+/// Come è stato firmato un documento.
+enum ModoFirma {
+  DITO
+  CARTA
+}
+
+enum StatoPratica {
+  /// Mandata: la persona la vede nel riquadro d'oro, da accettare.
+  INVIATA
+  /// Accettata: la sta compilando, un passo alla volta.
+  ACCETTATA
+  /// Tutto fatto: dati, letture, documenti, pagamento. È in squadra.
+  COMPLETATA
+  /// Rifiutata da chi la riceve (o tolta da chi gestisce).
+  RIFIUTATA
+}
+
+/// Un modello di iscrizione: «Iscrizione nuovi», «Reiscrizione tesserati»,
+/// «Reiscrizione soci»… Dice quali dati chiedere, cosa far leggere, cosa far
+/// firmare, quanto si paga e a chi inoltrare i documenti firmati.
+model ModelloIscrizione {
+  id          String         @id @default(cuid())
+  nome        String
+  descrizione String?
+  /// Per chi è nuovo (ISCRIZIONE) o per chi c'era già (REISCRIZIONE): decide
+  /// a quale elenco si propone.
+  tipo        TipoIscrizione @default(REISCRIZIONE)
+  attivo      Boolean        @default(true)
+  ordine      Int            @default(0)
+  /// I dati personali da chiedere: { telefono: "obbligatorio", allergie:
+  /// "facoltativo" }. Un dato che non c'è non si mostra.
+  campi       Json           @default("{}")
+  /// La quota: vuota o zero, niente da pagare.
+  quota       Decimal?       @db.Decimal(10, 2)
+  quotaNome   String?
+  /// Dove finiscono i documenti segnati «da inoltrare», quando ci sono tutti.
+  inoltroA       String?
+  inoltroCc      String?
+  inoltroCcn     String?
+  inoltroOggetto String?
+  inoltroTesto   String?
+  creatoIl     DateTime      @default(now())
+  aggiornatoIl DateTime      @updatedAt
+
+  passi    PassoIscrizione[]
+  pratiche PraticaIscrizione[]
+
+  @@index([attivo, ordine])
+}
+
+/// Un passo di un modello: un testo da accettare, uno da firmare, un PDF.
+model PassoIscrizione {
+  id           String              @id @default(cuid())
+  modelloId    String
+  modello      ModelloIscrizione   @relation(fields: [modelloId], references: [id], onDelete: Cascade)
+  ordine       Int                 @default(0)
+  tipo         TipoPassoIscrizione
+  titolo       String
+  /// Markdown, con i segnaposto ({nome}, {anno}…) per FIRMA.
+  testo        String              @default("")
+  /// LETTURA: il «sì» è obbligatorio. Facoltativo: va bene anche «no», ma
+  /// una risposta ci vuole. FIRMA: si può saltare se falso.
+  obbligatorio Boolean             @default(true)
+  /// Il documento firmato va nella mail di inoltro.
+  inoltra      Boolean             @default(false)
+  /// FIRMA da un PDF con i campi (il modulo della federazione) invece che dal
+  /// testo: il PDF caricato, e quale dato va in quale campo.
+  pdfPath      String?
+  pdfNome      String?
+  mappaCampi   Json                @default("{}")
+
+  risposte RispostaPasso[]
+
+  @@index([modelloId, ordine])
+}
+
+/// La pratica di una persona per un anno: nasce quando chi gestisce la manda,
+/// si chiude da sola quando è tutto fatto.
+model PraticaIscrizione {
+  id            String            @id @default(cuid())
+  modelloId     String
+  modello       ModelloIscrizione @relation(fields: [modelloId], references: [id], onDelete: Restrict)
+  userId        String
+  user          User              @relation("PraticaUtente", fields: [userId], references: [id], onDelete: Cascade)
+  stagioneId    String
+  stagione      Stagione          @relation(fields: [stagioneId], references: [id], onDelete: Cascade)
+  stato         StatoPratica      @default(INVIATA)
+  inviataIl     DateTime          @default(now())
+  inviataDaId   String?
+  accettataIl   DateTime?
+  /// Quando ha confermato i dati personali.
+  datiIl        DateTime?
+  completataIl  DateTime?
+  rifiutataIl   DateTime?
+  motivoRifiuto String?
+  paymentId     String?           @unique
+  payment       Payment?          @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  inoltrataIl   DateTime?
+  erroreInoltro String?
+
+  risposte RispostaPasso[]
+
+  @@unique([userId, stagioneId])
+  @@index([stagioneId, stato])
+}
+
+/// Com'è andato un passo: accettato (o no), firmato, caricato.
+model RispostaPasso {
+  praticaId    String
+  pratica      PraticaIscrizione @relation(fields: [praticaId], references: [id], onDelete: Cascade)
+  passoId      String
+  passo        PassoIscrizione   @relation(fields: [passoId], references: [id], onDelete: Cascade)
+  accettato    Boolean?
+  /// FIRMA: col dito o su carta, e il PDF firmato.
+  modo         ModoFirma?
+  filePath     String?
+  fileNome     String?
+  fileTipo     String?
+  fattoIl      DateTime          @default(now())
+
+  @@id([praticaId, passoId])
+  @@index([passoId])
 }
 
 // ------------------------------------------------------------------ sondaggi

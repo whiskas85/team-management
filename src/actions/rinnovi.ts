@@ -1,0 +1,557 @@
+'use server';
+
+import { randomUUID } from 'crypto';
+import path from 'path';
+import { mkdir, readFile, writeFile } from 'fs/promises';
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import type { Prisma } from '@prisma/client';
+import { prisma } from '@/lib/db';
+import { requireUser } from '@/lib/auth';
+import { puo } from '@/lib/permessi';
+import { avvisa } from '@/lib/push';
+import { bool, data, enumVal, num, str, strOpt, type StatoForm } from '@/lib/form';
+import { UPLOAD_DIR, percorsoAssoluto, salvaAllegato, type RegoleFile } from '@/lib/storage';
+import {
+  CAMPI_DATI,
+  CAMPI_DI_SERIE,
+  campiDi,
+  includePratica,
+  stagioneIscrizioni,
+  verificaPratica,
+  type RegolaCampo,
+} from '@/lib/rinnovi';
+import { campiDelPdf, markdownDaDocx } from '@/lib/rinnovi-pdf';
+import { pdfDelPasso } from '@/lib/rinnovi-documento';
+
+const GESTIONE = 'nuovi.iscrizioni' as const;
+
+const aggiorna = () => {
+  revalidatePath('/admin/rinnovi');
+  revalidatePath('/dashboard');
+};
+
+async function gestore() {
+  const me = await requireUser();
+  return puo(me, GESTIONE) ? me : null;
+}
+
+// ------------------------------------------------------------------ anno
+
+/** L'anno delle iscrizioni: una stagione che c'è, o una nuova creata qui. */
+export async function impostaAnnoIscrizioni(_p: StatoForm, fd: FormData): Promise<StatoForm> {
+  if (!(await gestore())) return { errore: 'L’anno lo sceglie chi gestisce le iscrizioni.' };
+  let stagioneId = str(fd, 'stagioneId');
+  if (stagioneId === 'nuova') {
+    const nome = str(fd, 'nome');
+    const inizio = data(fd, 'inizio');
+    const fine = data(fd, 'fine');
+    if (!nome || !inizio || !fine)
+      return { errore: 'Per un anno nuovo servono nome, inizio e fine.' };
+    if (fine <= inizio) return { errore: 'La fine viene dopo l’inizio.' };
+    if (await prisma.stagione.findUnique({ where: { nome } }))
+      return { errore: `C’è già una stagione «${nome}»: sceglila dall’elenco.` };
+    stagioneId = (await prisma.stagione.create({ data: { nome, inizio, fine } })).id;
+  }
+  if (!(await prisma.stagione.findUnique({ where: { id: stagioneId } })))
+    return { errore: 'Scegli l’anno.' };
+  await prisma.impostazioni.upsert({
+    where: { id: 'app' },
+    create: { stagioneIscrizioniId: stagioneId },
+    update: { stagioneIscrizioniId: stagioneId },
+  });
+  aggiorna();
+  revalidatePath('/admin/stagioni');
+  return { ok: 'Anno delle iscrizioni impostato.' };
+}
+
+// ------------------------------------------------------------------ modelli
+
+export async function salvaModello(_p: StatoForm, fd: FormData): Promise<StatoForm> {
+  if (!(await gestore())) return { errore: 'I modelli li prepara chi gestisce le iscrizioni.' };
+  const id = str(fd, 'id');
+  const nome = str(fd, 'nome');
+  if (!nome) return { errore: 'Dai un nome al modello (es. «Reiscrizione tesserati»).' };
+  const campi: Record<string, RegolaCampo> = {};
+  for (const c of CAMPI_DATI) {
+    const v = str(fd, `campo_${c.chiave}`);
+    if (v === 'obbligatorio' || v === 'facoltativo') campi[c.chiave] = v;
+  }
+  // un modello nuovo parte coi dati del tesseramento: poi si tolgono
+  if (!id && Object.keys(campi).length === 0) Object.assign(campi, CAMPI_DI_SERIE);
+  const quota = num(fd, 'quota');
+  if (quota != null && quota < 0) return { errore: 'La quota non può essere negativa.' };
+  const valori = {
+    nome,
+    descrizione: strOpt(fd, 'descrizione'),
+    tipo: enumVal(fd, 'tipo', ['ISCRIZIONE', 'REISCRIZIONE'] as const, 'REISCRIZIONE'),
+    attivo: id ? bool(fd, 'attivo') : true,
+    campi: campi as Prisma.InputJsonValue,
+    quota,
+    quotaNome: strOpt(fd, 'quotaNome'),
+    inoltroA: strOpt(fd, 'inoltroA'),
+    inoltroCc: strOpt(fd, 'inoltroCc'),
+    inoltroCcn: strOpt(fd, 'inoltroCcn'),
+    inoltroOggetto: strOpt(fd, 'inoltroOggetto'),
+    inoltroTesto: strOpt(fd, 'inoltroTesto'),
+  };
+  const email = /^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/;
+  for (const k of ['inoltroA', 'inoltroCc', 'inoltroCcn'] as const) {
+    const v = valori[k];
+    if (v && v.split(/[,;]/).some((x) => x.trim() && !email.test(x.trim())))
+      return {
+        errore: `Controlla gli indirizzi in «${k === 'inoltroA' ? 'A' : k === 'inoltroCc' ? 'Cc' : 'Ccn'}».`,
+      };
+  }
+  if (id) {
+    await prisma.modelloIscrizione.update({ where: { id }, data: valori });
+    aggiorna();
+    return { ok: 'Modello salvato.' };
+  }
+  const ultimo = await prisma.modelloIscrizione.aggregate({ _max: { ordine: true } });
+  const m = await prisma.modelloIscrizione.create({
+    data: { ...valori, ordine: (ultimo._max.ordine ?? -1) + 1 },
+  });
+  aggiorna();
+  redirect(`/admin/rinnovi/modelli/${m.id}`);
+}
+
+export async function eliminaModello(_p: StatoForm, fd: FormData): Promise<StatoForm> {
+  if (!(await gestore())) return { errore: 'Non hai i permessi.' };
+  const id = str(fd, 'id');
+  const usato = await prisma.praticaIscrizione.count({ where: { modelloId: id } });
+  if (usato > 0) {
+    await prisma.modelloIscrizione.update({ where: { id }, data: { attivo: false } });
+    aggiorna();
+    return { ok: 'Il modello ha già delle pratiche: l’ho disattivato invece di cancellarlo.' };
+  }
+  await prisma.modelloIscrizione.delete({ where: { id } });
+  aggiorna();
+  redirect('/admin/rinnovi?scheda=modelli');
+}
+
+// ------------------------------------------------------------------ passi
+
+const REGOLE_PDF: RegoleFile = {
+  estensioni: ['.pdf'],
+  tipoDa: () => 'application/pdf',
+  spiegazione: 'Serve un PDF.',
+};
+
+export async function salvaPasso(_p: StatoForm, fd: FormData): Promise<StatoForm> {
+  if (!(await gestore())) return { errore: 'Non hai i permessi.' };
+  const id = str(fd, 'id');
+  const modelloId = str(fd, 'modelloId');
+  const titolo = str(fd, 'titolo');
+  if (!titolo) return { errore: 'Dai un titolo al passo (es. «Liberatoria foto»).' };
+  const tipo = enumVal(fd, 'tipo', ['LETTURA', 'FIRMA'] as const, 'LETTURA');
+  const testo = str(fd, 'testo');
+
+  const prima = id ? await prisma.passoIscrizione.findUnique({ where: { id } }) : null;
+  let pdf: { pdfPath: string | null; pdfNome: string | null } | null = null;
+  const file = fd.get('pdf');
+  if (file instanceof File && file.size > 0) {
+    try {
+      // il PDF di un modulo non si alleggerisce: i campi devono restare quelli
+      const buffer = Buffer.from(await file.arrayBuffer());
+      if (!buffer.subarray(0, 5).toString().startsWith('%PDF')) return { errore: 'Serve un PDF.' };
+      const dir = path.join(UPLOAD_DIR, 'rinnovi', 'modelli');
+      await mkdir(dir, { recursive: true });
+      const rel = path.posix.join('rinnovi', 'modelli', `${randomUUID()}.pdf`);
+      await writeFile(percorsoAssoluto(rel), buffer);
+      pdf = { pdfPath: rel, pdfNome: file.name.slice(0, 200) };
+    } catch (e) {
+      return { errore: (e as Error).message };
+    }
+  } else if (bool(fd, 'togliPdf')) pdf = { pdfPath: null, pdfNome: null };
+
+  if (tipo === 'LETTURA' && !testo) return { errore: 'Scrivi il testo da leggere.' };
+  if (tipo === 'FIRMA' && !testo && !(pdf?.pdfPath ?? prima?.pdfPath))
+    return { errore: 'Per un documento da firmare serve il testo o un PDF con i campi.' };
+
+  // l'abbinamento campo del PDF → dato: «mappa_<campo>»
+  const mappa: Record<string, string> = {};
+  for (const [k, v] of fd.entries()) {
+    if (k.startsWith('mappa_') && typeof v === 'string' && v) mappa[k.slice(6)] = v;
+  }
+
+  const valori = {
+    tipo,
+    titolo,
+    testo,
+    obbligatorio: bool(fd, 'obbligatorio'),
+    inoltra: tipo === 'FIRMA' && bool(fd, 'inoltra'),
+    mappaCampi: mappa as Prisma.InputJsonValue,
+    ...(pdf ?? {}),
+  };
+  if (id) await prisma.passoIscrizione.update({ where: { id }, data: valori });
+  else {
+    const ultimo = await prisma.passoIscrizione.aggregate({
+      where: { modelloId },
+      _max: { ordine: true },
+    });
+    await prisma.passoIscrizione.create({
+      data: { ...valori, modelloId, ordine: (ultimo._max.ordine ?? -1) + 1 },
+    });
+  }
+  aggiorna();
+  revalidatePath(`/admin/rinnovi/modelli/${modelloId}`);
+  return { ok: pdf?.pdfPath ? 'Salvato: ora abbina i campi del PDF ai dati.' : 'Passo salvato.' };
+}
+
+export async function eliminaPasso(_p: StatoForm, fd: FormData): Promise<StatoForm> {
+  if (!(await gestore())) return { errore: 'Non hai i permessi.' };
+  const p = await prisma.passoIscrizione.delete({ where: { id: str(fd, 'id') } });
+  revalidatePath(`/admin/rinnovi/modelli/${p.modelloId}`);
+  return { ok: 'Passo tolto.' };
+}
+
+export async function riordinaPassi(_p: StatoForm, fd: FormData): Promise<StatoForm> {
+  if (!(await gestore())) return { errore: 'Non hai i permessi.' };
+  const ids = str(fd, 'ids').split(',').filter(Boolean);
+  await prisma.$transaction(
+    ids.map((id, i) => prisma.passoIscrizione.update({ where: { id }, data: { ordine: i } })),
+  );
+  revalidatePath(`/admin/rinnovi/modelli/${str(fd, 'id')}`);
+  return {};
+}
+
+/** Il testo di un .docx, in Markdown: la base da cui fare il documento. */
+export async function leggiDocx(fd: FormData): Promise<{ testo?: string; errore?: string }> {
+  if (!(await gestore())) return { errore: 'Non hai i permessi.' };
+  const file = fd.get('docx');
+  if (!(file instanceof File) || !file.size) return { errore: 'Scegli un file .docx.' };
+  if (file.size > 10 * 1024 * 1024) return { errore: 'File troppo grande.' };
+  try {
+    return { testo: await markdownDaDocx(Buffer.from(await file.arrayBuffer())) };
+  } catch (e) {
+    return { errore: (e as Error).message || 'Non riesco a leggere il file.' };
+  }
+}
+
+/** I campi del PDF di un passo, per abbinarli. */
+export async function campiPdfPasso(passoId: string): Promise<string[]> {
+  if (!(await gestore())) return [];
+  const p = await prisma.passoIscrizione.findUnique({ where: { id: passoId } });
+  if (!p?.pdfPath) return [];
+  return campiDelPdf(await readFile(percorsoAssoluto(p.pdfPath))).catch(() => []);
+}
+
+// ------------------------------------------------------------------ invio
+
+/** Manda le pratiche: chi è spuntato, ognuno col modello del suo gruppo. */
+export async function inviaPratiche(_p: StatoForm, fd: FormData): Promise<StatoForm> {
+  const me = await gestore();
+  if (!me) return { errore: 'Le iscrizioni le manda chi le gestisce.' };
+  const stagione = await stagioneIscrizioni();
+  const gruppi = [
+    { modelloId: str(fd, 'modelloSquadra'), persone: fd.getAll('squadra').map(String) },
+    { modelloId: str(fd, 'modelloNuovi'), persone: fd.getAll('nuovi').map(String) },
+  ].filter((g) => g.persone.length > 0);
+  if (gruppi.length === 0) return { errore: 'Spunta almeno una persona.' };
+  for (const g of gruppi)
+    if (
+      !g.modelloId ||
+      !(await prisma.modelloIscrizione.findFirst({ where: { id: g.modelloId, attivo: true } }))
+    )
+      return { errore: 'Scegli il modello per ogni gruppo con persone spuntate.' };
+
+  const gia = new Set(
+    (
+      await prisma.praticaIscrizione.findMany({
+        where: { stagioneId: stagione.id },
+        select: { userId: true },
+      })
+    ).map((p) => p.userId),
+  );
+  let mandate = 0;
+  const avvisati: string[] = [];
+  for (const g of gruppi) {
+    for (const userId of g.persone) {
+      if (gia.has(userId)) continue;
+      gia.add(userId);
+      await prisma.praticaIscrizione.create({
+        data: { modelloId: g.modelloId, userId, stagioneId: stagione.id, inviataDaId: me.id },
+      });
+      mandate++;
+      avvisati.push(userId);
+    }
+  }
+  await avvisa(avvisati, {
+    titolo: `Iscrizione ${stagione.nome}`,
+    testo: 'È arrivata la tua iscrizione: aprila per accettarla e completarla.',
+    url: '/dashboard',
+    tag: 'iscrizione',
+  }).catch(() => null);
+  aggiorna();
+  return {
+    ok:
+      mandate === 0
+        ? 'Avevano già tutti una pratica per quest’anno.'
+        : `${mandate} ${mandate === 1 ? 'pratica mandata' : 'pratiche mandate'} per il ${stagione.nome}.`,
+  };
+}
+
+/** Chi gestisce toglie una pratica non completata (mandata per sbaglio). */
+export async function togliPratica(_p: StatoForm, fd: FormData): Promise<StatoForm> {
+  if (!(await gestore())) return { errore: 'Non hai i permessi.' };
+  const pr = await prisma.praticaIscrizione.findUnique({
+    where: { id: str(fd, 'id') },
+    include: { payment: true },
+  });
+  if (!pr) return { errore: 'Pratica non trovata.' };
+  if (pr.stato === 'COMPLETATA') return { errore: 'È completata: la persona è già in squadra.' };
+  await prisma.$transaction(async (tx) => {
+    if (pr.payment && pr.payment.status === 'DA_PAGARE' && Number(pr.payment.pagato) === 0)
+      await tx.payment.delete({ where: { id: pr.payment.id } });
+    await tx.praticaIscrizione.delete({ where: { id: pr.id } });
+  });
+  aggiorna();
+  return { ok: 'Pratica tolta.' };
+}
+
+// ------------------------------------------------------------------ operatore
+
+async function miaPratica(id: string) {
+  const me = await requireUser();
+  const pr = await prisma.praticaIscrizione.findUnique({ where: { id }, include: includePratica });
+  if (!pr || pr.userId !== me.id) return { me, pr: null };
+  return { me, pr };
+}
+
+/** Accetto: la pratica si apre, e nasce la quota da pagare. */
+export async function accettaPratica(_p: StatoForm, fd: FormData): Promise<StatoForm> {
+  const { me, pr } = await miaPratica(str(fd, 'id'));
+  if (!pr) return { errore: 'Pratica non trovata.' };
+  if (pr.stato !== 'INVIATA' && pr.stato !== 'RIFIUTATA') return { errore: 'L’hai già accettata.' };
+  const quota = pr.modello.quota ? Number(pr.modello.quota) : 0;
+  await prisma.$transaction(async (tx) => {
+    let paymentId = pr.paymentId;
+    if (quota > 0 && !paymentId) {
+      const pag = await tx.payment.create({
+        data: {
+          userId: me.id,
+          tipo: 'ISCRIZIONE',
+          descrizione: `${pr.modello.quotaNome || pr.modello.nome} · ${pr.stagione.nome}`,
+          importo: quota,
+          status: 'DA_PAGARE',
+          recordedById: pr.inviataDaId,
+        },
+      });
+      paymentId = pag.id;
+    }
+    await tx.praticaIscrizione.update({
+      where: { id: pr.id },
+      data: {
+        stato: 'ACCETTATA',
+        accettataIl: new Date(),
+        rifiutataIl: null,
+        motivoRifiuto: null,
+        paymentId,
+      },
+    });
+  });
+  aggiorna();
+  redirect(`/iscrizione/${pr.id}`);
+}
+
+/** Rifiuto: la pratica si chiude, e la quota non pagata sparisce. */
+export async function rifiutaPratica(_p: StatoForm, fd: FormData): Promise<StatoForm> {
+  const { pr } = await miaPratica(str(fd, 'id'));
+  if (!pr) return { errore: 'Pratica non trovata.' };
+  if (pr.stato === 'COMPLETATA') return { errore: 'È già completata.' };
+  await prisma.$transaction(async (tx) => {
+    if (pr.payment && pr.payment.status === 'DA_PAGARE' && Number(pr.payment.pagato) === 0) {
+      await tx.praticaIscrizione.update({ where: { id: pr.id }, data: { paymentId: null } });
+      await tx.payment.delete({ where: { id: pr.payment.id } });
+    }
+    await tx.praticaIscrizione.update({
+      where: { id: pr.id },
+      data: { stato: 'RIFIUTATA', rifiutataIl: new Date(), motivoRifiuto: strOpt(fd, 'motivo') },
+    });
+  });
+  aggiorna();
+  redirect('/dashboard');
+}
+
+/** I dati personali: quelli che il modello chiede, obbligatori dove deve. */
+export async function salvaDatiPratica(_p: StatoForm, fd: FormData): Promise<StatoForm> {
+  const { me, pr } = await miaPratica(str(fd, 'id'));
+  if (!pr || pr.stato !== 'ACCETTATA') return { errore: 'Pratica non trovata.' };
+  const campi = campiDi(pr.modello.campi);
+  const dati: Record<string, string | Date | null> = {};
+  for (const c of CAMPI_DATI) {
+    const regola = campi[c.chiave];
+    if (!regola) continue;
+    const v = str(fd, c.chiave);
+    if (regola === 'obbligatorio' && !v) return { errore: `Manca: ${c.etichetta}.` };
+    if (c.tipo === 'data') dati[c.chiave] = v ? data(fd, c.chiave) : null;
+    else if (c.tipo === 'cf') {
+      if (v && !/^[A-Z0-9]{16}$/i.test(v)) return { errore: 'Il codice fiscale ha 16 caratteri.' };
+      dati[c.chiave] = v ? v.toUpperCase() : null;
+    } else if (c.tipo === 'prov') dati[c.chiave] = v ? v.toUpperCase().slice(0, 2) : null;
+    else dati[c.chiave] = v || null;
+  }
+  if (campi.nome && !dati.nome) delete dati.nome;
+  if (campi.cognome && !dati.cognome) delete dati.cognome;
+  await prisma.$transaction([
+    prisma.user.update({ where: { id: me.id }, data: dati }),
+    prisma.praticaIscrizione.update({ where: { id: pr.id }, data: { datiIl: new Date() } }),
+  ]);
+  await verificaPratica(pr.id);
+  aggiorna();
+  return { ok: 'Dati salvati.' };
+}
+
+/** Una lettura: «sì» (accetto) o «no» (solo dove è facoltativo). */
+export async function rispondiLettura(_p: StatoForm, fd: FormData): Promise<StatoForm> {
+  const { pr } = await miaPratica(str(fd, 'id'));
+  if (!pr || pr.stato !== 'ACCETTATA') return { errore: 'Pratica non trovata.' };
+  const passo = pr.modello.passi.find((p) => p.id === str(fd, 'passoId'));
+  if (!passo) return { errore: 'Passo non trovato.' };
+  const accettato = str(fd, 'accetto') === '1';
+  if (!accettato && passo.obbligatorio) return { errore: 'Questo va accettato per iscriversi.' };
+  await prisma.rispostaPasso.upsert({
+    where: { praticaId_passoId: { praticaId: pr.id, passoId: passo.id } },
+    create: { praticaId: pr.id, passoId: passo.id, accettato },
+    update: { accettato, fattoIl: new Date() },
+  });
+  await verificaPratica(pr.id);
+  aggiorna();
+  return {};
+}
+
+async function salvaPdf(bytes: Uint8Array) {
+  const dir = path.join(UPLOAD_DIR, 'rinnovi', 'firmati');
+  await mkdir(dir, { recursive: true });
+  const rel = path.posix.join('rinnovi', 'firmati', `${randomUUID()}.pdf`);
+  await writeFile(percorsoAssoluto(rel), bytes);
+  return rel;
+}
+
+/** Firma col dito: il PDF firmato lo facciamo noi. */
+export async function firmaColDito(
+  praticaId: string,
+  passoId: string,
+  png: string,
+): Promise<{ ok?: string; errore?: string }> {
+  const { pr } = await miaPratica(praticaId);
+  if (!pr || pr.stato !== 'ACCETTATA') return { errore: 'Pratica non trovata.' };
+  const passo = pr.modello.passi.find((p) => p.id === passoId && p.tipo === 'FIRMA');
+  if (!passo) return { errore: 'Documento non trovato.' };
+  if (!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(png) || png.length > 2_000_000)
+    return { errore: 'Firma non valida: riprova.' };
+  const bytes = await pdfDelPasso(pr, passo, { png, quando: new Date() });
+  const rel = await salvaPdf(bytes);
+  await prisma.rispostaPasso.upsert({
+    where: { praticaId_passoId: { praticaId: pr.id, passoId } },
+    create: {
+      praticaId: pr.id,
+      passoId,
+      modo: 'DITO',
+      filePath: rel,
+      fileNome: `${passo.titolo}.pdf`,
+      fileTipo: 'application/pdf',
+      accettato: true,
+    },
+    update: {
+      modo: 'DITO',
+      filePath: rel,
+      fileNome: `${passo.titolo}.pdf`,
+      fileTipo: 'application/pdf',
+      accettato: true,
+      fattoIl: new Date(),
+    },
+  });
+  await verificaPratica(pr.id);
+  aggiorna();
+  return { ok: 'Firmato.' };
+}
+
+const REGOLE_FIRMATO: RegoleFile = {
+  estensioni: ['.pdf', '.jpg', '.jpeg', '.png', '.webp'],
+  tipoDa: (e) =>
+    e === '.pdf'
+      ? 'application/pdf'
+      : e === '.png'
+        ? 'image/png'
+        : e === '.webp'
+          ? 'image/webp'
+          : 'image/jpeg',
+  estensioneDa: (t) =>
+    t === 'application/pdf'
+      ? '.pdf'
+      : t === 'image/png'
+        ? '.png'
+        : t.startsWith('image/')
+          ? '.jpg'
+          : null,
+  maxBytes: 15 * 1024 * 1024,
+  spiegazione: 'Carica il documento firmato come PDF o foto (JPG, PNG).',
+};
+
+/** Firmato a mano: si carica il PDF o la foto. */
+export async function caricaFirmato(_p: StatoForm, fd: FormData): Promise<StatoForm> {
+  const { pr } = await miaPratica(str(fd, 'id'));
+  if (!pr || pr.stato !== 'ACCETTATA') return { errore: 'Pratica non trovata.' };
+  const passoId = str(fd, 'passoId');
+  const passo = pr.modello.passi.find((p) => p.id === passoId && p.tipo === 'FIRMA');
+  if (!passo) return { errore: 'Documento non trovato.' };
+  const file = fd.get('file');
+  if (!(file instanceof File) || !file.size) return { errore: 'Scegli il file firmato.' };
+  let salvato;
+  try {
+    salvato = await salvaAllegato(file, 'rinnovi/firmati', REGOLE_FIRMATO);
+  } catch (e) {
+    return { errore: (e as Error).message };
+  }
+  const dati = {
+    modo: 'CARTA' as const,
+    filePath: salvato.filePath,
+    fileNome: salvato.fileName,
+    fileTipo: salvato.mimeType,
+    accettato: true,
+  };
+  await prisma.rispostaPasso.upsert({
+    where: { praticaId_passoId: { praticaId: pr.id, passoId } },
+    create: { praticaId: pr.id, passoId, ...dati },
+    update: { ...dati, fattoIl: new Date() },
+  });
+  await verificaPratica(pr.id);
+  aggiorna();
+  return { ok: 'Caricato.' };
+}
+
+/** Un documento facoltativo che non si vuole firmare. */
+export async function saltaFirma(_p: StatoForm, fd: FormData): Promise<StatoForm> {
+  const { pr } = await miaPratica(str(fd, 'id'));
+  if (!pr || pr.stato !== 'ACCETTATA') return { errore: 'Pratica non trovata.' };
+  const passo = pr.modello.passi.find((p) => p.id === str(fd, 'passoId'));
+  if (!passo || passo.obbligatorio) return { errore: 'Questo documento va firmato.' };
+  await prisma.rispostaPasso.upsert({
+    where: { praticaId_passoId: { praticaId: pr.id, passoId: passo.id } },
+    create: { praticaId: pr.id, passoId: passo.id, accettato: false },
+    update: {
+      accettato: false,
+      filePath: null,
+      fileNome: null,
+      fileTipo: null,
+      modo: null,
+      fattoIl: new Date(),
+    },
+  });
+  await verificaPratica(pr.id);
+  aggiorna();
+  return {};
+}
+
+/** Rifare un documento: si toglie la firma e si ricomincia da quel passo. */
+export async function rifaiFirma(_p: StatoForm, fd: FormData): Promise<StatoForm> {
+  const { pr } = await miaPratica(str(fd, 'id'));
+  if (!pr || pr.stato !== 'ACCETTATA') return { errore: 'Pratica non trovata.' };
+  await prisma.rispostaPasso.deleteMany({
+    where: { praticaId: pr.id, passoId: str(fd, 'passoId') },
+  });
+  aggiorna();
+  return {};
+}

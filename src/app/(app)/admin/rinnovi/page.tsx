@@ -1,0 +1,505 @@
+import Link from 'next/link';
+import { requirePermesso } from '@/lib/auth';
+import { prisma } from '@/lib/db';
+import { fmtDate, fmtEuro, inputDate, nomeCompleto } from '@/lib/format';
+import {
+  ETICHETTA_TAPPA,
+  avanzamento,
+  includePratica,
+  stagioneIscrizioni,
+  verificaPratica,
+} from '@/lib/rinnovi';
+import { Badge, Campo, Intestazione, Vuoto } from '@/components/ui';
+import { BottoneModale } from '@/components/Modale';
+import { FormAzione } from '@/components/Form';
+import { Invia } from '@/components/Bottone';
+import { AzioneBottone } from '@/components/AzioneBottone';
+import { PiedeFinestra } from '@/components/PiedeFinestra';
+import { InvioPratiche, type Candidato } from '@/components/InvioPratiche';
+import { SceltaAnno } from '@/components/SceltaAnno';
+import { impostaAnnoIscrizioni, salvaModello, togliPratica } from '@/actions/rinnovi';
+
+export const dynamic = 'force-dynamic';
+
+const SCHEDE = [
+  { chiave: 'invia', titolo: 'Invia' },
+  { chiave: 'corso', titolo: 'In corso' },
+  { chiave: 'completate', titolo: 'Completate' },
+  { chiave: 'modelli', titolo: 'Modelli' },
+] as const;
+type Scheda = (typeof SCHEDE)[number]['chiave'];
+
+/**
+ * Rinnovi e iscrizioni: tutto in una pagina, per chi li gestisce.
+ *
+ * In cima l'anno a cui si riferiscono (si sceglie una volta, vale per tutti).
+ * Poi le schede: **Invia** (la squadra già spuntata, i nuovi da scegliere,
+ * ordinati per giocate), **In corso** (a che punto è ognuno, con la barra),
+ * **Completate** (chi ha finito: è in squadra), **Modelli** (iscrizione
+ * nuovi, reiscrizione tesserati… con dati, letture, firme, quota, inoltro).
+ */
+export default async function RinnoviPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ scheda?: string }>;
+}) {
+  await requirePermesso('nuovi.iscrizioni');
+  const sp = await searchParams;
+  const stagione = await stagioneIscrizioni();
+  const [stagioni, modelli, pratiche0] = await Promise.all([
+    prisma.stagione.findMany({
+      orderBy: { inizio: 'desc' },
+      select: { id: true, nome: true, chiusa: true },
+    }),
+    prisma.modelloIscrizione.findMany({
+      orderBy: [{ attivo: 'desc' }, { ordine: 'asc' }],
+      include: { _count: { select: { passi: true, pratiche: true } } },
+    }),
+    prisma.praticaIscrizione.findMany({
+      where: { stagioneId: stagione.id },
+      include: {
+        ...includePratica,
+        user: { select: { id: true, nome: true, cognome: true, callsign: true } },
+      },
+    }),
+  ]);
+
+  // le pratiche che hanno tutto ma aspettavano la cassa: si chiudono adesso
+  let pratiche = pratiche0;
+  const daChiudere = pratiche.filter((p) => avanzamento(p).completabile);
+  if (daChiudere.length) {
+    for (const p of daChiudere) await verificaPratica(p.id);
+    pratiche = await prisma.praticaIscrizione.findMany({
+      where: { stagioneId: stagione.id },
+      include: {
+        ...includePratica,
+        user: { select: { id: true, nome: true, cognome: true, callsign: true } },
+      },
+    });
+  }
+
+  const conStato = pratiche.map((p) => ({ p, a: avanzamento(p) }));
+  const inCorso = conStato
+    .filter(({ p }) => p.stato === 'INVIATA' || p.stato === 'ACCETTATA')
+    .sort(
+      (x, y) => y.a.percento - x.a.percento || x.p.user.cognome.localeCompare(y.p.user.cognome),
+    );
+  const completate = conStato
+    .filter(({ p }) => p.stato === 'COMPLETATA')
+    .sort((x, y) => (y.p.completataIl?.getTime() ?? 0) - (x.p.completataIl?.getTime() ?? 0));
+  const rifiutate = conStato.filter(({ p }) => p.stato === 'RIFIUTATA');
+
+  const scheda: Scheda = SCHEDE.some((s) => s.chiave === sp.scheda)
+    ? (sp.scheda as Scheda)
+    : modelli.length === 0
+      ? 'modelli'
+      : 'invia';
+
+  return (
+    <>
+      <Intestazione
+        titolo="Rinnovi e iscrizioni"
+        sottotitolo={`Anno ${stagione.nome} · ${inCorso.length} in corso · ${completate.length} completate`}
+        azioni={
+          <BottoneModale
+            etichetta="Cambia anno"
+            icona="calendario"
+            titolo="L’anno delle iscrizioni"
+            className="btn-ghost btn-sm"
+          >
+            <FormAzione azione={impostaAnnoIscrizioni}>
+              <p className="text-xs text-muted">
+                Tutte le iscrizioni e i rinnovi che mandi valgono per questo anno: chi completa
+                entra in squadra lì.
+              </p>
+              <SceltaAnno
+                stagioni={stagioni.map((s) => ({
+                  id: s.id,
+                  nome: s.nome + (s.chiusa ? ' (chiusa)' : ''),
+                }))}
+                attuale={stagione.id}
+                proposta={proponiAnno(stagione.nome)}
+                inizio={inputDate(new Date(stagione.fine.getTime() + 86_400_000))}
+              />
+              <PiedeFinestra>
+                <Invia icona="salva">Salva</Invia>
+              </PiedeFinestra>
+            </FormAzione>
+          </BottoneModale>
+        }
+      />
+
+      <div
+        role="tablist"
+        className="-mx-1 mb-4 flex gap-1 overflow-x-auto border-b border-line px-1 [scrollbar-width:none]"
+      >
+        {SCHEDE.map((s) => (
+          <Link
+            key={s.chiave}
+            href={`/admin/rinnovi?scheda=${s.chiave}`}
+            role="tab"
+            aria-selected={s.chiave === scheda}
+            scroll={false}
+            className={`-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-2 text-sm ${
+              s.chiave === scheda
+                ? 'border-nvg font-medium text-nvg'
+                : 'border-transparent text-muted hover:text-ink'
+            }`}
+          >
+            {s.titolo}
+            {s.chiave === 'corso' && inCorso.length > 0 && (
+              <span className="num ml-1.5 text-xs text-warn">{inCorso.length}</span>
+            )}
+            {s.chiave === 'completate' && completate.length > 0 && (
+              <span className="num ml-1.5 text-xs text-muted">{completate.length}</span>
+            )}
+          </Link>
+        ))}
+      </div>
+
+      {scheda === 'invia' && (
+        <SchedaInvia
+          stagioneId={stagione.id}
+          anno={stagione.nome}
+          modelli={modelli.filter((m) => m.attivo)}
+          gia={new Set(pratiche.map((p) => p.userId))}
+        />
+      )}
+
+      {scheda === 'corso' && (
+        <div className="space-y-4">
+          <div className="card">
+            <p className="titolo-sezione">In corso</p>
+            <p className="mt-0.5 text-[11px] text-muted">
+              Ordinate per avanzamento: chi finisce passa nelle completate.
+            </p>
+            {inCorso.length === 0 ? (
+              <p className="mt-4 text-sm text-muted">Nessuna pratica in corso.</p>
+            ) : (
+              <ul className="mt-3 divide-y divide-line">
+                {inCorso.map(({ p, a }) => (
+                  <li key={p.id} className="py-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium">{nomeCompleto(p.user)}</p>
+                        <p className="text-[11px] text-muted">
+                          {p.modello.nome} · {ETICHETTA_TAPPA[a.tappa]}
+                          {a.dichiarato && ' · dice di aver pagato'}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="num text-xs text-muted">{a.percento}%</span>
+                        <AzioneBottone
+                          azione={togliPratica}
+                          valori={{ id: p.id }}
+                          conferma={`Togliere la pratica di ${p.user.nome}? Non la vedrà più.`}
+                          icona="elimina"
+                          className="btn-ghost btn-sm"
+                        >
+                          Togli
+                        </AzioneBottone>
+                      </div>
+                    </div>
+                    <Barra percento={a.percento} />
+                    <Dettagli p={p} a={a} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          {rifiutate.length > 0 && (
+            <div className="card">
+              <p className="titolo-sezione">Rifiutate</p>
+              <ul className="mt-2 divide-y divide-line">
+                {rifiutate.map(({ p }) => (
+                  <li
+                    key={p.id}
+                    className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
+                  >
+                    <span>
+                      {nomeCompleto(p.user)}
+                      <span className="block text-[11px] text-muted">
+                        {p.modello.nome} · il {fmtDate(p.rifiutataIl)}
+                        {p.motivoRifiuto && ` · «${p.motivoRifiuto}»`}
+                      </span>
+                    </span>
+                    <AzioneBottone
+                      azione={togliPratica}
+                      valori={{ id: p.id }}
+                      icona="elimina"
+                      className="btn-ghost btn-sm"
+                    >
+                      Togli
+                    </AzioneBottone>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+
+      {scheda === 'completate' && (
+        <div className="card">
+          <p className="titolo-sezione">Completate</p>
+          <p className="mt-0.5 text-[11px] text-muted">In squadra per il {stagione.nome}.</p>
+          {completate.length === 0 ? (
+            <p className="mt-4 text-sm text-muted">Ancora nessuna.</p>
+          ) : (
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-[11px] uppercase tracking-wide text-muted">
+                    <th className="py-2 pr-3 font-medium">Chi</th>
+                    <th className="py-2 pr-3 font-medium">Modello</th>
+                    <th className="py-2 pr-3 font-medium">Completata</th>
+                    <th className="py-2 pr-3 font-medium">Quota</th>
+                    <th className="py-2 font-medium">Documenti</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {completate.map(({ p, a }) => (
+                    <tr key={p.id}>
+                      <td className="py-2 pr-3">{nomeCompleto(p.user)}</td>
+                      <td className="py-2 pr-3 text-muted">{p.modello.nome}</td>
+                      <td className="num py-2 pr-3">{fmtDate(p.completataIl)}</td>
+                      <td className="num py-2 pr-3">{a.quota > 0 ? fmtEuro(a.quota) : '—'}</td>
+                      <td className="py-2">
+                        <Documenti p={p} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {scheda === 'modelli' && (
+        <div className="card">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="titolo-sezione">Modelli</p>
+              <p className="mt-0.5 text-[11px] text-muted">
+                {modelli.length === 0
+                  ? 'Prima di mandare le iscrizioni, prepara almeno un modello.'
+                  : `${modelli.filter((m) => m.attivo).length} attivi: iscrizione nuovi, reiscrizione tesserati…`}
+              </p>
+            </div>
+            <BottoneModale
+              etichetta="Nuovo modello"
+              icona="aggiungi"
+              titolo="Nuovo modello"
+              className="btn-primary btn-sm"
+            >
+              <FormAzione azione={salvaModello}>
+                <Campo label="Nome *">
+                  <input
+                    name="nome"
+                    required
+                    className="input"
+                    placeholder="es. Reiscrizione tesserati"
+                  />
+                </Campo>
+                <Campo label="Per chi">
+                  <select name="tipo" className="input" defaultValue="REISCRIZIONE">
+                    <option value="REISCRIZIONE">Chi è già in squadra (reiscrizione)</option>
+                    <option value="ISCRIZIONE">I nuovi (prima iscrizione)</option>
+                  </select>
+                </Campo>
+                <input type="hidden" name="campi_di_serie" value="1" />
+                <p className="text-xs text-muted">
+                  Poi aggiungi i dati da chiedere, i testi da accettare, i documenti da firmare, la
+                  quota e l’inoltro.
+                </p>
+                <PiedeFinestra>
+                  <Invia icona="salva">Crea</Invia>
+                </PiedeFinestra>
+              </FormAzione>
+            </BottoneModale>
+          </div>
+          {modelli.length === 0 ? (
+            <div className="mt-4">
+              <Vuoto testo="Nessun modello ancora." />
+            </div>
+          ) : (
+            <ul className="mt-3 divide-y divide-line">
+              {modelli.map((m) => (
+                <li key={m.id}>
+                  <Link
+                    href={`/admin/rinnovi/modelli/${m.id}`}
+                    className="flex items-center justify-between gap-3 py-3 hover:text-nvg"
+                  >
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium">{m.nome}</span>
+                      <span className="block text-[11px] text-muted">
+                        {m.tipo === 'ISCRIZIONE' ? 'Nuovi' : 'Squadra'} · {m._count.passi}{' '}
+                        {m._count.passi === 1 ? 'passo' : 'passi'}
+                        {m.quota && Number(m.quota) > 0
+                          ? ` · ${fmtEuro(Number(m.quota))}`
+                          : ' · senza quota'}
+                        {m._count.pratiche > 0 && ` · ${m._count.pratiche} pratiche`}
+                      </span>
+                    </span>
+                    {!m.attivo && <Badge>Disattivato</Badge>}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** «2026/2027» → «2027/2028»; «2026» → «2027». */
+function proponiAnno(nome: string) {
+  const m = nome.match(/^(\d{4})(?:\/(\d{4}))?$/);
+  if (!m) return '';
+  return m[2] ? `${Number(m[1]) + 1}/${Number(m[2]) + 1}` : String(Number(m[1]) + 1);
+}
+
+function Barra({ percento }: { percento: number }) {
+  return (
+    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface2" aria-hidden>
+      <div
+        className="h-full rounded-full bg-nvg transition-all"
+        style={{ width: `${percento}%` }}
+      />
+    </div>
+  );
+}
+
+function Dettagli({
+  p,
+  a,
+}: {
+  p: Parameters<typeof avanzamento>[0] & { id: string };
+  a: ReturnType<typeof avanzamento>;
+}) {
+  const voce = (fatto: boolean, testo: string) => (
+    <span className={fatto ? 'text-nvg' : 'text-muted'}>
+      {fatto ? '✓' : '○'} {testo}
+    </span>
+  );
+  return (
+    <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px]">
+      {voce(p.stato !== 'INVIATA', 'accettata')}
+      {voce(a.dati, 'dati')}
+      {a.letture.totale > 0 &&
+        voce(
+          a.letture.fatte === a.letture.totale,
+          `letture ${a.letture.fatte}/${a.letture.totale}`,
+        )}
+      {a.firme.totale > 0 &&
+        voce(a.firme.fatte === a.firme.totale, `documenti ${a.firme.fatte}/${a.firme.totale}`)}
+      {a.quota > 0 && voce(a.pagato, `quota ${fmtEuro(a.quota)}`)}
+      {p.inoltrataIl && <span className="text-muted">inoltrati il {fmtDate(p.inoltrataIl)}</span>}
+      {p.erroreInoltro && (
+        <span className="text-danger">inoltro non partito: {p.erroreInoltro}</span>
+      )}
+      <Documenti p={p} senzaTrattino />
+    </div>
+  );
+}
+
+function Documenti({
+  p,
+  senzaTrattino = false,
+}: {
+  p: Parameters<typeof avanzamento>[0] & { id: string };
+  senzaTrattino?: boolean;
+}) {
+  const firmati = p.modello.passi.filter(
+    (x) => x.tipo === 'FIRMA' && p.risposte.some((r) => r.passoId === x.id && r.filePath),
+  );
+  if (firmati.length === 0)
+    return senzaTrattino ? null : <span className="text-[11px] text-muted">—</span>;
+  return (
+    <span className="flex flex-wrap gap-2">
+      {firmati.map((x) => (
+        <a
+          key={x.id}
+          href={`/api/rinnovi/${p.id}/${x.id}?firmato=1`}
+          target="_blank"
+          className="text-[11px] text-nvg underline underline-offset-2"
+        >
+          {x.titolo}
+        </a>
+      ))}
+    </span>
+  );
+}
+
+// ------------------------------------------------------------------ invio
+
+async function SchedaInvia({
+  stagioneId,
+  anno,
+  modelli,
+  gia,
+}: {
+  stagioneId: string;
+  anno: string;
+  modelli: { id: string; nome: string; tipo: 'ISCRIZIONE' | 'REISCRIZIONE' }[];
+  gia: Set<string>;
+}) {
+  if (modelli.length === 0)
+    return (
+      <Vuoto
+        testo="Per mandare le iscrizioni serve almeno un modello attivo."
+        azione={
+          <Link href="/admin/rinnovi?scheda=modelli" className="btn-primary btn-sm">
+            Prepara un modello
+          </Link>
+        }
+      />
+    );
+  void stagioneId;
+  const persone = await prisma.user.findMany({
+    where: {
+      stato: {
+        in: ['SQUADRA', 'DA_RICONFERMARE', 'NUOVO', 'ATTESA_COMPILAZIONE', 'ATTESA_ACCETTAZIONE'],
+      },
+    },
+    select: { id: true, nome: true, cognome: true, callsign: true, stato: true, email: true },
+  });
+  // le giocate: le attività passate (non annullate) in cui c'era
+  const giocate = await prisma.eventRsvp.groupBy({
+    by: ['userId'],
+    where: {
+      status: 'PRESENTE',
+      userId: { in: persone.map((p) => p.id) },
+      event: { inizio: { lt: new Date() }, status: { not: 'ANNULLATA' } },
+    },
+    _count: { _all: true },
+  });
+  const quante = new Map(giocate.map((g) => [g.userId, g._count._all]));
+  const candidato = (p: (typeof persone)[number]): Candidato => ({
+    id: p.id,
+    nome: nomeCompleto(p),
+    sotto: p.stato === 'DA_RICONFERMARE' ? 'Da riconfermare' : p.email,
+    giocate: quante.get(p.id) ?? 0,
+    gia: gia.has(p.id),
+  });
+  const squadra = persone
+    .filter((p) => p.stato === 'SQUADRA' || p.stato === 'DA_RICONFERMARE')
+    .map(candidato)
+    .sort((a, b) => a.nome.localeCompare(b.nome));
+  const nuovi = persone
+    .filter((p) => p.stato !== 'SQUADRA' && p.stato !== 'DA_RICONFERMARE')
+    .map(candidato)
+    .sort((a, b) => b.giocate - a.giocate || a.nome.localeCompare(b.nome));
+
+  return (
+    <div className="card">
+      <p className="titolo-sezione">Manda le iscrizioni del {anno}</p>
+      <p className="mb-4 mt-0.5 text-[11px] text-muted">
+        Ognuno la trova nel riquadro d’oro della sua pagina iniziale, e gli arriva la notifica.
+      </p>
+      <InvioPratiche squadra={squadra} nuovi={nuovi} modelli={modelli} anno={anno} />
+    </div>
+  );
+}

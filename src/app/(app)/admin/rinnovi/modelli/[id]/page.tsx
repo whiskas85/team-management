@@ -1,0 +1,297 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { requirePermesso } from '@/lib/auth';
+import { prisma } from '@/lib/db';
+import { CAMPI_DATI, SEGNAPOSTI, campiDi } from '@/lib/rinnovi';
+import { Badge, Campo, Intestazione } from '@/components/ui';
+import { BottoneModale } from '@/components/Modale';
+import { FormAzione } from '@/components/Form';
+import { Invia } from '@/components/Bottone';
+import { AzioneBottone } from '@/components/AzioneBottone';
+import { ElencoOrdinabile } from '@/components/ElencoOrdinabile';
+import { EditoreMarkdown } from '@/components/EditoreMarkdown';
+import { FormPasso } from '@/components/FormPasso';
+import {
+  campiPdfPasso,
+  eliminaModello,
+  eliminaPasso,
+  riordinaPassi,
+  salvaModello,
+} from '@/actions/rinnovi';
+
+export const dynamic = 'force-dynamic';
+
+/** Un modello di iscrizione: cosa chiede, cosa fa leggere e firmare, quanto costa, a chi inoltra. */
+export default async function ModelloPage({ params }: { params: Promise<{ id: string }> }) {
+  await requirePermesso('nuovi.iscrizioni');
+  const { id } = await params;
+  const m = await prisma.modelloIscrizione.findUnique({
+    where: { id },
+    include: { passi: { orderBy: { ordine: 'asc' } }, _count: { select: { pratiche: true } } },
+  });
+  if (!m) notFound();
+  const campi = campiDi(m.campi);
+  const pdf = new Map(
+    await Promise.all(
+      m.passi.filter((p) => p.pdfPath).map(async (p) => [p.id, await campiPdfPasso(p.id)] as const),
+    ),
+  );
+
+  const riga = (p: (typeof m.passi)[number], i: number) => (
+    <div className="flex items-center justify-between gap-3 py-2">
+      <div className="min-w-0">
+        <p className="truncate text-sm font-medium">
+          {i + 1}. {p.titolo}
+        </p>
+        <p className="text-[11px] text-muted">
+          {p.tipo === 'LETTURA'
+            ? 'Da leggere e accettare'
+            : p.pdfPath
+              ? 'Da firmare · PDF con i campi'
+              : 'Da firmare'}
+          {p.obbligatorio ? ' · obbligatorio' : ' · facoltativo'}
+          {p.inoltra && ' · da inoltrare'}
+        </p>
+      </div>
+      <div className="flex shrink-0 gap-1">
+        <BottoneModale
+          etichetta="Modifica"
+          icona="modifica"
+          titolo={p.titolo}
+          className="btn-ghost btn-sm"
+          soloIcona
+          larga
+        >
+          <FormPasso
+            modelloId={m.id}
+            segnaposti={SEGNAPOSTI}
+            campiPdf={pdf.get(p.id) ?? []}
+            passo={{
+              id: p.id,
+              tipo: p.tipo,
+              titolo: p.titolo,
+              testo: p.testo,
+              obbligatorio: p.obbligatorio,
+              inoltra: p.inoltra,
+              pdfNome: p.pdfNome,
+              mappaCampi: (p.mappaCampi ?? {}) as Record<string, string>,
+            }}
+          />
+        </BottoneModale>
+        <AzioneBottone
+          azione={eliminaPasso}
+          valori={{ id: p.id }}
+          conferma={`Togliere «${p.titolo}»?`}
+          icona="elimina"
+          className="btn-ghost btn-sm"
+        >
+          <span className="sr-only">Togli</span>
+        </AzioneBottone>
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      <Link
+        href="/admin/rinnovi?scheda=modelli"
+        className="mb-4 inline-block text-xs text-muted hover:text-nvg"
+      >
+        ← Modelli
+      </Link>
+      <Intestazione
+        titolo={m.nome}
+        sottotitolo={`${m.tipo === 'ISCRIZIONE' ? 'Per i nuovi' : 'Per chi è in squadra'} · ${m._count.pratiche} pratiche`}
+        etichette={!m.attivo ? <Badge>Disattivato</Badge> : undefined}
+      />
+
+      <div className="space-y-4">
+        <div className="card">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="titolo-sezione">Passi</p>
+              <p className="mt-0.5 text-[11px] text-muted">
+                {m.passi.length === 0
+                  ? 'I testi da accettare e i documenti da firmare, in ordine.'
+                  : `${m.passi.filter((p) => p.tipo === 'LETTURA').length} da leggere · ${m.passi.filter((p) => p.tipo === 'FIRMA').length} da firmare`}
+              </p>
+            </div>
+            <BottoneModale
+              etichetta="Aggiungi"
+              icona="aggiungi"
+              titolo="Nuovo passo"
+              className="btn-primary btn-sm"
+              larga
+            >
+              <FormPasso modelloId={m.id} segnaposti={SEGNAPOSTI} />
+            </BottoneModale>
+          </div>
+          {m.passi.length > 0 && (
+            <div className="mt-2">
+              {m.passi.length > 1 ? (
+                <ElencoOrdinabile
+                  azione={riordinaPassi}
+                  valori={{ id: m.id }}
+                  elementi={m.passi.map((p, i) => ({ id: p.id, contenuto: riga(p, i) }))}
+                />
+              ) : (
+                riga(m.passi[0], 0)
+              )}
+            </div>
+          )}
+        </div>
+
+        <FormAzione azione={salvaModello} restaAperto>
+          <input type="hidden" name="id" value={m.id} />
+          <div className="card space-y-4">
+            <p className="titolo-sezione">Il modello</p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Campo label="Nome *">
+                <input name="nome" required defaultValue={m.nome} className="input" />
+              </Campo>
+              <Campo label="Per chi">
+                <select name="tipo" defaultValue={m.tipo} className="input">
+                  <option value="REISCRIZIONE">Chi è già in squadra (reiscrizione)</option>
+                  <option value="ISCRIZIONE">I nuovi (prima iscrizione)</option>
+                </select>
+              </Campo>
+              <Campo label="Descrizione" span>
+                <input
+                  name="descrizione"
+                  defaultValue={m.descrizione ?? ''}
+                  className="input"
+                  placeholder="Si legge nel riquadro d’oro, sotto il nome"
+                />
+              </Campo>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  name="attivo"
+                  defaultChecked={m.attivo}
+                  className="h-4 w-4 accent-nvg"
+                />
+                Attivo (si può mandare)
+              </label>
+            </div>
+          </div>
+
+          <div className="card space-y-3">
+            <p className="titolo-sezione">Dati personali</p>
+            <p className="text-[11px] text-muted">
+              Quali chiedere e quali sono obbligatori. Si presentano già compilati con quelli che ci
+              sono.
+            </p>
+            <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+              {CAMPI_DATI.map((c) => (
+                <label key={c.chiave} className="flex items-center justify-between gap-3 text-sm">
+                  <span>{c.etichetta}</span>
+                  <select
+                    name={`campo_${c.chiave}`}
+                    defaultValue={campi[c.chiave] ?? ''}
+                    className="input h-8 w-40 py-0 text-xs"
+                  >
+                    <option value="">Non chiedere</option>
+                    <option value="facoltativo">Facoltativo</option>
+                    <option value="obbligatorio">Obbligatorio</option>
+                  </select>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div className="card space-y-3">
+            <p className="titolo-sezione">Quota</p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Campo label="Importo (vuoto: niente da pagare)">
+                <input
+                  name="quota"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  defaultValue={m.quota ? Number(m.quota) : ''}
+                  className="input"
+                />
+              </Campo>
+              <Campo label="Come si chiama">
+                <input
+                  name="quotaNome"
+                  defaultValue={m.quotaNome ?? ''}
+                  className="input"
+                  placeholder="es. Quota associativa"
+                />
+              </Campo>
+            </div>
+            <p className="text-[11px] text-muted">
+              Accettando l’iscrizione nasce la quota da pagare; il passo è fatto quando la cassa
+              conferma l’incasso.
+            </p>
+          </div>
+
+          <div className="card space-y-3">
+            <p className="titolo-sezione">Inoltro dei documenti</p>
+            <p className="text-[11px] text-muted">
+              Quando chi si iscrive ha firmato tutti i documenti segnati «da inoltrare», partono
+              insieme in una mail a questi indirizzi (più indirizzi separati da virgola). Vuoto «A»:
+              non si inoltra.
+            </p>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Campo label="A">
+                <input
+                  name="inoltroA"
+                  defaultValue={m.inoltroA ?? ''}
+                  className="input"
+                  placeholder="segreteria@federazione.it"
+                />
+              </Campo>
+              <Campo label="Cc">
+                <input name="inoltroCc" defaultValue={m.inoltroCc ?? ''} className="input" />
+              </Campo>
+              <Campo label="Ccn">
+                <input name="inoltroCcn" defaultValue={m.inoltroCcn ?? ''} className="input" />
+              </Campo>
+            </div>
+            <Campo label="Oggetto">
+              <input
+                name="inoltroOggetto"
+                defaultValue={m.inoltroOggetto ?? ''}
+                className="input"
+                placeholder="Documenti di {nomeCompleto} · {anno}"
+              />
+            </Campo>
+            <div>
+              <span className="label">Messaggio</span>
+              <EditoreMarkdown
+                nome="inoltroTesto"
+                valore={m.inoltroTesto ?? ''}
+                righe={5}
+                strumenti={[]}
+                senzaAnteprima
+                segnaposto="In allegato i documenti firmati da {nomeCompleto} per l’iscrizione {anno} a {squadra}."
+              />
+              <p className="mt-1 text-[11px] text-muted">
+                Si possono usare i segnaposto: {'{nomeCompleto}'}, {'{codiceFiscale}'}, {'{anno}'}…
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <AzioneBottone
+              azione={eliminaModello}
+              valori={{ id: m.id }}
+              conferma={
+                m._count.pratiche > 0
+                  ? 'Ha già delle pratiche: lo disattivo invece di cancellarlo. Procedo?'
+                  : `Cancellare il modello «${m.nome}»?`
+              }
+              icona="elimina"
+              className="btn-ghost btn-sm"
+            >
+              {m._count.pratiche > 0 ? 'Disattiva' : 'Cancella il modello'}
+            </AzioneBottone>
+            <Invia icona="salva">Salva il modello</Invia>
+          </div>
+        </FormAzione>
+      </div>
+    </>
+  );
+}

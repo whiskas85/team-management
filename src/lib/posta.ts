@@ -141,6 +141,9 @@ function spiega(e: unknown): string {
 /** Manda un'email. Esito: niente se è partita, il motivo se no. */
 export async function inviaEmail(m: {
   a: string;
+  /** Copia e copia nascosta: indirizzi separati da virgola. */
+  cc?: string;
+  ccn?: string;
   oggetto: string;
   testo: string;
   html?: string;
@@ -158,6 +161,8 @@ export async function inviaEmail(m: {
     await trasporto(s).sendMail({
       from: s.nomeMittente ? { name: s.nomeMittente, address: s.mittente } : s.mittente,
       to: m.a,
+      cc: m.cc || undefined,
+      bcc: m.ccn || undefined,
       subject: m.oggetto,
       text: m.testo,
       html: m.html,

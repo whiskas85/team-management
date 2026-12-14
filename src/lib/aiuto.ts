@@ -293,6 +293,21 @@ export const AIUTO: VoceAiuto[] = [
     parole: 'interessati lead rubrica sito',
   },
   {
+    percorso: '/admin/rinnovi',
+    chiave: 'rinnovi',
+    area: 'Amministrazione',
+    titolo: 'Rinnovi e iscrizioni',
+    cosa: 'Le iscrizioni dell’anno in una pagina: si mandano, si segue a che punto è ognuno, e chi finisce è in squadra.',
+    perChi: 'Chi gestisce le iscrizioni',
+    passi: [
+      { titolo: 'L’anno', testo: 'In cima c’è l’anno a cui si riferiscono le iscrizioni: [[g:calendario|Cambia anno]] per sceglierne un altro, o crearne uno nuovo.' },
+      { titolo: 'I modelli', testo: 'Nella scheda **Modelli** prepari «Iscrizione nuovi», «Reiscrizione tesserati»…: quali dati chiedere (e quali obbligatori), i testi da accettare (anche facoltativi, come le foto), i documenti da firmare — dal tuo Word con [[g:carica|Importa da Word]] e i segnaposto come {nome} — o da un PDF con i campi, la quota e a chi inoltrare i documenti firmati.' },
+      { titolo: 'Mandarle', testo: 'Nella scheda **Invia** la squadra è già tutta spuntata, i nuovi no (in cima chi ha giocato di più): scegli il modello di ogni gruppo e [[p:invita|Manda le iscrizioni]].' },
+      { titolo: 'Seguirle', testo: '**In corso** mostra a che punto è ognuno, con la barra: dati, letture, documenti, quota. Quando è tutto fatto e la cassa ha confermato la quota, la pratica si chiude da sola e passa nelle **Completate**: la persona è in squadra per quell’anno.' },
+    ],
+    parole: 'rinnovo reiscrizione iscrizione modelli firma documenti liberatoria quota anno',
+  },
+  {
     percorso: '/admin/mappe',
     chiave: 'mappe',
     area: 'Amministrazione',

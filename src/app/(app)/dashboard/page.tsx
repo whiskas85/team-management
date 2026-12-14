@@ -14,6 +14,7 @@ import { CardEvento } from '@/components/CardEvento';
 import { daSaldare } from '@/lib/da-saldare';
 import { RiquadroNotifiche } from '@/components/RiquadroNotifiche';
 import { InstallaApp } from '@/components/InstallaApp';
+import { RiquadroIscrizione } from '@/components/RiquadroIscrizione';
 
 export default async function DashboardPage({
   searchParams,
@@ -182,6 +183,8 @@ export default async function DashboardPage({
       <InstallaApp forma="riquadro" />
       {/* le notifiche spente su questo dispositivo: in cima, finché non si accendono */}
       <RiquadroNotifiche />
+      {/* l'iscrizione dell'anno: il riquadro d'oro, finché non è completata */}
+      <RiquadroIscrizione userId={me.id} />
 
       {/* ------------------------------------------------ avvisi personali */}
       <div className="mb-6 space-y-3">
