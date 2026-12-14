@@ -190,6 +190,8 @@ model User {
   telefono             String?
   dataNascita          DateTime?
   luogoNascita         String?
+  /// Il mestiere: lo chiedono certi moduli di iscrizione.
+  professione          String?
   codiceFiscale        String?
   indirizzo            String?
   citta                String?
@@ -2875,6 +2877,10 @@ model ModelloIscrizione {
   inoltroCcn     String?
   inoltroOggetto String?
   inoltroTesto   String?
+  /// L'intestazione dei documenti: il logo (PNG o JPG) e le righe accanto
+  /// (nome dell'associazione, indirizzo, contatti). Vuota: il nome della squadra.
+  logoPath       String?
+  intestazione   String?
   creatoIl     DateTime      @default(now())
   aggiornatoIl DateTime      @updatedAt
 

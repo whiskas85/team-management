@@ -200,6 +200,50 @@ export default async function ModelloPage({ params }: { params: Promise<{ id: st
           </div>
 
           <div className="card space-y-3">
+            <p className="titolo-sezione">Intestazione dei documenti</p>
+            <p className="text-[11px] text-muted">
+              In cima a ogni documento da firmare: il logo dell’associazione e, accanto, le sue
+              righe (la prima in grassetto). Vuota: il nome della squadra.
+            </p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <span className="label">Logo (PNG o JPG)</span>
+                {m.logoPath && (
+                  <div className="mt-1 flex items-center gap-3">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={`/api/rinnovi/logo/${m.id}?v=${m.aggiornatoIl.getTime()}`}
+                      alt="Logo dell’intestazione"
+                      className="h-12 max-w-[180px] rounded bg-white object-contain p-1"
+                    />
+                    <label className="flex items-center gap-2 text-xs text-muted">
+                      <input type="checkbox" name="togliLogo" className="h-4 w-4 accent-nvg" />{' '}
+                      Toglilo
+                    </label>
+                  </div>
+                )}
+                <input
+                  type="file"
+                  name="logo"
+                  accept="image/png,image/jpeg"
+                  className="input mt-1"
+                />
+              </div>
+              <Campo label="Righe accanto al logo">
+                <textarea
+                  name="intestazione"
+                  rows={4}
+                  defaultValue={m.intestazione ?? ''}
+                  className="input"
+                  placeholder={
+                    'A.S.D. SAT&Gaming\nVia Valle Miglioretti 28 · 10025 Pino Torinese (TO)\nsatandgaming@gmail.com · Tel. 327 7462690'
+                  }
+                />
+              </Campo>
+            </div>
+          </div>
+
+          <div className="card space-y-3">
             <p className="titolo-sezione">Quota</p>
             <div className="grid gap-4 sm:grid-cols-2">
               <Campo label="Importo (vuoto: niente da pagare)">

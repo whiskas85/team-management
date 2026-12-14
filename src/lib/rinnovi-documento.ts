@@ -9,7 +9,13 @@ import { pdfDaModulo, pdfDaTesto } from './rinnovi-pdf';
 /** Il PDF di un passo, compilato coi dati, con o senza firma. */
 export async function pdfDelPasso(
   pr: { userId: string; stagione: { nome: string } },
-  passo: { titolo: string; testo: string; pdfPath: string | null; mappaCampi: Prisma.JsonValue },
+  passo: {
+    modelloId: string;
+    titolo: string;
+    testo: string;
+    pdfPath: string | null;
+    mappaCampi: Prisma.JsonValue;
+  },
   firma?: { png: string; quando: Date },
 ): Promise<Uint8Array> {
   const u = await prisma.user.findUnique({
@@ -25,7 +31,17 @@ export async function pdfDelPasso(
     return pdfDaModulo(await readFile(percorsoAssoluto(passo.pdfPath)), mappa, valori, f);
   }
   const { nome: squadra } = await marchio();
+  // l'intestazione del modello: il logo dell'associazione e le sue righe
+  const m = await prisma.modelloIscrizione.findUnique({
+    where: { id: passo.modelloId },
+    select: { logoPath: true, intestazione: true },
+  });
+  const logo = m?.logoPath ? await readFile(percorsoAssoluto(m.logoPath)).catch(() => null) : null;
   return pdfDaTesto({
+    intestazione: {
+      logo,
+      righe: m?.intestazione ? compila(m.intestazione, valori).split('\n') : undefined,
+    },
     titolo: passo.titolo,
     testo: compila(passo.testo, valori),
     squadra,

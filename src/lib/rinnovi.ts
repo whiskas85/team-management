@@ -27,6 +27,7 @@ export const CAMPI_DATI = [
   { chiave: 'dataNascita', etichetta: 'Data di nascita', tipo: 'data' },
   { chiave: 'luogoNascita', etichetta: 'Luogo di nascita', tipo: 'testo' },
   { chiave: 'codiceFiscale', etichetta: 'Codice fiscale', tipo: 'cf' },
+  { chiave: 'professione', etichetta: 'Professione', tipo: 'testo' },
   { chiave: 'indirizzo', etichetta: 'Indirizzo', tipo: 'testo' },
   { chiave: 'cap', etichetta: 'CAP', tipo: 'testo' },
   { chiave: 'citta', etichetta: 'Città', tipo: 'testo' },
@@ -83,6 +84,7 @@ export const SEGNAPOSTI = [
   { chiave: 'dataNascita', spiega: 'Data di nascita' },
   { chiave: 'luogoNascita', spiega: 'Luogo di nascita' },
   { chiave: 'codiceFiscale', spiega: 'Codice fiscale' },
+  { chiave: 'professione', spiega: 'Professione' },
   { chiave: 'indirizzo', spiega: 'Indirizzo' },
   { chiave: 'cap', spiega: 'CAP' },
   { chiave: 'citta', spiega: 'Città' },
@@ -109,6 +111,7 @@ type PerSegnaposti = {
   dataNascita: Date | null;
   luogoNascita: string | null;
   codiceFiscale: string | null;
+  professione: string | null;
   indirizzo: string | null;
   cap: string | null;
   citta: string | null;
@@ -124,6 +127,7 @@ export const SELEZIONE_SEGNAPOSTI = {
   dataNascita: true,
   luogoNascita: true,
   codiceFiscale: true,
+  professione: true,
   indirizzo: true,
   cap: true,
   citta: true,
@@ -144,6 +148,7 @@ export async function valoriSegnaposti(
     dataNascita: data(u.dataNascita),
     luogoNascita: u.luogoNascita ?? '',
     codiceFiscale: u.codiceFiscale ?? '',
+    professione: u.professione ?? '',
     indirizzo: u.indirizzo ?? '',
     cap: u.cap ?? '',
     citta: u.citta ?? '',

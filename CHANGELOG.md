@@ -5,6 +5,22 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.86.0 — 14 dicembre 2026
+
+### Nuovo
+
+- **Documenti più belli.** Il PDF dei documenti da firmare ha un'intestazione
+  (il logo dell'associazione e, accanto, le sue righe: nome, indirizzo,
+  contatti), il titolo al centro, le **tabelle** per i dati della persona
+  (etichetta in grigio, dato in nero), i grassetti dentro le frasi, le note in
+  un riquadro (righe che cominciano con «>»), il numero di pagina, e data e
+  firma in fondo, sulla stessa pagina quando ci stanno.
+- **L'intestazione del modello.** Nella pagina del modello si carica il logo
+  (PNG o JPG) e si scrivono le righe accanto: valgono per tutti i suoi
+  documenti.
+- **La professione** fra i dati che un modello può chiedere, e il segnaposto
+  {professione} nei documenti.
+
 ## 3.85.0 — 14 dicembre 2026
 
 ### Nuovo

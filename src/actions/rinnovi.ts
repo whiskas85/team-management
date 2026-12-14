@@ -79,6 +79,20 @@ export async function salvaModello(_p: StatoForm, fd: FormData): Promise<StatoFo
   }
   // un modello nuovo parte coi dati del tesseramento: poi si tolgono
   if (!id && Object.keys(campi).length === 0) Object.assign(campi, CAMPI_DI_SERIE);
+  // il logo dell'intestazione: PNG o JPG, com'è (il PDF li prende solo così)
+  let logo: { logoPath: string | null } | null = null;
+  const fileLogo = fd.get('logo');
+  if (fileLogo instanceof File && fileLogo.size > 0) {
+    if (fileLogo.size > 3 * 1024 * 1024) return { errore: 'Logo troppo grande: massimo 3 MB.' };
+    const b = Buffer.from(await fileLogo.arrayBuffer());
+    const png = b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e;
+    const jpg = b[0] === 0xff && b[1] === 0xd8;
+    if (!png && !jpg) return { errore: 'Il logo deve essere un PNG o un JPG.' };
+    await mkdir(path.join(UPLOAD_DIR, 'rinnovi', 'loghi'), { recursive: true });
+    const rel = path.posix.join('rinnovi', 'loghi', `${randomUUID()}${png ? '.png' : '.jpg'}`);
+    await writeFile(percorsoAssoluto(rel), b);
+    logo = { logoPath: rel };
+  } else if (bool(fd, 'togliLogo')) logo = { logoPath: null };
   const quota = num(fd, 'quota');
   if (quota != null && quota < 0) return { errore: 'La quota non può essere negativa.' };
   const valori = {
@@ -94,6 +108,8 @@ export async function salvaModello(_p: StatoForm, fd: FormData): Promise<StatoFo
     inoltroCcn: strOpt(fd, 'inoltroCcn'),
     inoltroOggetto: strOpt(fd, 'inoltroOggetto'),
     inoltroTesto: strOpt(fd, 'inoltroTesto'),
+    ...(fd.has('intestazione') ? { intestazione: strOpt(fd, 'intestazione') } : {}),
+    ...(logo ?? {}),
   };
   const email = /^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/;
   for (const k of ['inoltroA', 'inoltroCc', 'inoltroCcn'] as const) {
