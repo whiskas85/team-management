@@ -97,6 +97,8 @@ export function FirmaDito({
       else {
         mostraToast('Firmato: il PDF è pronto.', 'ok');
         modale?.chiudi();
+        // firmato: al prossimo passo da fare
+        router.push(`/iscrizione/${praticaId}`);
         router.refresh();
       }
     });

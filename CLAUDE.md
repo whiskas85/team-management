@@ -54,3 +54,7 @@ Indicazioni fisse di chi gestisce il gestionale: valgono per ogni modifica.
   (`components/PiedeFinestra.tsx`): il modulo scorre, il piede no. Le schede in
   cima, se non ci stanno, si raggiungono con le frecce e con la rotellina
   (`SchedeModulo`).
+- **I pulsanti stanno a destra, e quello che accetta per ultimo.** In una riga
+  di pulsanti (un riquadro, una card, un piede) si allineano a destra; quello
+  che conferma o accetta («Accetta l'iscrizione», «Firma», «Salva») è
+  l'ultimo, il più a destra. Rifiuta, Annulla, «No» vengono prima.

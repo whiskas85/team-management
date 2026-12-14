@@ -2955,6 +2955,9 @@ model PraticaIscrizione {
   /// Quando ha confermato i dati personali.
   datiIl        DateTime?
   completataIl  DateTime?
+  /// Quando ha premuto «Ok» sul riquadro d'oro della pratica completata:
+  /// da lì il riquadro non si mostra più.
+  vistaIl       DateTime?
   rifiutataIl   DateTime?
   motivoRifiuto String?
   /// Le quote da pagare, una per voce del modello: nascono accettando.

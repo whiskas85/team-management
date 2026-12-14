@@ -7,24 +7,36 @@ import { Invia } from './Bottone';
 import { BottoneModale } from './Modale';
 import { PiedeFinestra } from './PiedeFinestra';
 import { Campo } from './ui';
-import { accettaPratica, rifiutaPratica } from '@/actions/rinnovi';
+import { accettaPratica, chiudiRiquadroPratica, rifiutaPratica } from '@/actions/rinnovi';
 
 /**
  * Il riquadro d'oro: l'iscrizione dell'anno, in cima alla pagina iniziale.
  *
  * Arrivata, chiede di accettarla o rifiutarla; accettata, resta lì e porta
- * sempre al passo a cui si è arrivati, finché non è completata.
+ * sempre al passo a cui si è arrivati; completata, dice «sei in squadra» con
+ * un «Ok», e premuto quello sparisce.
  */
 export async function RiquadroIscrizione({ userId }: { userId: string }) {
   let pr = await prisma.praticaIscrizione.findFirst({
-    where: { userId, stato: { in: ['INVIATA', 'ACCETTATA'] } },
+    where: {
+      userId,
+      OR: [
+        { stato: { in: ['INVIATA', 'ACCETTATA'] } },
+        // completata: resta col suo «Ok» finché non lo si preme
+        { stato: 'COMPLETATA', vistaIl: null },
+      ],
+    },
     orderBy: { inviataIl: 'desc' },
     include: includePratica,
   });
   if (!pr) return null;
-  // la quota confermata dalla cassa la chiude da sola
-  if (avanzamento(pr).completabile && (await verificaPratica(pr.id))) return null;
-  pr = pr!;
+  // la quota confermata dalla cassa la chiude da sola: allora si festeggia
+  if (avanzamento(pr).completabile && (await verificaPratica(pr.id)))
+    pr = await prisma.praticaIscrizione.findUnique({
+      where: { id: pr.id },
+      include: includePratica,
+    });
+  if (!pr) return null;
   const a = avanzamento(pr);
   const titolo = `${pr.modello.tipo === 'ISCRIZIONE' ? 'Iscrizione' : 'Reiscrizione'} ${pr.stagione.nome}`;
 
@@ -40,20 +52,35 @@ export async function RiquadroIscrizione({ userId }: { userId: string }) {
           <p className="mt-1 text-sm text-[#3d2c00]">{pr.modello.descrizione}</p>
         )}
 
-        {pr.stato === 'INVIATA' ? (
+        {pr.stato === 'COMPLETATA' ? (
+          <>
+            <p className="mt-2 text-sm text-[#3d2c00]">
+              Fatto: sei in squadra per il <strong>{pr.stagione.nome}</strong>.
+            </p>
+            <div className="mt-4 flex justify-end">
+              <FormAzione azione={chiudiRiquadroPratica} className="contents">
+                <input type="hidden" name="id" value={pr.id} />
+                <Invia icona="approva" className="btn lingotto-btn">
+                  Ok
+                </Invia>
+              </FormAzione>
+            </div>
+          </>
+        ) : pr.stato === 'INVIATA' ? (
           <>
             <p className="mt-2 text-sm text-[#3d2c00]">
               Ti aspettiamo in squadra anche quest’anno: accetta e completala in pochi passi
               {a.quota > 0 ? ` (quota ${fmtEuro(a.quota)})` : ''}.
             </p>
-            <div className="mt-4 flex flex-wrap gap-2">
+            {/* i pulsanti a destra, «Accetta» per ultimo */}
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+              <Rifiuta id={pr.id} />
               <FormAzione azione={accettaPratica} className="contents">
                 <input type="hidden" name="id" value={pr.id} />
                 <Invia icona="approva" className="btn lingotto-btn">
                   Accetta l’iscrizione
                 </Invia>
               </FormAzione>
-              <Rifiuta id={pr.id} />
             </div>
           </>
         ) : (
@@ -68,8 +95,8 @@ export async function RiquadroIscrizione({ userId }: { userId: string }) {
               {a.percento}% · ora: <strong>{ETICHETTA_TAPPA[a.tappa]}</strong>
               {a.tappa === 'pagamento' && a.dichiarato && ' (in attesa della conferma della cassa)'}
             </p>
-            <div className="mt-4">
-              <Link href={`/iscrizione/${pr.id}#${a.tappa}`} className="btn lingotto-btn">
+            <div className="mt-4 flex justify-end">
+              <Link href={`/iscrizione/${pr.id}`} className="btn lingotto-btn">
                 Continua →
               </Link>
             </div>

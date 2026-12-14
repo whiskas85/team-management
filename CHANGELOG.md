@@ -5,6 +5,23 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.88.0 — 14 dicembre 2026
+
+### Nuovo
+
+- **L'iscrizione a pagine.** Chi si iscrive vede un passo alla volta: i
+  dati, poi ogni testo da leggere, ogni documento da firmare, le quote. In
+  cima i pallini del percorso (fatti con la spunta, toccandoli si salta lì),
+  in basso «Indietro» e «Avanti». Finito un passo si va da soli al prossimo
+  da fare.
+- **«Sei in squadra», con Ok.** Completata l'iscrizione, il riquadro d'oro
+  lo dice; premuto «Ok», sparisce.
+
+### Correzioni
+
+- I pulsanti del riquadro d'oro e della pratica stanno a destra, e quello
+  che accetta è l'ultimo («Rifiuta» prima di «Accetta l'iscrizione»).
+
 ## 3.87.0 — 14 dicembre 2026
 
 ### Nuovo

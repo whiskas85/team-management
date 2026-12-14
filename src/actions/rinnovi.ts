@@ -437,6 +437,17 @@ export async function rifiutaPratica(_p: StatoForm, fd: FormData): Promise<Stato
   redirect('/dashboard');
 }
 
+/** «Ok» sul riquadro d'oro della pratica completata: non si mostra più. */
+export async function chiudiRiquadroPratica(_p: StatoForm, fd: FormData): Promise<StatoForm> {
+  const { me } = await miaPratica(str(fd, 'id'));
+  await prisma.praticaIscrizione.updateMany({
+    where: { id: str(fd, 'id'), userId: me.id, stato: 'COMPLETATA' },
+    data: { vistaIl: new Date() },
+  });
+  revalidatePath('/dashboard');
+  return {};
+}
+
 /** I dati personali: quelli che il modello chiede, obbligatori dove deve. */
 export async function salvaDatiPratica(_p: StatoForm, fd: FormData): Promise<StatoForm> {
   const { me, pr } = await miaPratica(str(fd, 'id'));
@@ -463,7 +474,8 @@ export async function salvaDatiPratica(_p: StatoForm, fd: FormData): Promise<Sta
   ]);
   await verificaPratica(pr.id);
   aggiorna();
-  return { ok: 'Dati salvati.' };
+  // fatto un passo si va al prossimo da fare
+  redirect(`/iscrizione/${pr.id}`);
 }
 
 /** Una lettura: «sì» (accetto) o «no» (solo dove è facoltativo). */
@@ -481,7 +493,7 @@ export async function rispondiLettura(_p: StatoForm, fd: FormData): Promise<Stat
   });
   await verificaPratica(pr.id);
   aggiorna();
-  return {};
+  redirect(`/iscrizione/${pr.id}`);
 }
 
 async function salvaPdf(bytes: Uint8Array) {
@@ -582,7 +594,7 @@ export async function caricaFirmato(_p: StatoForm, fd: FormData): Promise<StatoF
   });
   await verificaPratica(pr.id);
   aggiorna();
-  return { ok: 'Caricato.' };
+  redirect(`/iscrizione/${pr.id}`);
 }
 
 /** Un documento facoltativo che non si vuole firmare. */
@@ -605,7 +617,7 @@ export async function saltaFirma(_p: StatoForm, fd: FormData): Promise<StatoForm
   });
   await verificaPratica(pr.id);
   aggiorna();
-  return {};
+  redirect(`/iscrizione/${pr.id}`);
 }
 
 /** Rifare un documento: si toglie la firma e si ricomincia da quel passo. */
@@ -616,5 +628,5 @@ export async function rifaiFirma(_p: StatoForm, fd: FormData): Promise<StatoForm
     where: { praticaId: pr.id, passoId: str(fd, 'passoId') },
   });
   aggiorna();
-  return {};
+  redirect(`/iscrizione/${pr.id}?p=${str(fd, 'passoId')}`);
 }
