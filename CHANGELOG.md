@@ -5,6 +5,19 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.95.0 — 14 dicembre 2026
+
+### Nuovo
+
+- **Di che modello è ogni pratica.** In «In corso» accanto al nome c'è il
+  modello usato, in un'etichetta (azzurra per le iscrizioni dei nuovi). In
+  cima a «In corso» e «Completate» si filtra per modello, con quante
+  pratiche ha ognuno.
+
+### Correzioni
+
+- Una pratica ancora da accettare non risulta più con la quota pagata.
+
 ## 3.94.1 — 14 dicembre 2026
 
 ### Correzioni

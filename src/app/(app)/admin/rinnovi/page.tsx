@@ -48,7 +48,7 @@ type Scheda = (typeof SCHEDE)[number]['chiave'];
 export default async function RinnoviPage({
   searchParams,
 }: {
-  searchParams: Promise<{ scheda?: string }>;
+  searchParams: Promise<{ scheda?: string; modello?: string }>;
 }) {
   await requirePermesso('nuovi.iscrizioni');
   const sp = await searchParams;
@@ -88,7 +88,16 @@ export default async function RinnoviPage({
     });
   }
 
-  const conStato = pratiche.map((p) => ({ p, a: avanzamento(p) }));
+  // un modello solo, se scelto in alto: le pratiche di quel tipo
+  const modelloScelto = modelli.find((m) => m.id === sp.modello) ?? null;
+  const tutteConStato = pratiche.map((p) => ({ p, a: avanzamento(p) }));
+  const conStato = modelloScelto
+    ? tutteConStato.filter(({ p }) => p.modelloId === modelloScelto.id)
+    : tutteConStato;
+  // quante pratiche per modello, per i filtri
+  const perModello = modelli
+    .map((m) => ({ m, n: tutteConStato.filter(({ p }) => p.modelloId === m.id).length }))
+    .filter((x) => x.n > 0);
   const inCorso = conStato
     .filter(({ p }) => p.stato === 'INVIATA' || p.stato === 'ACCETTATA')
     .sort(
@@ -167,6 +176,38 @@ export default async function RinnoviPage({
         ))}
       </div>
 
+      {/* il tipo di modello: filtro sulle pratiche in corso, completate e rifiutate */}
+      {(scheda === 'corso' || scheda === 'completate') && perModello.length > 1 && (
+        <div className="mb-4 flex flex-wrap items-center gap-1.5">
+          <span className="mr-1 text-xs text-muted">Modello:</span>
+          <Link
+            href={`/admin/rinnovi?scheda=${scheda}`}
+            scroll={false}
+            className={`rounded-full border px-3 py-1 text-xs ${
+              !modelloScelto
+                ? 'border-nvg bg-nvg/15 text-nvg'
+                : 'border-line text-muted hover:text-ink'
+            }`}
+          >
+            Tutti · {tutteConStato.length}
+          </Link>
+          {perModello.map(({ m, n }) => (
+            <Link
+              key={m.id}
+              href={`/admin/rinnovi?scheda=${scheda}&modello=${m.id}`}
+              scroll={false}
+              className={`rounded-full border px-3 py-1 text-xs ${
+                modelloScelto?.id === m.id
+                  ? 'border-nvg bg-nvg/15 text-nvg'
+                  : 'border-line text-muted hover:text-ink'
+              }`}
+            >
+              {m.nome} · {n}
+            </Link>
+          ))}
+        </div>
+      )}
+
       {scheda === 'invia' && (
         <SchedaInvia
           stagioneId={stagione.id}
@@ -199,9 +240,14 @@ export default async function RinnoviPage({
                             {nomeCompleto(p.user)}
                           </Link>
                         </p>
-                        <p className="text-[11px] text-muted">
-                          {p.modello.nome} · {ETICHETTA_TAPPA[a.tappa]}
-                          {a.dichiarato && ' · dice di aver pagato'}
+                        <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
+                          <Badge tono={p.modello.tipo === 'ISCRIZIONE' ? 'info' : 'neutro'}>
+                            {p.modello.nome}
+                          </Badge>
+                          <span>
+                            {ETICHETTA_TAPPA[a.tappa]}
+                            {a.dichiarato && ' · dice di aver pagato'}
+                          </span>
                         </p>
                       </div>
                       <div className="flex items-center gap-2">

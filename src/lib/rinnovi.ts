@@ -273,7 +273,11 @@ export function avanzamento(pr: PraticaCompleta) {
     pr.stato === 'INVIATA'
       ? pr.modello.quote.reduce((t, v) => t + importoVoce(v), 0)
       : attive.reduce((t, q) => t + Number(q.importo), 0);
-  const pagato = attive.every((q) => q.status === 'PAGATO' || q.status === 'NON_GESTITO');
+  // da accettare, le quote non ci sono ancora: non sono pagate, se ce n'è da pagare
+  const pagato =
+    pr.stato === 'INVIATA'
+      ? quota <= 0
+      : attive.every((q) => q.status === 'PAGATO' || q.status === 'NON_GESTITO');
   const dati = !!pr.datiIl;
 
   // i pezzi, per la barra: accettazione, dati, ogni lettura, ogni firma, la quota
