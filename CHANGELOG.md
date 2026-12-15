@@ -5,6 +5,17 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.97.0 — 15 dicembre 2026
+
+### Nuovo
+
+- **Il documento da firmare si legge dentro l'app.** «Leggi il documento e
+  firma» apre una pagina del portale con il PDF, una pagina sotto l'altra, e
+  in fondo, sempre in vista, **Firma**: si firma col dito e si torna da soli
+  all'iscrizione. Prima il PDF si apriva a parte e, sul telefono, tornando
+  indietro l'app si chiudeva. C'è anche «Torna all'iscrizione» per uscire
+  senza firmare; firmare su carta resta come prima.
+
 ## 3.96.1 — 15 dicembre 2026
 
 ### Corretto

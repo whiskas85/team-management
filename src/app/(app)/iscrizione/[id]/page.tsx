@@ -186,8 +186,8 @@ export default async function PraticaPage({
         contenuto: (
           <>
             <p className="mb-3 text-[11px] text-muted">
-              Prima apri il documento e leggilo. Poi scegli: <strong>firma col dito</strong> qui, e
-              il PDF lo facciamo noi; oppure <strong>scarica il PDF</strong> già compilato, firmalo
+              Prima apri il documento e leggilo: in fondo c&apos;è <strong>Firma</strong>, col dito,
+              e il PDF lo facciamo noi; oppure <strong>scarica il PDF</strong> già compilato, firmalo
               a mano e ricarica la foto o la scansione.
             </p>
             <div key={p.id} className="rounded-lg border border-line p-3">
@@ -225,7 +225,7 @@ export default async function PraticaPage({
                 </div>
               ) : aperta && !fatto ? (
                 <PrimaApri
-                  href={pdf}
+                  href={`/iscrizione/${pr.id}/leggi/${p.id}`}
                   chiave={`${pr.id}-${p.id}`}
                   prima={
                     !p.obbligatorio && (
