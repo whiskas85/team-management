@@ -5,6 +5,15 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.96.1 — 15 dicembre 2026
+
+### Corretto
+
+- **Niente nome della squadra in fondo ai documenti da firmare.** Il PDF del
+  rinnovo non ancora firmato non porta più «Zero Dark Team» (o il nome della
+  squadra) nel piede: resta solo il numero di pagina. Firmato, il piede dice
+  ancora chi l'ha firmato nel portale e quando.
+
 ## 3.96.0 — 15 dicembre 2026
 
 ### Nuovo

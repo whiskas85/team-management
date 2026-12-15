@@ -503,19 +503,17 @@ export async function pdfDaTesto(m: {
     color: GRIGIO,
   });
 
-  // ---- piede: pagina n di m, e chi ha firmato nel portale
+  // ---- piede: pagina n di m, e chi ha firmato nel portale (da non firmato, niente nome della squadra)
   pagine.forEach((p, i) => {
     const piede = ripulisci(
       [
-        m.firma
-          ? `Firmato nel portale ${m.squadra} da ${m.firma.chi} il ${quandoIt(m.firma.quando)}`
-          : m.squadra,
+        m.firma ? `Firmato nel portale ${m.squadra} da ${m.firma.chi} il ${quandoIt(m.firma.quando)}` : '',
         pagine.length > 1 ? `pagina ${i + 1} di ${pagine.length}` : '',
       ]
         .filter(Boolean)
         .join(' · '),
     );
-    p.drawText(piede, { x: margine, y: margine - 18, size: 7.5, font: f.normale, color: GRIGIO });
+    if (piede) p.drawText(piede, { x: margine, y: margine - 18, size: 7.5, font: f.normale, color: GRIGIO });
   });
   return doc.save();
 }
