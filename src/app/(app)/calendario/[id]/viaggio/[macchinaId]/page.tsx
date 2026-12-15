@@ -43,6 +43,7 @@ import {
   aggiungiSpesaViaggio,
   aggiungiTappa,
   cambiaModo,
+  chiediPosizioneCasa,
   impostaAndataRitorno,
   impostaVisibilita,
   rispondiRichiesta,
@@ -58,6 +59,7 @@ import {
   togliPasseggero,
 } from '@/actions/macchine';
 import { Badge, Campo, Intestazione } from '@/components/ui';
+import { CondividiCasa } from '@/components/CondividiCasa';
 import { BottoneModale } from '@/components/Modale';
 import { PiedeFinestra } from '@/components/PiedeFinestra';
 import { FormAzione } from '@/components/Form';
@@ -184,6 +186,17 @@ export default async function ViaggioPage({
   const casa = mieiDati ? casaDi(mieiDati) : '';
   // il consenso dato una volta vale finché non lo si toglie dal profilo
   const giaConsenso = !!mieiDati?.consensoIndirizzoIl;
+  // chi è a bordo (o ha chiesto) e non condivide la posizione di casa: il pulsante per farlo
+  const chiedoCasa =
+    (ruolo === 'passeggero' || ruolo === 'richiesto') && !io?.user.consensoIndirizzoIl;
+  const haCasa = chiedoCasa
+    ? !!casaDi(
+        (await prisma.user.findUnique({
+          where: { id: me.id },
+          select: { indirizzo: true, cap: true, citta: true },
+        })) ?? { indirizzo: null, cap: null, citta: null },
+      )
+    : false;
 
   // i chilometri dal percorso, ricalcolati quando l'itinerario cambia; quelli
   // scritti a mano, se ci sono, vincono
@@ -455,6 +468,8 @@ export default async function ViaggioPage({
           </div>
         )}
       </div>
+
+      {chiedoCasa && <CondividiCasa haCasa={haCasa} chi={nomeDi(m.autista)} />}
 
       {/* -------------------------------------------- le schede */}
       <div
@@ -903,7 +918,22 @@ export default async function ViaggioPage({
                         {p.user.telefono}
                       </a>
                     )}
+                    {guida && !p.user.consensoIndirizzoIl && (
+                      <span className="block text-xs text-warn">
+                        Non condivide la posizione di casa
+                      </span>
+                    )}
                   </span>
+                  {guida && aperta && !p.user.consensoIndirizzoIl && (
+                    <AzioneBottone
+                      azione={chiediPosizioneCasa}
+                      valori={{ id: m.id, userId: p.userId }}
+                      icona="naviga"
+                      className="btn-ghost btn-sm"
+                    >
+                      Chiedi la posizione
+                    </AzioneBottone>
+                  )}
                   {guida && (
                     <BottoneElimina
                       azione={togliPasseggero}
@@ -928,15 +958,22 @@ export default async function ViaggioPage({
                         <Persona persona={perAvatar(p.user, p.userId)}>
                           {nomeCompleto(p.user)}
                         </Persona>
+                        {!p.user.consensoIndirizzoIl && (
+                          <span className="block text-xs text-warn">
+                            Non condivide la posizione di casa
+                          </span>
+                        )}
                       </span>
-                      <AzioneBottone
-                        azione={rispondiRichiesta}
-                        valori={{ id: m.id, userId: p.userId, accetta: '1' }}
-                        icona="approva"
-                        className="btn-primary btn-sm"
-                      >
-                        Lo porto
-                      </AzioneBottone>
+                      {!p.user.consensoIndirizzoIl && (
+                        <AzioneBottone
+                          azione={chiediPosizioneCasa}
+                          valori={{ id: m.id, userId: p.userId }}
+                          icona="naviga"
+                          className="btn-ghost btn-sm"
+                        >
+                          Chiedi la posizione
+                        </AzioneBottone>
+                      )}
                       <AzioneBottone
                         azione={rispondiRichiesta}
                         valori={{ id: m.id, userId: p.userId, accetta: '0' }}
@@ -944,6 +981,14 @@ export default async function ViaggioPage({
                         className="btn-ghost btn-sm"
                       >
                         No
+                      </AzioneBottone>
+                      <AzioneBottone
+                        azione={rispondiRichiesta}
+                        valori={{ id: m.id, userId: p.userId, accetta: '1' }}
+                        icona="approva"
+                        className="btn-primary btn-sm"
+                      >
+                        Lo porto
                       </AzioneBottone>
                     </li>
                   ))}

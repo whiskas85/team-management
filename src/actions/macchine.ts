@@ -408,7 +408,10 @@ export async function rispondiPassaggio(_prev: StatoForm, fd: FormData): Promise
       testo:
         m.modo === 'PRENDO'
           ? `${nome} sale in macchina: la sua tappa è nell'itinerario.`
-          : `${nome} sale in macchina.`,
+          : `${nome} sale in macchina.` +
+            (io.user.consensoIndirizzoIl
+              ? ''
+              : ' Non condivide la posizione di casa: puoi chiedergliela.'),
       url: linkViaggio(m.eventId, m.id),
       tag: `viaggio-${m.id}`,
     }).catch(() => null);
@@ -663,16 +666,22 @@ export async function chiediPassaggio(_prev: StatoForm, fd: FormData): Promise<S
   });
   const chi = await prisma.user.findUnique({
     where: { id: me.id },
-    select: { nome: true, cognome: true, callsign: true },
+    select: { nome: true, cognome: true, callsign: true, consensoIndirizzoIl: true },
   });
   await avvisaPersona(m.autistaId, {
     titolo: `Passaggio per ${m.event.titolo}`,
-    testo: `${chi ? nomeCompleto(chi) : 'Qualcuno'} ti chiede un posto in macchina.`,
+    testo:
+      `${chi ? nomeCompleto(chi) : 'Qualcuno'} ti chiede un posto in macchina.` +
+      (chi?.consensoIndirizzoIl ? '' : ' Non condivide la posizione di casa: puoi chiedergliela.'),
     url: `${linkViaggio(m.eventId, m.id)}?scheda=bordo`,
     tag: `viaggio-${m.id}`,
   }).catch(() => null);
   pagina(m.eventId, m.id);
-  return { ok: `Chiesto a ${nomeDi(m.autista)}: ti avvisiamo quando risponde.` };
+  return {
+    ok: chi?.consensoIndirizzoIl
+      ? `Chiesto a ${nomeDi(m.autista)}: ti avvisiamo quando risponde.`
+      : `Chiesto a ${nomeDi(m.autista)}. Non vede dove abiti: se vuoi, condividi la posizione di casa.`,
+  };
 }
 
 /** L'autista risponde a chi gli ha chiesto un passaggio. */
@@ -886,4 +895,81 @@ export async function salvaOraViaggio(_prev: StatoForm, fd: FormData): Promise<S
   }
   pagina(m.eventId, m.id);
   return {};
+}
+
+// ------------------------------------------------------------ la posizione di casa
+
+/**
+ * «Chi mi porta può sapere dove abito»: lo stesso consenso del profilo, dato
+ * con un tocco da dove si chiede un passaggio. Chi guida le macchine su cui sono
+ * (o che ho chiesto) lo viene a sapere: la mia casa entra nel suo itinerario.
+ */
+export async function condividiCasa(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
+  const me = await requireUser();
+  const io = await prisma.user.findUnique({
+    where: { id: me.id },
+    select: {
+      nome: true,
+      cognome: true,
+      callsign: true,
+      indirizzo: true,
+      cap: true,
+      citta: true,
+      consensoIndirizzoIl: true,
+    },
+  });
+  if (!io) return { errore: 'Utente non trovato.' };
+  if (!casaDi(io)) {
+    return {
+      errore: 'Prima scrivi l’indirizzo di casa nel profilo: è quello che vede chi ti porta.',
+    };
+  }
+  if (io.consensoIndirizzoIl) return { ok: 'La condividi già.' };
+  await prisma.user.update({ where: { id: me.id }, data: { consensoIndirizzoIl: new Date() } });
+
+  // chi guida le macchine su cui sono, o che ho chiesto, nei viaggi ancora aperti
+  const posti = await prisma.passeggeroMacchina.findMany({
+    where: {
+      userId: me.id,
+      stato: { in: ['ACCETTATO', 'RICHIESTO'] },
+      macchina: { event: { status: 'RILASCIATA' } },
+    },
+    select: {
+      macchina: {
+        select: { id: true, eventId: true, autistaId: true, event: { select: { titolo: true } } },
+      },
+    },
+  });
+  for (const { macchina: mc } of posti) {
+    await avvisaPersona(mc.autistaId, {
+      titolo: `Viaggio per ${mc.event.titolo}`,
+      testo: `${nomeCompleto(io)} ora condivide la posizione di casa: è nel tuo itinerario.`,
+      url: linkViaggio(mc.eventId, mc.id),
+      tag: `viaggio-${mc.id}`,
+    }).catch(() => null);
+    pagina(mc.eventId, mc.id);
+  }
+  const eventId = strOpt(fd, 'eventId');
+  if (eventId) pagina(eventId);
+  revalidatePath('/profilo');
+  return { ok: 'Fatto: chi ti porta vede dove abiti.' };
+}
+
+/** Chi guida chiede a un passeggero (o a chi chiede un posto) la posizione di casa. */
+export async function chiediPosizioneCasa(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
+  const { m, guida } = await miaMacchina(str(fd, 'id'));
+  if (!m) return { errore: 'Macchina non trovata.' };
+  if (!guida) return { errore: 'La chiede chi guida.' };
+  const p = m.passeggeri.find(
+    (x) => x.userId === str(fd, 'userId') && (x.stato === 'ACCETTATO' || x.stato === 'RICHIESTO'),
+  );
+  if (!p) return { errore: 'Non è in macchina con te.' };
+  if (p.user.consensoIndirizzoIl) return { ok: 'La condivide già.' };
+  await avvisaPersona(p.userId, {
+    titolo: `Viaggio per ${m.event.titolo}`,
+    testo: `${nomeDi(m.autista)} ti chiede la posizione di casa, per sapere dove passarti a prendere. Condividila dal viaggio.`,
+    url: linkViaggio(m.eventId, m.id),
+    tag: `viaggio-${m.id}`,
+  }).catch(() => null);
+  return { ok: `Chiesta a ${nomeDi(p.user)}: riceve una notifica.` };
 }

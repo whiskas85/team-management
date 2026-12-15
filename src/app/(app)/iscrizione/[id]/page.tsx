@@ -23,6 +23,7 @@ import { Invia } from '@/components/Bottone';
 import { AzioneBottone } from '@/components/AzioneBottone';
 import { BottoneModale } from '@/components/Modale';
 import { FirmaDito } from '@/components/FirmaDito';
+import { PrimaApri } from '@/components/PrimaApri';
 import { Rifiuta } from '@/components/RiquadroIscrizione';
 import {
   accettaPratica,
@@ -185,9 +186,9 @@ export default async function PraticaPage({
         contenuto: (
           <>
             <p className="mb-3 text-[11px] text-muted">
-              Scegli: <strong>firma col dito</strong> qui, e il PDF lo facciamo noi; oppure{' '}
-              <strong>scarica il PDF</strong> già compilato, firmalo a mano e ricarica la foto o la
-              scansione.
+              Prima apri il documento e leggilo. Poi scegli: <strong>firma col dito</strong> qui, e
+              il PDF lo facciamo noi; oppure <strong>scarica il PDF</strong> già compilato, firmalo
+              a mano e ricarica la foto o la scansione.
             </p>
             <div key={p.id} className="rounded-lg border border-line p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -223,16 +224,11 @@ export default async function PraticaPage({
                   )}
                 </div>
               ) : aperta && !fatto ? (
-                <div className="mt-3 space-y-3">
-                  <a
-                    href={pdf}
-                    target="_blank"
-                    className="text-sm text-nvg underline underline-offset-2"
-                  >
-                    Leggi il documento (PDF)
-                  </a>
-                  <div className="flex flex-wrap justify-end gap-2">
-                    {!p.obbligatorio && (
+                <PrimaApri
+                  href={pdf}
+                  chiave={`${pr.id}-${p.id}`}
+                  prima={
+                    !p.obbligatorio && (
                       <AzioneBottone
                         azione={saltaFirma}
                         valori={{ id: pr.id, passoId: p.id }}
@@ -241,54 +237,51 @@ export default async function PraticaPage({
                       >
                         Non lo firmo
                       </AzioneBottone>
-                    )}
-                    <BottoneModale
-                      etichetta="Firmo su carta"
-                      icona="scarica"
-                      titolo={p.titolo}
-                      className="btn-ghost btn-sm"
-                    >
-                      <FormAzione azione={caricaFirmato}>
-                        <input type="hidden" name="id" value={pr.id} />
-                        <input type="hidden" name="passoId" value={p.id} />
-                        <ol className="list-decimal space-y-1 pl-5 text-sm">
-                          <li>
-                            <a
-                              href={pdf}
-                              download
-                              className="text-nvg underline underline-offset-2"
-                            >
-                              Scarica il PDF
-                            </a>{' '}
-                            già compilato coi tuoi dati.
-                          </li>
-                          <li>Stampalo e firmalo.</li>
-                          <li>Fai una foto o una scansione e caricala qui.</li>
-                        </ol>
-                        <Campo label="Il documento firmato (PDF o foto)">
-                          <input
-                            type="file"
-                            name="file"
-                            required
-                            accept="application/pdf,image/*"
-                            className="input"
-                          />
-                        </Campo>
-                        <div className="flex justify-end">
-                          <Invia icona="carica">Carica</Invia>
-                        </div>
-                      </FormAzione>
-                    </BottoneModale>
-                    <BottoneModale
-                      etichetta="Firma col dito"
-                      icona="modifica"
-                      titolo={p.titolo}
-                      className="btn-primary btn-sm"
-                    >
-                      <FirmaDito praticaId={pr.id} passoId={p.id} chi={`${u.nome} ${u.cognome}`} />
-                    </BottoneModale>
-                  </div>
-                </div>
+                    )
+                  }
+                >
+                  <BottoneModale
+                    etichetta="Firmo su carta"
+                    icona="scarica"
+                    titolo={p.titolo}
+                    className="btn-ghost btn-sm"
+                  >
+                    <FormAzione azione={caricaFirmato}>
+                      <input type="hidden" name="id" value={pr.id} />
+                      <input type="hidden" name="passoId" value={p.id} />
+                      <ol className="list-decimal space-y-1 pl-5 text-sm">
+                        <li>
+                          <a href={pdf} download className="text-nvg underline underline-offset-2">
+                            Scarica il PDF
+                          </a>{' '}
+                          già compilato coi tuoi dati.
+                        </li>
+                        <li>Stampalo e firmalo.</li>
+                        <li>Fai una foto o una scansione e caricala qui.</li>
+                      </ol>
+                      <Campo label="Il documento firmato (PDF o foto)">
+                        <input
+                          type="file"
+                          name="file"
+                          required
+                          accept="application/pdf,image/*"
+                          className="input"
+                        />
+                      </Campo>
+                      <div className="flex justify-end">
+                        <Invia icona="carica">Carica</Invia>
+                      </div>
+                    </FormAzione>
+                  </BottoneModale>
+                  <BottoneModale
+                    etichetta="Firma col dito"
+                    icona="modifica"
+                    titolo={p.titolo}
+                    className="btn-primary btn-sm"
+                  >
+                    <FirmaDito praticaId={pr.id} passoId={p.id} chi={`${u.nome} ${u.cognome}`} />
+                  </BottoneModale>
+                </PrimaApri>
               ) : fatto && aperta ? (
                 <div className="mt-2 flex justify-end">
                   <AzioneBottone

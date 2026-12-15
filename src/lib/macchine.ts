@@ -37,7 +37,17 @@ export const includeMacchina = {
   passeggeri: {
     orderBy: { invitatoIl: 'asc' as const },
     include: {
-      user: { select: { id: true, nome: true, cognome: true, callsign: true, telefono: true } },
+      user: {
+        select: {
+          id: true,
+          nome: true,
+          cognome: true,
+          callsign: true,
+          telefono: true,
+          // se ha detto «chi mi porta può sapere dove abito»: l'autista lo vede, e se no glielo chiede
+          consensoIndirizzoIl: true,
+        },
+      },
     },
   },
   tappe: { orderBy: { ordine: 'asc' as const } },

@@ -15,6 +15,7 @@ import { FormMacchina } from './FormMacchina';
 import { Icona } from './Icona';
 import { linkNaviga } from './Naviga';
 import { Badge } from './ui';
+import { CondividiCasa } from './CondividiCasa';
 
 /**
  * Le macchine di un'attività, nella sua pagina: la mia situazione in cima — guido,
@@ -132,6 +133,16 @@ export async function ViaggiEvento({
     : null;
   const daCasa = !!mieiDati?.consensoIndirizzoIl && !!casaDi(mieiDati);
   const mio = salito?.passeggeri.find((p) => p.userId === me.id);
+  // chi chiede o ha un passaggio senza condividere la posizione di casa: il pulsante per farlo
+  const coinvoltoPasseggero =
+    !guido && (chiedibili.length > 0 || !!salito || richieste.length > 0 || offerte.length > 0);
+  const casaMiaDati = coinvoltoPasseggero
+    ? await prisma.user.findUnique({
+        where: { id: me.id },
+        select: { consensoIndirizzoIl: true, indirizzo: true, cap: true, citta: true },
+      })
+    : null;
+  const chiedoCasa = !!casaMiaDati && !casaMiaDati.consensoIndirizzoIl;
 
   // i suggerimenti per una macchina nuova: casa mia, e il ritrovo o il campo
   let suggeriti: Parameters<typeof FormMacchina>[0] | null = null;
@@ -298,6 +309,8 @@ export async function ViaggiEvento({
             </AzioneBottone>
           </div>
         ))}
+
+      {chiedoCasa && <CondividiCasa haCasa={!!casaDi(casaMiaDati!)} eventId={evento.id} />}
 
       {macchine.length === 0 ? (
         <p className="text-sm text-muted">
