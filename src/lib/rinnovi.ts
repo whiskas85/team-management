@@ -7,6 +7,7 @@ import { avvisa } from './push';
 import { componiCorpo } from './email-corpo';
 import { stileDellaSquadra } from './email-stile';
 import { marchio } from './mia-squadra';
+import { linkPubblici } from './email-certificati';
 import { markdownInHtml } from './email-corpo';
 import { stagioneAttiva } from './stagioni';
 
@@ -361,10 +362,11 @@ export async function avvisaInvito(praticaIds: string[], rimandata = false) {
       user: { select: { id: true, nome: true, email: true } },
     },
   });
-  const [{ nome: squadra }, base, stile] = await Promise.all([
+  const [{ nome: squadra }, base, stile, { logoUrl }] = await Promise.all([
     marchio(),
     indirizzoPubblico(),
     stileDellaSquadra().catch(() => null),
+    linkPubblici(),
   ]);
   for (const pr of pratiche) {
     const cosa = `${pr.modello.tipo === 'ISCRIZIONE' ? 'iscrizione' : 'reiscrizione'} ${pr.stagione.nome}`;
@@ -390,7 +392,8 @@ export async function avvisaInvito(praticaIds: string[], rimandata = false) {
       '',
       `[Apri la tua iscrizione](${link})`,
     ].join('\n');
-    const corpo = componiCorpo('MARKDOWN', testo, {}, stile);
+    // il logo della firma: senza l'indirizzo vero nell'email restava il segnaposto e l'immagine rotta
+    const corpo = componiCorpo('MARKDOWN', testo, { logoUrl }, stile);
     const esito = await inviaEmail({
       a: pr.user.email,
       oggetto: `${squadra}: la tua ${cosa}`,

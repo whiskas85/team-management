@@ -66,7 +66,7 @@ function inchiostro(hex: string) {
  * pieno nella cella (Outlook ignora lo sfondo dei link) e il link sopra.
  */
 export function pulsante(testo: string, url: string, accento: string) {
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 20px"><tr><td bgcolor="${accento}" style="background:${accento};border-radius:6px"><a href="${linkSicuro(url)}" style="display:inline-block;padding:12px 22px;font:bold 15px/1.2 Arial,Helvetica,sans-serif;color:${inchiostro(accento)};text-decoration:none;border-radius:6px">${testo}</a></td></tr></table>`;
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 20px"><tr><td bgcolor="${accento}" style="background:${accento};border-radius:6px"><a href="${linkSicuro(url)}" style="display:inline-block;padding:12px 22px;font:bold 15px/1.2 Montserrat,Arial,Helvetica,sans-serif;color:${inchiostro(accento)};text-decoration:none;border-radius:6px">${testo}</a></td></tr></table>`;
 }
 
 /** Grassetto, corsivo, codice e link dentro una riga (già con l'HTML neutralizzato). */
@@ -246,25 +246,27 @@ export const SEGNO_STILE = '<!-- stile-squadra -->';
  * gestionale, così l'immagine è sempre quella caricata in «La mia squadra».
  */
 export function paginaSquadra(corpo: string, s: StileSquadra) {
-  const font = "-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
-  const mono = "'Courier New',Courier,monospace";
+  // Montserrat, come il logo: chi la carica (Apple Mail, iOS, Samsung, Thunderbird) la usa, gli
+  // altri (Gmail, Outlook) ripiegano su un bastone semplice. Mai più il Courier della macchina da scrivere.
+  const font = "Montserrat,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
   return `<!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark">
 ${SEGNO_STILE}
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet">
 </head>
 <body style="margin:0;padding:0;background:#050605">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#050605" style="background:#050605">
 <tr><td align="center" style="padding:28px 12px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px">
-<tr><td style="padding:0 4px 14px;font:bold 13px/1.4 ${mono};letter-spacing:4px;text-transform:uppercase;color:${s.accento}">${esc(s.nome)}</td></tr>
+<tr><td style="padding:0 4px 14px;font:bold 13px/1.4 ${font};letter-spacing:3px;text-transform:uppercase;color:${s.accento}">${esc(s.nome)}</td></tr>
 <tr><td bgcolor="#0e110e" style="background:#0e110e;border:1px solid #232a23;border-top:3px solid ${s.accento};border-radius:10px;padding:28px 26px;color:#e7ede7;font:15px/1.6 ${font}">
 ${corpo}
 </td></tr>
 <tr><td style="padding:24px 4px 0">
 <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
 <td style="padding-right:14px;vertical-align:middle"><img src="{logoUrl}" width="56" height="56" alt="${esc(s.nome)}" style="display:block;width:56px;height:56px;border-radius:50%;border:1px solid #232a23"></td>
-<td style="vertical-align:middle;font:13px/1.5 ${font};color:#7f8a7f"><span style="font:bold 14px/1.4 ${mono};letter-spacing:2px;text-transform:uppercase;color:#e7ede7">${esc(s.nome)}</span><br>${esc(s.motto)}</td>
+<td style="vertical-align:middle;font:13px/1.5 ${font};color:#7f8a7f"><span style="font:bold 14px/1.4 ${font};letter-spacing:1.5px;text-transform:uppercase;color:#e7ede7">${esc(s.nome)}</span><br>${esc(s.motto)}</td>
 </tr></table>
 </td></tr>
 <tr><td style="padding:18px 4px 0;font:11px/1.5 ${font};color:#7f8a7f">${NON_RISPONDERE}</td></tr>

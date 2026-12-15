@@ -5,6 +5,17 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.95.1 — 15 dicembre 2026
+
+### Correzioni
+
+- **Le email con lo stile della squadra in Montserrat.** Il nome in cima e
+  nella firma non sono più nel carattere da macchina da scrivere: tutta la
+  cornice è in Montserrat (dove il programma di posta non la carica, un
+  carattere semplice senza grazie).
+- **Il logo nella firma dell'avviso di iscrizione.** Nell'email che invita a
+  iscriversi il logo in fondo non si vedeva: ora c'è.
+
 ## 3.95.0 — 14 dicembre 2026
 
 ### Nuovo

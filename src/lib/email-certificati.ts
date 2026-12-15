@@ -112,7 +112,7 @@ async function valori(c: Certificato): Promise<Record<string, string>> {
  * gestionale e il logo. Il logo punta al file vero (non al rinvio): alcuni
  * client di posta non seguono i rinvii delle immagini.
  */
-async function linkPubblici() {
+export async function linkPubblici() {
   const base = await indirizzoPubblico();
   if (!base) return { linkCertificati: '', linkGestionale: '', logoUrl: '' };
   const s = await leggiMiaSquadra();
