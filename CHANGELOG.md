@@ -5,6 +5,27 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.96.0 — 15 dicembre 2026
+
+### Nuovo
+
+- **La posizione di casa, nei passaggi.** Chi chiede un passaggio (o è già in
+  macchina) senza aver detto «chi mi porta può sapere dove abito» trova il
+  pulsante **Condividi la posizione di casa**: accende lo stesso consenso del
+  profilo, e chi guida lo viene a sapere. Senza indirizzo nel profilo, il
+  pulsante porta a scriverlo.
+- **Chi guida sa chi non la condivide.** In «A bordo», accanto a chi sale e a
+  chi chiede un posto, c'è scritto «Non condivide la posizione di casa» e il
+  pulsante **Chiedi la posizione**, che gli manda la notifica. Anche le
+  notifiche di una richiesta o di un sì lo dicono.
+- **Prima si apre il documento, poi si firma.** Nell'iscrizione «Firma col
+  dito» e «Firmo su carta» restano spenti finché non si apre il documento dal
+  link, e la pagina lo scrive. «Non lo firmo» resta sempre possibile.
+
+### Correzioni
+
+- Chi chiede un passaggio: «No» viene prima di «Lo porto», a destra il sì.
+
 ## 3.95.2 — 15 dicembre 2026
 
 ### Correzioni
