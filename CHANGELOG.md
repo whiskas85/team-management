@@ -5,6 +5,16 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.95.2 — 15 dicembre 2026
+
+### Correzioni
+
+- **Il logo nella firma delle email, anche su Gmail in modalità scura.**
+  Gmail invertiva i colori del logo con le parti trasparenti (il tondo nero
+  diventava bianco). Le email ora usano una copia del logo piena, su fondo
+  scuro, che non viene toccata; e se la squadra non ha un logo, le iniziali
+  arrivano come immagine e non più come SVG, che Gmail non mostra.
+
 ## 3.95.1 — 15 dicembre 2026
 
 ### Correzioni

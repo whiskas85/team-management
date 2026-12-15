@@ -116,11 +116,12 @@ export async function linkPubblici() {
   const base = await indirizzoPubblico();
   if (!base) return { linkCertificati: '', linkGestionale: '', logoUrl: '' };
   const s = await leggiMiaSquadra();
+  // la copia per le email: piena, su fondo scuro (Gmail in modalità scura inverte la trasparenza)
   const logoUrl = s?.logoPath
-    ? `${base}/api/squadra/logo?v=${s.aggiornatoIl.getTime()}`
+    ? `${base}/api/squadra/logo?email=1&v=${s.aggiornatoIl.getTime()}`
     : PARTENZA.logo
       ? `${base}${PARTENZA.logo}`
-      : `${base}/api/squadra/logo`;
+      : `${base}/api/squadra/logo?email=1`;
   // dal login: chi è già dentro passa dritto, gli altri ci arrivano appena entrati
   return { linkCertificati: `${base}/login?dopo=/certificati`, linkGestionale: base, logoUrl };
 }
