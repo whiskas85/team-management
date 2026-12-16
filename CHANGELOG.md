@@ -5,6 +5,22 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.99.0 — 16 dicembre 2026
+
+### Nuovo
+
+- **Safeguarding.** Una pagina nuova, nel menu accanto ai regolamenti, con il
+  **modello organizzativo** contro abusi, violenze e discriminazioni (il MOG
+  che la legge sullo sport chiede a ogni associazione) e il **Responsabile** a
+  cui rivolgersi, con «Scrivi» e «Chiama». La legge chi ha un account.
+- **Il modello a tutti, per email.** Chi lo gestisce (permesso nuovo
+  «Safeguarding», di fabbrica ad Admin, Amministrazione e Segreteria) lo
+  aggiorna da «Modifica» e lo manda con **Manda a tutti**: a chi è in squadra o
+  a tutti gli account attivi, un'email per persona con lo stile della squadra.
+  Il testo si scrive lì, coi segnaposto ({nome}, {responsabile}, {link}…), e
+  resta come proposta per la volta dopo. Sotto, gli invii: quante partite,
+  quante no e perché.
+
 ## 3.98.0 — 16 dicembre 2026
 
 ### Nuovo

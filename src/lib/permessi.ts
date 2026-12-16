@@ -483,6 +483,19 @@ export const CATALOGO: Area[] = [
         ],
       },
       {
+        chiave: 'comunicazione.safeguarding',
+        titolo: 'Safeguarding',
+        azioni: [
+          {
+            chiave: 'safeguarding.gestisci',
+            titolo: 'Modello organizzativo, Responsabile e invio a tutti',
+            spiega:
+              'Aggiornare il modello contro abusi e discriminazioni e i contatti del Responsabile, e mandarli per email. Leggerli possono tutti.',
+            preset: [A, AM, SE],
+          },
+        ],
+      },
+      {
         chiave: 'comunicazione.mercatino',
         titolo: 'Mercatino',
         azioni: [

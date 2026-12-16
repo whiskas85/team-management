@@ -1,0 +1,64 @@
+import type { StatoOperatore } from '@prisma/client';
+import { prisma } from './db';
+import { vedeAttivitaSquadra } from './domain';
+
+/**
+ * Il safeguarding: la tutela dei tesserati contro abusi, violenze e
+ * discriminazioni (d.lgs. 39/2021, art. 16). L'associazione deve avere un
+ * modello organizzativo (MOG) e un Responsabile, e farli conoscere: a chi si
+ * tessera, e a tutti per email quando il modello si adotta o cambia.
+ *
+ * La pagina /safeguarding li mostra a chiunque abbia un account; chi ha
+ * `safeguarding.gestisci` li aggiorna e li manda.
+ */
+
+export const leggiSafeguarding = () => prisma.safeguarding.findUnique({ where: { id: 'unico' } });
+
+/** A chi va l'email: chi è in squadra, oppure ogni account che entra ancora. */
+export const DESTINATARI = {
+  SQUADRA: 'Chi è in squadra',
+  TUTTI: 'Tutti gli account attivi (anche i nuovi)',
+} as const;
+export type Destinatari = keyof typeof DESTINATARI;
+
+const FUORI: StatoOperatore[] = ['REGISTRATO', 'RIFIUTATO', 'DISABILITATO'];
+
+export async function destinatari(a: Destinatari) {
+  const utenti = await prisma.user.findMany({
+    where: { stato: { notIn: FUORI } },
+    select: { id: true, nome: true, email: true, stato: true },
+    orderBy: [{ cognome: 'asc' }, { nome: 'asc' }],
+  });
+  return utenti.filter(
+    (u) => u.email && (a === 'TUTTI' || vedeAttivitaSquadra(u.stato)),
+  );
+}
+
+/** I segnaposto dell'email, con quello che diventano. */
+export const SEGNAPOSTI_SAFEGUARDING = [
+  { chiave: 'nome', spiega: 'il nome di chi riceve' },
+  { chiave: 'squadra', spiega: 'il nome della squadra' },
+  { chiave: 'responsabile', spiega: 'il nome del Responsabile' },
+  { chiave: 'emailResponsabile', spiega: "l'email del Responsabile" },
+  { chiave: 'telefonoResponsabile', spiega: 'il telefono del Responsabile' },
+  { chiave: 'link', spiega: 'il link alla pagina del safeguarding nel gestionale' },
+];
+
+export const OGGETTO_PARTENZA = '{squadra}: il modello contro abusi, violenze e discriminazioni';
+
+/** La proposta della prima email: poi resta quella mandata l'ultima volta. */
+export const TESTO_PARTENZA = [
+  'Ciao {nome},',
+  '',
+  "l'associazione ha adottato (o aggiornato) il **modello organizzativo e di controllo** per la tutela di tutti i tesserati contro abusi, violenze e discriminazioni, come chiede la legge sullo sport (d.lgs. 39/2021).",
+  '',
+  'Il modello si legge per intero nel gestionale:',
+  '',
+  '[Leggi il modello]({link})',
+  '',
+  'Per qualunque segnalazione o dubbio puoi rivolgerti al **Responsabile contro abusi, violenze e discriminazioni**, in modo riservato:',
+  '',
+  '- {responsabile}',
+  '- Email: {emailResponsabile}',
+  '- Telefono: {telefonoResponsabile}',
+].join('\n');

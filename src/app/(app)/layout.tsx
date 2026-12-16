@@ -576,6 +576,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (vedeAttivitaSquadra(utente.stato)) {
     voci.push({ href: '/statuto', label: 'Statuto', icona: 'bozza', gruppo: 'regolamenti' });
   }
+  // il modello contro abusi e discriminazioni e il Responsabile: la legge
+  // chiede che li conosca ogni tesserato, quindi li vede chiunque entri
+  voci.push({
+    href: '/safeguarding',
+    label: 'Safeguarding',
+    icona: 'scudo',
+    gruppo: 'regolamenti',
+  });
 
   // certificati e tesseramento hanno senso solo per chi è in squadra
   if (vedeAreaTesseramento(utente.stato)) {

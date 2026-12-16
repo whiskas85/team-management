@@ -3693,3 +3693,41 @@ model VisitaDemo {
   @@index([quando])
   @@index([visitatore])
 }
+
+// ---------------------------------------------------------------- safeguarding
+
+/// La tutela contro abusi, violenze e discriminazioni (d.lgs. 39/2021, art. 16):
+/// il modello organizzativo (MOG) e il Responsabile, che ogni tesserato deve
+/// conoscere. Una riga sola: «unico».
+model Safeguarding {
+  id                   String    @id @default("unico")
+  responsabileNome     String    @default("")
+  responsabileEmail    String    @default("")
+  responsabileTelefono String    @default("")
+  /// Il modello organizzativo, in Markdown: lo si legge nella pagina.
+  modello              String    @default("")
+  adottatoIl           DateTime?
+  /// L'ultima email mandata, che diventa la proposta per la prossima.
+  emailOggetto         String    @default("")
+  emailTesto           String    @default("")
+  aggiornatoIl         DateTime  @updatedAt
+  aggiornatoDa         String    @default("")
+}
+
+/// Un invio del modello a tutti: quando, chi, a quanti, com'è andata.
+model InvioSafeguarding {
+  id         String   @id @default(cuid())
+  il         DateTime @default(now())
+  da         String
+  oggetto    String
+  /// SQUADRA (chi è in squadra) o TUTTI (ogni account attivo).
+  a          String
+  totale     Int
+  partite    Int      @default(0)
+  fallite    Int      @default(0)
+  /// Gli indirizzi a cui non è partita, col motivo.
+  errori     String   @default("")
+  finitoIl   DateTime?
+
+  @@index([il])
+}
