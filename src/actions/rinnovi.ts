@@ -301,6 +301,61 @@ export async function salvaPasso(_p: StatoForm, fd: FormData): Promise<StatoForm
   return { ok: pdf?.pdfPath ? 'Salvato: ora abbina i campi del PDF ai dati.' : 'Passo salvato.' };
 }
 
+/**
+ * Copia in fondo a un modello i passi scelti da altri modelli (es. i documenti
+ * del rinnovo nella nuova iscrizione): testo, impostazioni e PDF con i campi,
+ * ognuno con la sua copia del file, così cambiarne uno non tocca l'altro.
+ */
+export async function copiaPassi(_p: StatoForm, fd: FormData): Promise<StatoForm> {
+  if (!(await gestore())) return { errore: 'Non hai i permessi.' };
+  const modelloId = str(fd, 'modelloId');
+  const ids = fd.getAll('passo').filter((v): v is string => typeof v === 'string' && !!v);
+  if (!ids.length) return { errore: 'Scegli almeno un passo da copiare.' };
+  const [modello, passi] = await Promise.all([
+    prisma.modelloIscrizione.findUnique({ where: { id: modelloId }, select: { id: true } }),
+    prisma.passoIscrizione.findMany({
+      where: { id: { in: ids }, modelloId: { not: modelloId } },
+      orderBy: [{ modelloId: 'asc' }, { ordine: 'asc' }],
+    }),
+  ]);
+  if (!modello) return { errore: 'Modello non trovato.' };
+  if (!passi.length) return { errore: 'Nessuno dei passi scelti esiste più.' };
+  // nell'ordine in cui sono stati spuntati i modelli, e dentro ognuno nel suo ordine
+  passi.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+  const pdf = await Promise.all(
+    passi.map((p) =>
+      p.pdfPath ? copiaAllegato(p.pdfPath, 'rinnovi/modelli').catch(() => null) : null,
+    ),
+  );
+  const ultimo = await prisma.passoIscrizione.aggregate({
+    where: { modelloId },
+    _max: { ordine: true },
+  });
+  const base = (ultimo._max.ordine ?? -1) + 1;
+  await prisma.passoIscrizione.createMany({
+    data: passi.map((p, i) => ({
+      modelloId,
+      ordine: base + i,
+      tipo: p.tipo,
+      titolo: p.titolo,
+      testo: p.testo,
+      obbligatorio: p.obbligatorio,
+      inoltra: p.inoltra,
+      pdfPath: pdf[i],
+      pdfNome: pdf[i] ? p.pdfNome : null,
+      mappaCampi: p.mappaCampi as Prisma.InputJsonValue,
+    })),
+  });
+  const persi = passi.filter((p, i) => p.pdfPath && !pdf[i]).map((p) => `«${p.titolo}»`);
+  aggiorna();
+  revalidatePath(`/admin/rinnovi/modelli/${modelloId}`);
+  if (persi.length)
+    return {
+      ok: `Copiati ${passi.length} passi, ma il PDF di ${persi.join(', ')} non si è trovato: ricaricalo nel passo.`,
+    };
+  return { ok: passi.length === 1 ? 'Passo copiato.' : `Copiati ${passi.length} passi.` };
+}
+
 export async function eliminaPasso(_p: StatoForm, fd: FormData): Promise<StatoForm> {
   if (!(await gestore())) return { errore: 'Non hai i permessi.' };
   const p = await prisma.passoIscrizione.delete({ where: { id: str(fd, 'id') } });

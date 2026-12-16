@@ -25,6 +25,7 @@ import {
   eliminaPasso,
   riordinaPassi,
   salvaModello,
+  copiaPassi,
 } from '@/actions/rinnovi';
 
 export const dynamic = 'force-dynamic';
@@ -47,6 +48,16 @@ export default async function ModelloPage({ params }: { params: Promise<{ id: st
   if (!m) notFound();
   const campi = campiDi(m.campi);
   const anno = await stagioneIscrizioni();
+  // gli altri modelli coi loro passi, per «Copia da un altro modello»
+  const altri = await prisma.modelloIscrizione.findMany({
+    where: { id: { not: m.id }, passi: { some: {} } },
+    select: {
+      id: true,
+      nome: true,
+      passi: { orderBy: { ordine: 'asc' }, select: { id: true, titolo: true, tipo: true } },
+    },
+    orderBy: { ordine: 'asc' },
+  });
   const [tariffe, casse] = await Promise.all([
     prisma.tariffa.findMany({
       where: { attiva: true, OR: [{ stagioneId: null }, { stagioneId: anno.id }] },
@@ -195,15 +206,55 @@ export default async function ModelloPage({ params }: { params: Promise<{ id: st
                   : `${m.passi.filter((p) => p.tipo === 'LETTURA').length} da leggere · ${m.passi.filter((p) => p.tipo === 'FIRMA').length} da firmare`}
               </p>
             </div>
-            <BottoneModale
-              etichetta="Aggiungi"
-              icona="aggiungi"
-              titolo="Nuovo passo"
-              className="btn-primary btn-sm"
-              larga
-            >
-              <FormPasso modelloId={m.id} segnaposti={SEGNAPOSTI} />
-            </BottoneModale>
+            <div className="flex flex-wrap justify-end gap-2">
+              {altri.length > 0 && (
+                <BottoneModale
+                  etichetta="Copia da un altro modello"
+                  icona="duplica"
+                  titolo="Copia passi da un altro modello"
+                  className="btn-ghost btn-sm"
+                >
+                  <FormAzione azione={copiaPassi}>
+                    <input type="hidden" name="modelloId" value={m.id} />
+                    <p className="text-sm text-muted">
+                      Spunta i passi da copiare: vanno in fondo a questo modello, coi loro testi e i
+                      PDF. Poi si possono cambiare qui senza toccare l&apos;originale.
+                    </p>
+                    <div className="mt-3 space-y-4">
+                      {altri.map((a) => (
+                        <fieldset key={a.id}>
+                          <legend className="titolo-sezione">{a.nome}</legend>
+                          <div className="mt-1 space-y-1">
+                            {a.passi.map((p) => (
+                              <label
+                                key={p.id}
+                                className="flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm"
+                              >
+                                <input type="checkbox" name="passo" value={p.id} />
+                                <span className="min-w-0 flex-1 truncate">{p.titolo}</span>
+                                <Badge>{p.tipo === 'FIRMA' ? 'Da firmare' : 'Da leggere'}</Badge>
+                              </label>
+                            ))}
+                          </div>
+                        </fieldset>
+                      ))}
+                    </div>
+                    <PiedeFinestra>
+                      <Invia icona="duplica">Copia</Invia>
+                    </PiedeFinestra>
+                  </FormAzione>
+                </BottoneModale>
+              )}
+              <BottoneModale
+                etichetta="Aggiungi"
+                icona="aggiungi"
+                titolo="Nuovo passo"
+                className="btn-primary btn-sm"
+                larga
+              >
+                <FormPasso modelloId={m.id} segnaposti={SEGNAPOSTI} />
+              </BottoneModale>
+            </div>
           </div>
           {m.passi.length > 0 && (
             <div className="mt-2">

@@ -5,6 +5,17 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.98.0 — 16 dicembre 2026
+
+### Nuovo
+
+- **Copia i passi da un altro modello.** Nei modelli di iscrizione, accanto ad
+  «Aggiungi», c'è **Copia da un altro modello**: si spuntano i passi (da
+  leggere o da firmare) degli altri modelli e finiscono in fondo a questo, coi
+  testi, le impostazioni e i PDF con i campi. Ognuno ha la sua copia: cambiarlo
+  qui non tocca l'originale. Utile per portare i documenti del rinnovo nella
+  nuova iscrizione.
+
 ## 3.97.0 — 15 dicembre 2026
 
 ### Nuovo
