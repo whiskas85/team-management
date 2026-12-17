@@ -3707,6 +3707,9 @@ model Safeguarding {
   /// Il modello organizzativo, in Markdown: lo si legge nella pagina.
   modello              String    @default("")
   adottatoIl           DateTime?
+  /// Il modulo di segnalazione caricato (PDF o Word), da scaricare nella pagina.
+  moduloPath           String?
+  moduloNome           String?
   /// L'ultima email mandata, che diventa la proposta per la prossima.
   emailOggetto         String    @default("")
   emailTesto           String    @default("")

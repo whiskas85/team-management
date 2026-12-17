@@ -89,6 +89,34 @@ export default async function SafeguardingPage() {
                     />
                   </Campo>
                 </div>
+                <p className="titolo-sezione mt-5">Il modulo di segnalazione</p>
+                <p className="mt-0.5 text-[11px] text-muted">
+                  Quello dell&apos;associazione, in PDF o Word: nella pagina si scarica sotto i
+                  contatti del Responsabile.
+                </p>
+                <div className="mt-2 space-y-2">
+                  {sg?.moduloNome && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line px-3 py-2 text-sm">
+                      <a
+                        href="/api/safeguarding/modulo"
+                        className="min-w-0 truncate text-nvg underline underline-offset-2"
+                      >
+                        {sg.moduloNome}
+                      </a>
+                      <label className="flex items-center gap-2 text-xs text-muted">
+                        <input type="checkbox" name="togliModulo" /> Toglilo
+                      </label>
+                    </div>
+                  )}
+                  <Campo label={sg?.moduloNome ? 'Sostituiscilo con' : 'Carica il modulo'}>
+                    <input
+                      type="file"
+                      name="modulo"
+                      accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                      className="input"
+                    />
+                  </Campo>
+                </div>
                 <p className="titolo-sezione mt-5">Il modello organizzativo</p>
                 <div className="mt-2 grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <Campo label="Adottato il">
@@ -152,6 +180,20 @@ export default async function SafeguardingPage() {
             </div>
           ) : (
             <p className="mt-2 text-sm text-muted">Il Responsabile non è ancora stato indicato.</p>
+          )}
+          {sg?.moduloPath && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line px-3 py-2">
+              <div className="min-w-0">
+                <p className="text-sm font-medium">Modulo di segnalazione</p>
+                <p className="text-[11px] text-muted">
+                  Per mettere tutto per iscritto: compilalo e mandalo al Responsabile. Non è
+                  obbligatorio: va bene anche a voce o con una email.
+                </p>
+              </div>
+              <a href="/api/safeguarding/modulo" className="btn-ghost btn-sm ml-auto">
+                <Icona nome="scarica" size={14} /> Scarica
+              </a>
+            </div>
           )}
           <p className="mt-3 text-[11px] text-muted">
             Puoi rivolgerti al Responsabile per qualsiasi abuso, molestia o discriminazione che

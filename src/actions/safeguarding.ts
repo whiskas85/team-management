@@ -5,14 +5,20 @@ import { after } from 'next/server';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { puo } from '@/lib/permessi';
-import { data, enumVal, str, type StatoForm } from '@/lib/form';
+import { bool, data, enumVal, str, type StatoForm } from '@/lib/form';
 import { nomeCompleto } from '@/lib/format';
 import { indirizzoPubblico, inviaEmail } from '@/lib/posta';
 import { componiCorpo, riempi } from '@/lib/email-corpo';
 import { stileDellaSquadra } from '@/lib/email-stile';
 import { linkPubblici } from '@/lib/email-certificati';
 import { marchio } from '@/lib/mia-squadra';
-import { destinatari, leggiSafeguarding, type Destinatari } from '@/lib/safeguarding';
+import {
+  REGOLE_MODULO,
+  destinatari,
+  leggiSafeguarding,
+  type Destinatari,
+} from '@/lib/safeguarding';
+import { eliminaAllegato, salvaAllegato } from '@/lib/storage';
 
 async function gestore() {
   const me = await requireUser();
@@ -28,7 +34,20 @@ export async function salvaSafeguarding(_p: StatoForm, fd: FormData): Promise<St
   const responsabileEmail = str(fd, 'responsabileEmail');
   if (responsabileEmail && !EMAIL.test(responsabileEmail))
     return { errore: `L'email del Responsabile non sembra giusta: «${responsabileEmail}».` };
+  // il modulo di segnalazione: uno nuovo prende il posto del vecchio
+  const prima = await leggiSafeguarding();
+  let modulo: { moduloPath: string | null; moduloNome: string | null } | null = null;
+  const file = fd.get('modulo');
+  if (file instanceof File && file.size > 0) {
+    try {
+      const f = await salvaAllegato(file, 'safeguarding', REGOLE_MODULO);
+      modulo = { moduloPath: f.filePath, moduloNome: f.fileName };
+    } catch (e) {
+      return { errore: (e as Error).message };
+    }
+  } else if (bool(fd, 'togliModulo')) modulo = { moduloPath: null, moduloNome: null };
   const valori = {
+    ...(modulo ?? {}),
     responsabileNome: str(fd, 'responsabileNome'),
     responsabileEmail,
     responsabileTelefono: str(fd, 'responsabileTelefono'),
@@ -41,6 +60,7 @@ export async function salvaSafeguarding(_p: StatoForm, fd: FormData): Promise<St
     create: { id: 'unico', ...valori },
     update: valori,
   });
+  if (modulo && prima?.moduloPath) await eliminaAllegato(prima.moduloPath);
   revalidatePath('/safeguarding');
   return { ok: 'Salvato.' };
 }

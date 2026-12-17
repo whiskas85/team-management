@@ -5,6 +5,15 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.100.0 — 17 dicembre 2026
+
+### Nuovo
+
+- **Il modulo di segnalazione nel Safeguarding.** Da «Modifica» si carica il
+  modulo dell'associazione (PDF o Word) e lo si sostituisce o toglie quando
+  serve. Nella pagina compare sotto i contatti del Responsabile, con
+  **Scarica**: per chi vuole mettere tutto per iscritto, senza obbligo.
+
 ## 3.99.0 — 16 dicembre 2026
 
 ### Nuovo

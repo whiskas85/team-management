@@ -1,6 +1,7 @@
 import type { StatoOperatore } from '@prisma/client';
 import { prisma } from './db';
 import { vedeAttivitaSquadra } from './domain';
+import type { RegoleFile } from './storage';
 
 /**
  * Il safeguarding: la tutela dei tesserati contro abusi, violenze e
@@ -62,3 +63,19 @@ export const TESTO_PARTENZA = [
   '- Email: {emailResponsabile}',
   '- Telefono: {telefonoResponsabile}',
 ].join('\n');
+
+/** Il modulo di segnalazione: PDF o Word, com'è stato dato dall'associazione. */
+const TIPI_MODULO: Record<string, string> = {
+  '.pdf': 'application/pdf',
+  '.doc': 'application/msword',
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+};
+export const REGOLE_MODULO: RegoleFile = {
+  estensioni: Object.keys(TIPI_MODULO),
+  tipoDa: (e) => TIPI_MODULO[e] ?? 'application/octet-stream',
+  estensioneDa: (t) => Object.entries(TIPI_MODULO).find(([, v]) => v === t)?.[0] ?? null,
+  maxBytes: 10 * 1024 * 1024,
+  spiegazione: 'Il modulo va caricato in PDF o Word (.doc, .docx), al massimo 10 MB.',
+};
+export const TIPO_MODULO = (nome: string) =>
+  TIPI_MODULO[nome.slice(nome.lastIndexOf('.')).toLowerCase()] ?? 'application/octet-stream';
