@@ -148,7 +148,7 @@ export const quotaOnorata = (
  * nate: su una gara con lo schieramento la quota nasce quando il TL schiera,
  * e un nuovo segnato ma non ancora schierato non ne ha — ma non per questo
  * gioca gratis. Il prezzo è quello del club più quelli delle altre casse: il
- * Corso CQB che non chiede niente al club ma quaranta euro a SAT & Gaming non
+ * Corso CQB che non chiede niente al club ma quaranta euro a un'altra associazione non
  * è gratis.
  */
 export function nienteDaPagare(
@@ -199,7 +199,7 @@ export async function tariffePolizza(ids: string[]): Promise<TariffaPolizza[]> {
  * Lo dice la voce, non la cassa: nel tariffario ogni voce ha «paga la polizza
  * giornaliera», e così le quote aggiunte con il +. Una cassa conta quando la
  * quota che chiede a un esterno contiene una di quelle voci — sul Corso CQB la
- * giornata a chi tiene i nuovi sì, l'istruttore a SAT & Gaming no. Chi viene
+ * giornata a chi tiene i nuovi sì, l'istruttore a un'altra associazione no. Chi viene
  * da fuori paga le voci della card esterni; dove per quella cassa la card è
  * vuota paga come la squadra, e allora contano le voci della squadra. Il club
  * è la chiave vuota.

@@ -5,6 +5,17 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.100.1 — 17 dicembre 2026
+
+### Corretto
+
+- **Esempi generici.** Nei suggerimenti dei campi non compaiono più nomi,
+  indirizzi, email e telefoni veri: l'intestazione dei documenti d'iscrizione,
+  la casella e il mittente della posta, le coordinate e il posto d'esempio di
+  campi e ritrovi, il messaggio «non trovo niente» della ricerca dei posti.
+  Anche il nome con cui il gestionale si presenta ai servizi di mappe è
+  generico.
+
 ## 3.100.0 — 17 dicembre 2026
 
 ### Nuovo

@@ -1795,7 +1795,7 @@ export async function iscriviOperatori(_prev: StatoForm, fd: FormData): Promise<
   // selettore dice se la card è stata toccata — se no, il prezzo resta com'era.
   const nuovi = ammessi.filter((u) => !vedeAttivitaSquadra(u.stato));
   // Il prezzo c'è se c'è una quota qualsiasi, del club o di un'altra cassa: il
-  // Corso CQB non chiede niente al club ma 40 € a SAT & Gaming, e chiedere di
+  // Corso CQB non chiede niente al club ma 40 € a un'altra associazione, e chiedere di
   // decidere un prezzo che esiste già era un errore.
   const altreCasse = await prisma.quotaCassa.findMany({
     where: { eventId },

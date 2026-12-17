@@ -47,13 +47,13 @@ export type VoceAttivitaModulo = {
  *
  * Sono due perché non pagano la stessa cosa: la squadra al massimo divide un
  * contributo campo, un esterno paga la giocata. In ognuna si spuntano le voci
- * del tariffario — di qualsiasi cassa: quelle di Marco hanno la freccina «→
- * Marco» — e quello che il tariffario non ha si aggiunge con il +: un nome,
+ * del tariffario — di qualsiasi cassa: quelle di Mario hanno la freccina «→
+ * Mario» — e quello che il tariffario non ha si aggiunge con il +: un nome,
  * un importo, la cassa. Le quote aggiunte compaiono accanto alle altre, già
  * spuntate, e valgono solo per questa attività.
  *
  * Ogni cassa diventa un pagamento a sé: le voci spuntate del club fanno la
- * quota di sempre, quelle di Marco si pagano a Marco.
+ * quota di sempre, quelle di Mario si pagano a Mario.
  */
 export function QuoteEvento({
   listino,
@@ -316,7 +316,7 @@ function CardQuota({
 
       <p className="text-[11px] text-muted">Di cosa è fatta</p>
       {/* Divise per cassa, il club per primo: si vede subito cosa va a chi,
-          e le voci di Marco non si confondono con quelle del club */}
+          e le voci di Mario non si confondono con quelle del club */}
       {gruppiCassa.map((g) => (
         <div key={g.chiave} className="mt-2">
           <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted">

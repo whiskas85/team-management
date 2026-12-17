@@ -2,13 +2,13 @@
  * Il primo link dentro un testo scritto a mano.
  *
  * Le istruzioni di un metodo di pagamento sono testo libero — «PayPal:
- * paypal.me/zerodark, scrivi nome e attività nella causale» — e dentro può
+ * paypal.me/lamiasquadra, scrivi nome e attività nella causale» — e dentro può
  * esserci un indirizzo a cui chi paga deve arrivare. Qui lo si pesca, perché
  * diventi un pulsante invece di una stringa da copiare a mano dal telefono.
  *
  * Si riconoscono tre forme: con `http(s)://`, con `www.`, e un dominio seguito
- * da un percorso (`paypal.me/zerodark`, `satispay.com/app/...`). Un dominio
- * da solo non basta: «info@zerodarkteam.it» è una mail, non un link, e un
+ * da un percorso (`paypal.me/lamiasquadra`, `satispay.com/app/...`). Un dominio
+ * da solo non basta: «info@lamiasquadra.it» è una mail, non un link, e un
  * punto in mezzo a una frase non deve diventare un pulsante.
  *
  * Il testo intorno non si tocca: togliendo il link restavano frasi zoppe —

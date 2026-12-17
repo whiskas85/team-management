@@ -4,7 +4,7 @@
  * La usano la ricerca del luogo (actions/mappe) e il punto intermedio di un
  * viaggio (actions/tragitto).
  */
-const UA = 'ZeroDarkGestionale/1.0 (gestionale team softair)';
+const UA = 'GestionaleSquadra/1.0 (gestionale team softair)';
 
 export async function dintorni(
   lat: number,

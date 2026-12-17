@@ -114,8 +114,8 @@ export const spaccatoRighe = (righe: RigaQuota[] | undefined) =>
  *
  * Nelle due card — squadra ed esterni — si spuntano le voci del tariffario,
  * di qualsiasi cassa, e quelle aggiunte con il +. Qui ognuna finisce nella
- * cassa a cui va: quelle del club fanno la quota di sempre, quelle di Marco la
- * quota di Marco. Gli importi del tariffario si rileggono dal database, mai dal
+ * cassa a cui va: quelle del club fanno la quota di sempre, quelle di Mario la
+ * quota di Mario. Gli importi del tariffario si rileggono dal database, mai dal
  * modulo; le voci «al giorno» contano per ogni giorno dell'attività.
  */
 export async function leggiQuoteAttivita(

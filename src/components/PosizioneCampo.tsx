@@ -155,7 +155,7 @@ export function PosizioneCampo({ posizione }: { posizione?: Posizione }) {
           value={lat}
           onChange={(e) => setLat(e.target.value)}
           className="input num"
-          placeholder="45.307812"
+          placeholder="41.902782"
         />
       </Campo>
 
@@ -165,7 +165,7 @@ export function PosizioneCampo({ posizione }: { posizione?: Posizione }) {
           value={lng}
           onChange={(e) => setLng(e.target.value)}
           className="input num"
-          placeholder="7.957562"
+          placeholder="12.496366"
         />
       </Campo>
 

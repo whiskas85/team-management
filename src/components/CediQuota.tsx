@@ -11,7 +11,7 @@ export type Cedente = {
   id: string;
   nome: string;
   pagato: number;
-  /** Dove è stato pagato: «40 € al club · 15 € a SAT & Gaming». */
+  /** Dove è stato pagato: «40 € al club · 15 € a un'altra associazione». */
   dettaglio: string;
 };
 

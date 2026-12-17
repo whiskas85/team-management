@@ -15,7 +15,7 @@ import { casaDi } from './macchine';
  * curve, 60 km/h), e lo si dice (`stimato`).
  */
 
-const UA = 'ZeroDarkGestionale/1.0 (gestionale team softair)';
+const UA = 'GestionaleSquadra/1.0 (gestionale team softair)';
 const OSRM = 'https://router.project-osrm.org';
 
 export type Punto = { lat: number; lng: number };

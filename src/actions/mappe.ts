@@ -21,7 +21,7 @@ export type LuogoRisolto = {
   avviso?: string;
 };
 
-const UA = 'ZeroDarkGestionale/1.0 (gestionale team softair)';
+const UA = 'GestionaleSquadra/1.0 (gestionale team softair)';
 
 /**
  * Segue un link accorciato di Google un passo alla volta e si ferma appena
@@ -56,7 +56,7 @@ async function espandi(link: string): Promise<{ url?: string; errore?: string }>
       risposta = await fetch(indirizzo.toString(), {
         redirect: 'manual',
         signal: AbortSignal.timeout(8000),
-        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ZeroDarkGestionale/1.0)' },
+        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; GestionaleSquadra/1.0)' },
       });
     } catch {
       return { errore: 'Non sono riuscito ad aprire il link. Riprova o incollalo per esteso.' };
@@ -115,7 +115,7 @@ type Punto = { lat: number; lng: number };
 /**
  * Cerca un indirizzo o un posto. Prima Nominatim (OpenStreetMap: bravo con
  * gli indirizzi), poi Photon (stessi dati, ma trova i posti anche col nome
- * scritto in un altro ordine o a metà: «Valsusa Rugby»). Nessuna chiave, uso
+ * scritto in un altro ordine o a metà: «Campo sportivo»). Nessuna chiave, uso
  * sporadico.
  */
 async function cerca(query: string): Promise<Punto | null> {
@@ -371,7 +371,7 @@ async function risolvi(testo: string): Promise<LuogoRisolto> {
 
 export type PostoTrovato = {
   id: string;
-  /** Il nome del posto («Valsusa Rugby»), o la via se è un indirizzo. */
+  /** Il nome del posto («Campo sportivo»), o la via se è un indirizzo. */
   nome: string;
   /** Il resto: via, paese, provincia. */
   indirizzo: string;
@@ -386,7 +386,7 @@ export type PostoTrovato = {
 
 /**
  * Dove si gioca di solito: il centro dei campi della squadra. Le ricerche
- * preferiscono i posti lì vicino («Valsusa Rugby» in Val di Susa, non a
+ * preferiscono i posti lì vicino («Campo sportivo» vicino a casa, non a
  * Milano), senza escludere gli altri.
  */
 async function centroSquadra(): Promise<Punto> {
@@ -550,7 +550,7 @@ export async function cercaPosti(
     return {
       risultati,
       errore:
-        'Non trovo niente. Prova con il paese («Valsusa Rugby Sant’Ambrogio»), con l’indirizzo, o incolla il link di Maps del posto.',
+        'Non trovo niente. Prova con il paese («Campo sportivo Roma»), con l’indirizzo, o incolla il link di Maps del posto.',
     };
   return { risultati };
 }

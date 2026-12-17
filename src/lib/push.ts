@@ -64,7 +64,7 @@ export const chiavePubblica = () => process.env.VAPID_PUBLIC_KEY ?? null;
 
 function preparaMittente() {
   webpush.setVapidDetails(
-    process.env.VAPID_SUBJECT || 'mailto:presidente@zerodarkteam.it',
+    process.env.VAPID_SUBJECT || 'mailto:admin@example.com',
     process.env.VAPID_PUBLIC_KEY as string,
     process.env.VAPID_PRIVATE_KEY as string,
   );

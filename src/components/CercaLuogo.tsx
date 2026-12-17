@@ -56,7 +56,7 @@ export function CercaLuogo({
   const scelto = (p: PostoScelto) => {
     setPunto({ lat: p.lat, lng: p.lng });
     // col campo del nome a parte, qui va l'indirizzo; senza, nome e indirizzo
-    // insieme («Valsusa Rugby, Via …, Sant'Ambrogio di Torino»)
+    // insieme («Campo sportivo, Via …, Roma»)
     if (nomePosto) {
       if (!nomeDato.trim() && p.nome) setNomeDato(p.nome);
       setTesto(p.indirizzo || p.nome);

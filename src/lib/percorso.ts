@@ -18,7 +18,7 @@ import { meta } from './macchine';
  * accanto ai chilometri.
  */
 
-const UA = 'ZeroDarkGestionale/1.0 (gestionale team softair)';
+const UA = 'GestionaleSquadra/1.0 (gestionale team softair)';
 
 type Punto = { lat: number; lng: number };
 

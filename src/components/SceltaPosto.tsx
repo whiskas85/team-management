@@ -211,7 +211,7 @@ export function SceltaPosto({
                 }
               }}
               className="input flex-1"
-              placeholder="es. Valsusa Rugby Sant’Ambrogio, o un link di Maps"
+              placeholder="es. Campo sportivo comunale, o un link di Maps"
               autoFocus={!punto}
             />
             <button

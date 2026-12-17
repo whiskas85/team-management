@@ -1221,7 +1221,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
   // gratis senza averlo deciso — e poterlo assicurare senza che abbia pagato:
   // il selettore allora chiede il prezzo prima di aggiungerlo.
   // Conta anche una quota di un'altra cassa: il Corso CQB non chiede niente al
-  // club, ma i suoi prezzi li ha — a SAT & Gaming e a chi tiene i nuovi.
+  // club, ma i suoi prezzi li ha — a un'altra associazione e a chi tiene i nuovi.
   /*
    * Il prezzo per gli esterni com'è oggi, per la card del selettore: le voci
    * del listino spuntate, l'importo aggiunto a mano (le quote aggiunte con il +

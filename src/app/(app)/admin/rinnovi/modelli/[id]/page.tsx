@@ -427,7 +427,7 @@ export default async function ModelloPage({ params }: { params: Promise<{ id: st
                   defaultValue={m.intestazione ?? ''}
                   className="input"
                   placeholder={
-                    'A.S.D. SAT&Gaming\nVia Valle Miglioretti 28 · 10025 Pino Torinese (TO)\nsatandgaming@gmail.com · Tel. 327 7462690'
+                    'A.S.D. La Tua Associazione\nVia Roma 1 · 00100 Roma (RM)\ninfo@associazione.it · Tel. 333 123 4567'
                   }
                 />
               </Campo>

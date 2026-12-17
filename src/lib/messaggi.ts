@@ -116,7 +116,7 @@ export function numeroInternazionale(telefono: string | null, prefisso = '39') {
 export type Bozza = {
   /** Vuoto per i messaggi di gruppo, che non hanno un destinatario singolo. */
   userId?: string | null;
-  /** Come si legge il destinatario: "Gruppo Zero Dark" oppure "Marco Allario". */
+  /** Come si legge il destinatario: "Gruppo della squadra" oppure "Mario Rossi". */
   aChi: string;
   /** Numero della persona o id del gruppo. */
   destinazione: string;

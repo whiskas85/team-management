@@ -90,7 +90,7 @@ export default async function PostaPage() {
                 required
                 defaultValue={s?.utente ?? ''}
                 className="input"
-                placeholder="es. info@zerodarkteam.it"
+                placeholder="es. info@lamiasquadra.it"
                 autoComplete="off"
               />
             </Campo>
@@ -116,7 +116,7 @@ export default async function PostaPage() {
                 name="nomeMittente"
                 defaultValue={s?.nomeMittente ?? ''}
                 className="input"
-                placeholder="es. Zero Dark Team"
+                placeholder="es. La mia squadra"
               />
             </Campo>
             <Campo label="Server SMTP *">

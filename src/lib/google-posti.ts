@@ -24,7 +24,7 @@ export type PostoGoogle = {
 
 const meseDi = (d = new Date()) => d.toISOString().slice(0, 7);
 
-/** «Via Roma 12, 10057 Sant'Ambrogio di Torino TO, Italia» → senza «Italia». */
+/** «Via Roma 12, 00100 Roma RM, Italia» → senza «Italia». */
 const senzaPaese = (s: string) => s.replace(/,\s*Italia$/i, '').trim();
 
 /**
