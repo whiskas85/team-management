@@ -1,3 +1,5 @@
+import { perData, vistaArchivio } from '@/lib/archivio';
+import { SceltaArchivio } from '@/components/SceltaArchivio';
 import { puo } from '@/lib/permessi';
 import { PiedeFinestra } from '@/components/PiedeFinestra';
 import { soloAtleti } from '@/lib/ruoli';
@@ -36,10 +38,12 @@ import { stagioneAttiva, stagioniAperte } from '@/lib/stagioni';
 export default async function CalendarioPage({
   searchParams,
 }: {
-  searchParams: Promise<{ vista?: string; rifiutato?: string }>;
+  searchParams: Promise<{ vista?: string; rifiutato?: string; archivio?: string }>;
 }) {
   const me = await requireUser();
-  const { vista, rifiutato } = await searchParams;
+  const { vista, rifiutato, archivio } = await searchParams;
+  // le stagioni chiuse non si vedono nel mese e nello storico, se non scelte
+  const arch = await vistaArchivio(archivio);
   // Si apre su quello che c'è da fare, non sulla griglia del mese: chi entra
   // nel calendario vuole sapere cosa viene, e il mese è la vista che si sceglie
   // quando si cerca una data precisa.
@@ -89,7 +93,13 @@ export default async function CalendarioPage({
     attuale === 'mese'
       ? await prisma.event.findMany({
           // gli inviti cancellati dalla vista non si vedono più da nessuna parte
-          where: { AND: [filtroVisibilita(me.stato, vedeBozze, me.id), { origineNascosta: false }] },
+          where: {
+            AND: [
+              filtroVisibilita(me.stato, vedeBozze, me.id),
+              { origineNascosta: false },
+              perData('inizio', arch),
+            ],
+          },
           orderBy: { inizio: 'asc' },
           select: {
             id: true,
@@ -140,7 +150,12 @@ export default async function CalendarioPage({
               ? // gli inviti delle squadre collegate non ancora accettati
                 { status: 'INVITATA', origineNascosta: false }
               : attuale === 'passati'
-              ? { inizio: { lt: new Date() }, status: { not: 'INVITATA' } }
+              ? {
+                  AND: [
+                    { inizio: { lt: new Date() }, status: { not: 'INVITATA' } },
+                    perData('inizio', arch),
+                  ],
+                }
               : {
                   // Un'attività annullata non è più in programma: lasciarla fra
                   // quelle che verranno vuol dire farla contare nei piani di
@@ -254,6 +269,10 @@ export default async function CalendarioPage({
           </div>
         }
       />
+
+      {(attuale === 'passati' || attuale === 'mese') && (
+        <SceltaArchivio vista={arch} percorso="/calendario" parametri={{ vista: attuale }} />
+      )}
 
       {rifiutato && (
         <div className="mb-4 rounded-md border border-line bg-surface2 px-4 py-2.5 text-sm text-muted">

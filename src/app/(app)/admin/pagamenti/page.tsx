@@ -1,3 +1,5 @@
+import { perQuote, vistaArchivio } from '@/lib/archivio';
+import { SceltaArchivio } from '@/components/SceltaArchivio';
 import { Persona } from '@/components/Persona';
 import { puo } from '@/lib/permessi';
 import Link from 'next/link';
@@ -60,10 +62,12 @@ const DA_GESTIRE: Prisma.PaymentWhereInput = {
 export default async function AdminPagamentiPage({
   searchParams,
 }: {
-  searchParams: Promise<{ filtro?: string; tipo?: string }>;
+  searchParams: Promise<{ filtro?: string; tipo?: string; archivio?: string }>;
 }) {
   const utente = await requirePermesso('pagamenti.gestisci');
   const sp = await searchParams;
+  // le quote saldate delle stagioni chiuse stanno nell'archivio; i totali no
+  const arch = await vistaArchivio(sp.archivio);
 
   // senza un filtro scelto si apre su ciò che va gestito, se c'è qualcosa:
   // altrimenti si arriverebbe su un elenco generico in cui cercare a mano
@@ -99,7 +103,12 @@ export default async function AdminPagamentiPage({
 
   const [pagamenti, tutti, operatori, eventi] = await Promise.all([
     prisma.payment.findMany({
-      where: { ...dove, cassaId: null, ...(sp.tipo ? { tipo: sp.tipo as 'ALTRO' } : {}) },
+      where: {
+        AND: [
+          { ...dove, cassaId: null, ...(sp.tipo ? { tipo: sp.tipo as 'ALTRO' } : {}) },
+          perQuote(arch),
+        ],
+      },
       // incassati e tutti per data di pagamento, dal più recente; le altre
       // viste per scadenza, che è quello che si guarda quando si sollecita
       orderBy: perData
@@ -177,6 +186,8 @@ export default async function AdminPagamentiPage({
         titolo="Pagamenti"
         sottotitolo="Quote associative, tessere, tornei, gare e allenamenti"
       />
+
+      <SceltaArchivio vista={arch} percorso="/admin/pagamenti" parametri={{ filtro: sp.filtro }} />
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Statistica
@@ -319,7 +330,7 @@ export default async function AdminPagamentiPage({
         {(Object.keys(FILTRI) as Filtro[]).map((f) => (
           <Link
             key={f}
-            href={`/admin/pagamenti?filtro=${f}`}
+            href={`/admin/pagamenti?filtro=${f}${arch.periodo ? `&archivio=${arch.periodo.id}` : ''}`}
             className={`rounded-md border px-3 py-1.5 text-xs ${
               filtro === f ? 'border-nvg/40 bg-nvg/10 text-nvg' : 'border-line text-muted'
             }`}

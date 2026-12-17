@@ -1,3 +1,5 @@
+import { perData, vistaArchivio } from '@/lib/archivio';
+import { SceltaArchivio } from '@/components/SceltaArchivio';
 import { Persona } from '@/components/Persona';
 import Link from 'next/link';
 import type { Prisma } from '@prisma/client';
@@ -73,10 +75,12 @@ const CON_RIGHE = {
 export default async function OrdiniPage({
   searchParams,
 }: {
-  searchParams: Promise<{ stato?: string }>;
+  searchParams: Promise<{ stato?: string; archivio?: string }>;
 }) {
   await requirePermesso(puoVedereOrdini);
-  const { stato: filtro = 'aperti' } = await searchParams;
+  const { stato: filtro = 'aperti', archivio } = await searchParams;
+  // gli ordini chiusi (consegnati, annullati) delle stagioni chiuse stanno nell'archivio
+  const arch = await vistaArchivio(archivio);
 
   const dove: Prisma.OrdineWhereInput =
     filtro === 'tutti'
@@ -87,7 +91,19 @@ export default async function OrdiniPage({
 
   const [ordini, inRaccolta] = await Promise.all([
     prisma.ordine.findMany({
-      where: dove,
+      where: {
+        AND: [
+          dove,
+          arch.periodo || arch.chiusi.length
+            ? {
+                OR: [
+                  ...(arch.periodo ? [] : [{ stato: { in: ['RACCOLTA', 'ORDINATO', 'ARRIVATO'] } }]),
+                  { AND: [{ stato: { in: ['CONSEGNATO', 'ANNULLATO'] } }, perData('creatoIl', arch)] },
+                ],
+              }
+            : {},
+        ],
+      } as Prisma.OrdineWhereInput,
       orderBy: { creatoIl: 'desc' },
       include: {
         ...CON_RIGHE,
@@ -157,6 +173,8 @@ export default async function OrdiniPage({
         }
       />
 
+      <SceltaArchivio vista={arch} percorso="/admin/ordini" parametri={{ stato: filtro }} />
+
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-3">
         <Statistica
           etichetta="In raccolta"
@@ -219,7 +237,7 @@ export default async function OrdiniPage({
         {FILTRI.map((f) => (
           <Link
             key={f.chiave}
-            href={`/admin/ordini?stato=${f.chiave}`}
+            href={`/admin/ordini?stato=${f.chiave}${arch.periodo ? `&archivio=${arch.periodo.id}` : ''}`}
             className={`rounded border px-2.5 py-1 text-xs transition-colors ${
               filtro === f.chiave
                 ? 'border-nvgdim bg-nvg/10 text-nvg'

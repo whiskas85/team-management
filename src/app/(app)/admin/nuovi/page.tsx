@@ -1,3 +1,4 @@
+import { TARIFFE_VIVE } from '@/lib/archivio';
 import { puo } from '@/lib/permessi';
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
@@ -30,7 +31,10 @@ export default async function NuoviPage() {
     // tutto il listino: quali voci valgono lo decide il modulo, che sa quale
     // stagione e' stata scelta nella tendina
     // le iscrizioni sono soldi del club: le voci di altre casse non c'entrano
-    prisma.tariffa.findMany({ where: { attiva: true, cassaId: null }, orderBy: { nome: 'asc' } }),
+    prisma.tariffa.findMany({
+      where: { attiva: true, cassaId: null, ...TARIFFE_VIVE },
+      orderBy: { nome: 'asc' },
+    }),
   ]);
 
   const listino = tariffe.map((t) => ({

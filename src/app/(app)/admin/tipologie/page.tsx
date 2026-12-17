@@ -1,3 +1,4 @@
+import { TARIFFE_VIVE } from '@/lib/archivio';
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { classePiena } from '@/lib/domain';
@@ -60,7 +61,7 @@ export default async function TipologiePage() {
     // le voci del tariffario da cui sceglierla: quelle che pagano la polizza
     // per prime
     prisma.tariffa.findMany({
-      where: { attiva: true },
+      where: { attiva: true, ...TARIFFE_VIVE },
       orderBy: [{ perPolizza: 'desc' }, { nome: 'asc' }],
       select: {
         id: true,

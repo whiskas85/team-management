@@ -95,8 +95,27 @@ export async function chiudiStagione(_prev: StatoForm, fd: FormData): Promise<St
   }
 
   await prisma.stagione.update({ where: { id }, data: { chiusa: !stagione.chiusa } });
-  aggiorna();
-  return { ok: stagione.chiusa ? `${stagione.nome} riaperta.` : `${stagione.nome} chiusa.` };
+  // chiusa, la stagione va nell'archivio di ogni pagina: lo si rilegge da capo
+  revalidatePath('/', 'layout');
+  if (stagione.chiusa) return { ok: `${stagione.nome} riaperta: torna in vista ovunque.` };
+
+  // quello che resta in vista: i conti ancora aperti del periodo
+  const fine = new Date(stagione.fine);
+  fine.setHours(23, 59, 59, 999);
+  const periodo = { gte: stagione.inizio, lte: fine };
+  const [attivita, aperte] = await Promise.all([
+    prisma.event.count({ where: { inizio: periodo } }),
+    prisma.payment.count({
+      where: { status: { in: ['DA_PAGARE', 'PARZIALE'] }, createdAt: periodo },
+    }),
+  ]);
+  return {
+    ok:
+      `${stagione.nome} chiusa e archiviata: ${attivita} attività, le quote saldate, i movimenti e le tariffe del periodo non si vedono più, ma restano nell’archivio di ogni pagina. I saldi delle casse contano tutto.` +
+      (aperte > 0
+        ? ` ${aperte} ${aperte === 1 ? 'quota è ancora aperta e resta' : 'quote sono ancora aperte e restano'} in vista finché non si chiudono.`
+        : ''),
+  };
 }
 
 /**

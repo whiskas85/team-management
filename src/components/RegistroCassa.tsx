@@ -77,8 +77,11 @@ export function RegistroCassa({
   metodi,
   merci = [],
   operatori,
+  vuoto,
 }: {
   voci: Voce[];
+  /** Cosa dire se non c'è niente, al posto della frase di sempre (es. con l'archivio). */
+  vuoto?: string;
   origine: Origine;
   /** L'indirizzo di questa vista con un'altra origine. */
   indirizzo: (o: Origine) => string;
@@ -110,11 +113,12 @@ export function RegistroCassa({
       {voci.length === 0 ? (
         <Vuoto
           testo={
-            origine === 'mano'
+            vuoto ??
+            (origine === 'mano'
               ? 'Nessun movimento registrato a mano.'
               : origine === 'attivita'
                 ? 'Nessuna quota ancora incassata.'
-                : 'Cassa vuota: non ci sono né quote incassate né movimenti a mano.'
+                : 'Cassa vuota: non ci sono né quote incassate né movimenti a mano.')
           }
         />
       ) : (

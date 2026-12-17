@@ -1,3 +1,5 @@
+import { daMostrare, vistaArchivio } from '@/lib/archivio';
+import { SceltaArchivio } from '@/components/SceltaArchivio';
 import { puo } from '@/lib/permessi';
 import Link from 'next/link';
 import { requirePermesso } from '@/lib/auth';
@@ -17,10 +19,12 @@ import { CASSA_CLUB } from '@/lib/casse';
 export default async function CassaPage({
   searchParams,
 }: {
-  searchParams: Promise<{ origine?: string }>;
+  searchParams: Promise<{ origine?: string; archivio?: string }>;
 }) {
   const me = await requirePermesso('pagamenti.gestisci');
   const sp = await searchParams;
+  // il saldo conta tutto; il registro sotto lascia le stagioni chiuse all'archivio
+  const arch = await vistaArchivio(sp.archivio);
   const origine = (Object.keys(ORIGINI).includes(sp.origine ?? '') ? sp.origine : 'tutte') as Origine;
 
   const [{ conti, daMano, daAttivita, metodi }, merci, operatori] = await Promise.all([
@@ -31,7 +35,9 @@ export default async function CassaPage({
   const voci = [
     ...(origine === 'attivita' ? [] : daMano),
     ...(origine === 'mano' ? [] : daAttivita),
-  ].sort((a, b) => b.data.getTime() - a.data.getTime());
+  ]
+    .filter((v) => daMostrare(v.data, arch))
+    .sort((a, b) => b.data.getTime() - a.data.getTime());
 
   return (
     <>
@@ -98,10 +104,24 @@ export default async function CassaPage({
       )}
 
       {/* ------------------------------------------------ registro */}
+      <SceltaArchivio vista={arch} percorso="/admin/cassa" parametri={{ origine: sp.origine }} />
       <RegistroCassa
         voci={voci}
+        vuoto={
+          arch.periodo
+            ? `Nessun movimento nella stagione ${arch.periodo.nome}.`
+            : arch.chiusi.length
+              ? 'Nessun movimento dopo le stagioni chiuse: quelli di prima sono nell’archivio, qui sopra.'
+              : undefined
+        }
         origine={origine}
-        indirizzo={(o) => (o === 'tutte' ? '/admin/cassa' : `/admin/cassa?origine=${o}`)}
+        indirizzo={(o) => {
+          const q = new URLSearchParams({
+            ...(o === 'tutte' ? {} : { origine: o }),
+            ...(arch.periodo ? { archivio: arch.periodo.id } : {}),
+          }).toString();
+          return q ? `/admin/cassa?${q}` : '/admin/cassa';
+        }}
         // correggere ed eliminare un movimento del club resta dell'admin
         modificabile={puo(me, 'cassa.club')}
         metodi={metodi}

@@ -1,3 +1,5 @@
+import { perStagione, vistaArchivio } from '@/lib/archivio';
+import { SceltaArchivio } from '@/components/SceltaArchivio';
 import Link from 'next/link';
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
@@ -28,12 +30,24 @@ type RigaTariffa = {
   perPolizza: boolean;
 };
 
-export default async function TariffePage() {
+export default async function TariffePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ archivio?: string }>;
+}) {
   await requirePermesso('squadra.stagioni');
+  // le tariffe delle stagioni chiuse stanno nell'archivio
+  const arch = await vistaArchivio((await searchParams).archivio);
 
   const [stagioni, tariffe, casse] = await Promise.all([
-    prisma.stagione.findMany({ orderBy: { inizio: 'desc' }, select: { id: true, nome: true } }),
+    // per le tariffe nuove, solo le stagioni ancora aperte
+    prisma.stagione.findMany({
+      where: { chiusa: false },
+      orderBy: { inizio: 'desc' },
+      select: { id: true, nome: true },
+    }),
     prisma.tariffa.findMany({
+      where: perStagione('stagioneId', arch, true),
       orderBy: [{ stagioneId: 'asc' }, { nome: 'asc' }],
       include: { stagione: { select: { nome: true } }, cassa: { select: { nome: true } } },
     }),
@@ -66,6 +80,8 @@ export default async function TariffePage() {
           </div>
         }
       />
+
+      <SceltaArchivio vista={arch} percorso="/admin/tariffe" />
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Statistica etichetta="Voci a listino" valore={tariffe.length} />
@@ -330,6 +346,10 @@ function CampiTariffa({
               solo {s.nome}
             </option>
           ))}
+          {/* una tariffa d'archivio resta della sua stagione chiusa */}
+          {tariffa?.stagioneId && !stagioni.some((s) => s.id === tariffa.stagioneId) && (
+            <option value={tariffa.stagioneId}>solo la sua stagione, chiusa</option>
+          )}
         </select>
       </Campo>
 

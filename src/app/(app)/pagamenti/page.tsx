@@ -1,3 +1,5 @@
+import { daMostrare, vistaArchivio } from '@/lib/archivio';
+import { SceltaArchivio } from '@/components/SceltaArchivio';
 import Link from 'next/link';
 import { Dichiara } from '@/components/PagaQuota';
 import { requireUser } from '@/lib/auth';
@@ -19,8 +21,13 @@ import { primoIban, primoLink } from '@/lib/link';
 import { SceltaCassa } from '@/components/SceltaCassa';
 import { annullaVersamentoCredito, segnalaVersamentoCredito } from '@/actions/versamenti-credito';
 
-export default async function MieiPagamentiPage() {
+export default async function MieiPagamentiPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ archivio?: string }>;
+}) {
   const me = await requireUser();
+  const arch = await vistaArchivio((await searchParams).archivio);
 
   const [pagamenti, metodi, movimentiCredito, versamentiInAttesa, casse] = await Promise.all([
     prisma.payment.findMany({
@@ -125,6 +132,13 @@ export default async function MieiPagamentiPage() {
     -p.crediti.reduce((t, c) => t + Number(c.importo), 0);
 
   const aperti = pagamenti.filter((p) => p.status === 'DA_PAGARE' || p.status === 'PARZIALE');
+  // l'elenco: le quote saldate delle stagioni chiuse stanno nell'archivio; le
+  // aperte restano sempre, sono conti da chiudere. I totali contano tutto.
+  const elenco = pagamenti.filter((p) =>
+    p.status === 'DA_PAGARE' || p.status === 'PARZIALE'
+      ? !arch.periodo
+      : daMostrare(p.pagatoIl ?? p.createdAt, arch),
+  );
   const conto = daSaldare(pagamenti);
   // quello che è entrato sulle quote più il credito che aspetta di essere usato
   const versato = pagamenti.reduce((t, p) => t + Number(p.pagato), 0) + credito;
@@ -425,11 +439,18 @@ export default async function MieiPagamentiPage() {
         </div>
       )}
 
-      {pagamenti.length === 0 ? (
-        <Vuoto testo="Nessun pagamento registrato a tuo carico." />
+      <SceltaArchivio vista={arch} percorso="/pagamenti" />
+      {elenco.length === 0 ? (
+        <Vuoto
+          testo={
+            arch.periodo
+              ? `Nessun pagamento nella stagione ${arch.periodo.nome}.`
+              : 'Nessun pagamento registrato a tuo carico.'
+          }
+        />
       ) : (
         <Elenco
-          cards={pagamenti.map((p) => (
+          cards={elenco.map((p) => (
             <div
               key={p.id}
               className={`card ${nuovo(p.createdAt) ? 'border-nvg/60 ring-1 ring-nvg/40' : ''}`}
@@ -493,7 +514,7 @@ export default async function MieiPagamentiPage() {
                 </tr>
               </thead>
               <tbody>
-                {pagamenti.map((p) => (
+                {elenco.map((p) => (
                   <tr key={p.id} className={nuovo(p.createdAt) ? 'bg-nvg/5' : undefined}>
                     <td>
                       <span className="font-medium">{p.descrizione}</span>

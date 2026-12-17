@@ -1,3 +1,5 @@
+import { perData, vistaArchivio } from '@/lib/archivio';
+import { SceltaArchivio } from '@/components/SceltaArchivio';
 import { Persona } from '@/components/Persona';
 import { puo } from '@/lib/permessi';
 import Link from 'next/link';
@@ -31,8 +33,13 @@ export const dynamic = 'force-dynamic';
  * comunque vedere: un resoconto non è una scorciatoia per leggere di una
  * giocata che non ti riguardava.
  */
-export default async function DebriefingPage() {
+export default async function DebriefingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ archivio?: string }>;
+}) {
   const me = await requireUser();
+  const arch = await vistaArchivio((await searchParams).archivio);
   // la voce di menu non compare a chi non gioca, ma la pagina non si fida del
   // menu: un indirizzo si indovina
   if (!puo(me, 'debriefing.vedi')) redirect('/dashboard');
@@ -44,6 +51,7 @@ export default async function DebriefingPage() {
         // in bozza li vede solo chi li scrive
         scrive ? {} : { pubblicato: true },
         { evento: filtroVisibilita(me.stato, puo(me, 'calendario.bozze'), me.id) },
+        perData('evento.inizio', arch),
       ],
     },
     orderBy: { evento: { inizio: 'desc' } },
@@ -89,6 +97,7 @@ export default async function DebriefingPage() {
       <SegnaDebriefingLetti ids={daSegnare} />
 
       <Intestazione titolo="Debriefing" sottotitolo="Com'è andata, raccontato da chi c'era" />
+      <SceltaArchivio vista={arch} percorso="/debriefing" />
 
       {debriefing.length === 0 ? (
         <Vuoto

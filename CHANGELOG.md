@@ -5,6 +5,26 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.102.0 — 17 dicembre 2026
+
+### Nuovo
+
+- **Chiudere una stagione la archivia.** Quando si chiude una stagione (prima
+  se ne apre un'altra), tutto quello del suo periodo esce dalle pagine di
+  tutti i giorni senza cancellare niente: le attività (storico e mese del
+  calendario), i debriefing, le quote saldate, annullate o gestite fuori (miei
+  pagamenti, pagamenti, casse), i movimenti di cassa, le tariffe di quella
+  stagione, i sondaggi chiusi, gli ordini consegnati o annullati.
+- **L'archivio.** In quelle pagine compare la fila «Archivio: Adesso ·
+  2026 · …»: scegliendo una stagione chiusa si vede solo quello che è
+  successo allora.
+- **I soldi contano tutto.** I saldi delle casse, il totale versato e il
+  credito restano pieni. Le quote ancora da pagare o da confermare non si
+  archiviano: restano in vista finché non si chiudono.
+- Chiudere chiede conferma e dice quante attività vanno in archivio e quante
+  quote restano aperte. Le tariffe di una stagione chiusa non si propongono
+  più nelle scelte. Riaprire la stagione rimette tutto in vista.
+
 ## 3.101.0 — 17 dicembre 2026
 
 ### Cambiato

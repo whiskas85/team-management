@@ -1,3 +1,4 @@
+import { TARIFFE_VIVE } from '@/lib/archivio';
 import type { StatoOperatore } from '@prisma/client';
 import { prisma } from './db';
 import { vedeAttivitaSquadra } from './domain';
@@ -47,7 +48,7 @@ export const NESSUNA_QUOTA = 'Nessuna quota';
  */
 export async function listinoAttivo() {
   const voci = await prisma.tariffa.findMany({
-    where: { attiva: true },
+    where: { attiva: true, ...TARIFFE_VIVE },
     orderBy: { nome: 'asc' },
     include: { cassa: { select: { nome: true } } },
   });

@@ -1,3 +1,5 @@
+import { daMostrare, vistaArchivio } from '@/lib/archivio';
+import { SceltaArchivio } from '@/components/SceltaArchivio';
 import { Persona } from '@/components/Persona';
 import { puo } from '@/lib/permessi';
 import Link from 'next/link';
@@ -41,11 +43,13 @@ const VISTE = [
 export default async function SondaggiPage({
   searchParams,
 }: {
-  searchParams: Promise<{ vista?: string }>;
+  searchParams: Promise<{ vista?: string; archivio?: string }>;
 }) {
   const me = await requireUser();
-  const { vista } = await searchParams;
+  const { vista, archivio } = await searchParams;
   const storico = vista === 'storico';
+  // nello storico, i sondaggi delle stagioni chiuse stanno nell'archivio
+  const arch = await vistaArchivio(archivio);
 
   const tutti = await prisma.sondaggio.findMany({
     orderBy: [{ scadeIl: 'asc' }, { creatoIl: 'desc' }],
@@ -65,7 +69,9 @@ export default async function SondaggiPage({
   const admin = puo(me, 'sondaggi.gestisci');
   const perMe = (s: (typeof tutti)[number]) => loRiguarda(s.destinatari, me.stato);
   const miei = tutti.filter((s) => perMe(s) || s.creatoDaId === me.id || admin);
-  const elenco = miei.filter((s) => (storico ? !eAperto(s) : eAperto(s)));
+  const elenco = miei.filter((s) =>
+    storico ? !eAperto(s) && daMostrare(s.creatoIl, arch) : eAperto(s),
+  );
 
   const haVotato = (s: (typeof elenco)[number]) =>
     s.opzioni.some((o) => o.voti.some((v) => v.userId === me.id));
@@ -174,6 +180,10 @@ export default async function SondaggiPage({
           </>
         }
       />
+
+      {storico && (
+        <SceltaArchivio vista={arch} percorso="/sondaggi" parametri={{ vista: 'storico' }} />
+      )}
 
       {elenco.length === 0 ? (
         <Vuoto

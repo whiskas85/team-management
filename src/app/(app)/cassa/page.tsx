@@ -1,3 +1,5 @@
+import { daMostrare, perQuote, vistaArchivio } from '@/lib/archivio';
+import { SceltaArchivio } from '@/components/SceltaArchivio';
 import { Persona } from '@/components/Persona';
 import Link from 'next/link';
 import { AnnullaSegnalazione } from '@/components/AnnullaSegnalazione';
@@ -68,13 +70,15 @@ const DA_GESTIRE: Prisma.PaymentWhereInput = {
 export default async function CassaPage({
   searchParams,
 }: {
-  searchParams: Promise<{ cassa?: string; filtro?: string; origine?: string }>;
+  searchParams: Promise<{ cassa?: string; filtro?: string; origine?: string; archivio?: string }>;
 }) {
   const me = await requireUser();
   const casse = await casseGestite(me.id);
   if (casse.length === 0) notFound();
 
   const sp = await searchParams;
+  // le stagioni chiuse: il saldo le conta, gli elenchi no (stanno nell'archivio)
+  const arch = await vistaArchivio(sp.archivio);
   const cassa = casse.find((c) => c.id === sp.cassa) ?? casse[0];
   const dellaCassa = { cassaId: cassa.id };
   const origine = (
@@ -86,7 +90,9 @@ export default async function CassaPage({
   const voci = [
     ...(origine === 'attivita' ? [] : registro.daMano),
     ...(origine === 'mano' ? [] : registro.daAttivita),
-  ].sort((a, b) => b.data.getTime() - a.data.getTime());
+  ]
+    .filter((v) => daMostrare(v.data, arch))
+    .sort((a, b) => b.data.getTime() - a.data.getTime());
 
   // si apre su quello che aspetta una conferma, se c'è
   const inSospeso = await prisma.payment.count({ where: { ...dellaCassa, ...DA_GESTIRE } });
@@ -113,7 +119,7 @@ export default async function CassaPage({
 
   const [pagamenti, tutti, tuttiMetodi] = await Promise.all([
     prisma.payment.findMany({
-      where: { ...dellaCassa, ...dove },
+      where: { AND: [dellaCassa, dove, perQuote(arch)] },
       // incassati e tutti per data di pagamento, dal più recente; le altre
       // viste per scadenza, che è quello che si guarda quando si sollecita
       orderBy: perData
@@ -201,7 +207,7 @@ export default async function CassaPage({
   };
 
   const indirizzo = (f: Filtro) =>
-    `/cassa?${new URLSearchParams({ ...(casse.length > 1 ? { cassa: cassa.id } : {}), filtro: f })}`;
+    `/cassa?${new URLSearchParams({ ...(casse.length > 1 ? { cassa: cassa.id } : {}), filtro: f, ...(arch.periodo ? { archivio: arch.periodo.id } : {}) })}`;
 
   return (
     <>
@@ -219,6 +225,12 @@ export default async function CassaPage({
           lui dove vuole i soldi. In cima ma chiusi, con i loro nomi in vista:
           si toccano di rado, e se mancano lo dice la card stessa. */}
       <MetodiCassa cassa={cassa} metodi={tuttiMetodi} richiudibile />
+
+      <SceltaArchivio
+        vista={arch}
+        percorso="/cassa"
+        parametri={{ cassa: cassa.id, filtro: sp.filtro, origine: sp.origine }}
+      />
 
       {!cassa.attiva && (
         <p className="mb-4 rounded-md border border-line bg-surface2 px-4 py-2.5 text-xs text-muted">
@@ -388,9 +400,16 @@ export default async function CassaPage({
       <div className="mt-10">
         <RegistroCassa
           voci={voci}
+        vuoto={
+          arch.periodo
+            ? `Nessun movimento nella stagione ${arch.periodo.nome}.`
+            : arch.chiusi.length
+              ? 'Nessun movimento dopo le stagioni chiuse: quelli di prima sono nell’archivio, qui sopra.'
+              : undefined
+        }
           origine={origine}
           indirizzo={(o) =>
-            `/cassa?${new URLSearchParams({ cassa: cassa.id, ...(o === 'tutte' ? {} : { origine: o }) })}`
+            `/cassa?${new URLSearchParams({ cassa: cassa.id, ...(o === 'tutte' ? {} : { origine: o }), ...(arch.periodo ? { archivio: arch.periodo.id } : {}) })}`
           }
           modificabile
           metodi={registro.metodi}
