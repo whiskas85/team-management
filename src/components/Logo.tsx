@@ -3,7 +3,7 @@ import { conMiniatura } from '@/lib/miniature-url';
 
 /**
  * Logo della squadra. Si carica da «La mia squadra»; finché non c'è, la rotta
- * rimanda a quello di partenza in public/ (per Zero Dark `public/logo.jpg`).
+ * rimanda a quello di partenza in public/ (senza NOME_SQUADRA `public/loghi/corvi-neri.png`).
  *
  * `src` serve a chi conosce già l'indirizzo con la versione (?v=…), così dopo
  * un cambio di logo non resta quello vecchio in memoria al browser.

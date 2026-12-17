@@ -5,6 +5,17 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.101.0 — 17 dicembre 2026
+
+### Cambiato
+
+- **Il gestionale parte generico.** Senza nome e logo propri non si presenta
+  più come Zero Dark: parte da una squadra che non esiste, i **Corvi Neri**
+  («Corvi Neri Ops», motto «Occhi nel buio»), con un logo nuovo, un corvo su
+  toppa tonda, e le icone dell'app rifatte da quello. Il logo Zero Dark non è
+  più nel gestionale. Nome, motto e logo di ogni squadra si scrivono e si
+  caricano in **La mia squadra**, come prima.
+
 ## 3.100.1 — 17 dicembre 2026
 
 ### Corretto

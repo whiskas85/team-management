@@ -8,19 +8,20 @@ import { prisma } from './db';
  * quando il database non risponde (la compilazione, una pagina d'errore): i
  * valori di partenza arrivano dalle variabili d'ambiente.
  *
- * **Senza NOME_SQUADRA è Zero Dark** (la produzione e il suo test), e i
- * valori sono i suoi. Con NOME_SQUADRA è un'altra squadra — un gestionale
- * ospitato, test2 — e allora niente di Zero Dark: motto «HUB», e al posto del
- * logo le iniziali della squadra (lib/iniziali-squadra) finché non ne carica uno.
+ * Il gestionale è generico: nome, motto e logo veri si scrivono e si caricano
+ * in «La mia squadra». **Senza NOME_SQUADRA** si parte da una squadra che non
+ * esiste, i «Corvi Neri», col loro logo (public/loghi/corvi-neri.png). Con
+ * NOME_SQUADRA — un gestionale ospitato, test2 — motto «HUB» e, al posto del
+ * logo, le iniziali della squadra (lib/iniziali-squadra) finché non ne carica uno.
  */
 const nostro = !process.env.NOME_SQUADRA;
 
 export const PARTENZA = {
-  nome: process.env.NOME_SQUADRA || 'Zero Dark Team',
-  nomeGestionale: process.env.NOME_GESTIONALE || process.env.NOME_SQUADRA || 'Zero Dark Ops',
-  motto: process.env.MOTTO_SQUADRA || (nostro ? 'Going dark' : 'HUB'),
+  nome: process.env.NOME_SQUADRA || 'Corvi Neri',
+  nomeGestionale: process.env.NOME_GESTIONALE || process.env.NOME_SQUADRA || 'Corvi Neri Ops',
+  motto: process.env.MOTTO_SQUADRA || (nostro ? 'Occhi nel buio' : 'HUB'),
   /** Un file dentro public/; vuoto: le iniziali della squadra. */
-  logo: process.env.LOGO_SQUADRA || (nostro ? '/logo.jpg' : ''),
+  logo: process.env.LOGO_SQUADRA || (nostro ? '/loghi/corvi-neri.png' : ''),
 };
 
 export type Marchio = {
