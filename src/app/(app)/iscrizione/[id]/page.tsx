@@ -24,9 +24,14 @@ import { AzioneBottone } from '@/components/AzioneBottone';
 import { BottoneModale } from '@/components/Modale';
 import { FirmaDito } from '@/components/FirmaDito';
 import { PrimaApri } from '@/components/PrimaApri';
+import { SceltaMerchandising, type ArticoloScelta } from '@/components/SceltaMerchandising';
+import { PiedeFinestra } from '@/components/PiedeFinestra';
+import { articoliProposti } from '@/lib/merch-iscrizione';
+import { ETICHETTA_ORDINE } from '@/lib/mercatino';
 import { Rifiuta } from '@/components/RiquadroIscrizione';
 import {
   accettaPratica,
+  ordinaDaPratica,
   caricaFirmato,
   rifaiFirma,
   rispondiLettura,
@@ -375,6 +380,23 @@ export default async function PraticaPage({
   const qui = chiesta >= 0 ? chiesta : daFare >= 0 ? daFare : pagine.length - 1;
   const pagina = pagine[qui];
 
+  // il merchandising che il modello propone, e quello già ordinato da qui
+  const [proposti, ordinati] = await Promise.all([
+    articoliProposti(pr.modelloId),
+    prisma.ordine.findMany({
+      where: { praticaId: pr.id, stato: { not: 'ANNULLATO' } },
+      orderBy: { creatoIl: 'asc' },
+      include: { righe: true, payment: { select: { status: true, dichiaratoIl: true } } },
+    }),
+  ]);
+  const articoli: ArticoloScelta[] = proposti.map((v) => ({
+    id: v.id,
+    articolo: v.annuncio.titolo,
+    titolo: v.titolo,
+    prezzo: Number(v.prezzo),
+    descrizione: v.descrizione,
+  }));
+
   return (
     <>
       <Link href="/dashboard" className="mb-4 inline-block text-xs text-muted hover:text-nvg">
@@ -401,6 +423,66 @@ export default async function PraticaPage({
           </p>
         </div>
       )}
+      {(ordinati.length > 0 || (pr.stato === 'COMPLETATA' && articoli.length > 0)) && (
+        <div className="card mb-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="titolo-sezione">Merchandising</p>
+              <p className="mt-0.5 text-[11px] text-muted">
+                {ordinati.length
+                  ? 'Ordinato da qui: le quote sono fra i tuoi pagamenti.'
+                  : 'Facoltativo: se vuoi qualcosa, spuntalo e ordinalo.'}
+              </p>
+            </div>
+            {pr.stato === 'COMPLETATA' && articoli.length > 0 && (
+              <BottoneModale
+                etichetta={ordinati.length ? 'Aggiungi' : 'Scegli'}
+                icona="carrello"
+                titolo="Merchandising"
+                className="btn-primary btn-sm ml-auto"
+              >
+                <FormAzione azione={ordinaDaPratica}>
+                  <input type="hidden" name="id" value={pr.id} />
+                  <p className="mb-3 text-sm text-muted">
+                    Spunta quello che vuoi: diventa un ordine, con la sua quota fra i pagamenti.
+                  </p>
+                  <SceltaMerchandising articoli={articoli} />
+                  <PiedeFinestra>
+                    <Invia icona="carrello">Ordina</Invia>
+                  </PiedeFinestra>
+                </FormAzione>
+              </BottoneModale>
+            )}
+          </div>
+          {ordinati.length > 0 && (
+            <ul className="mt-2 divide-y divide-line text-sm">
+              {ordinati.flatMap((o) =>
+                o.righe.map((r) => (
+                  <li key={r.id} className="flex items-center justify-between gap-3 py-2">
+                    <span className="min-w-0">
+                      {r.quantita}× {r.titolo}
+                      <span className="block text-[11px] text-muted">
+                        ordine {o.numero} · {ETICHETTA_ORDINE[o.stato] ?? o.stato}
+                      </span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-2">
+                      <span className="num">{fmtEuro(Number(r.prezzo) * r.quantita)}</span>
+                      {o.payment?.status === 'PAGATO' ? (
+                        <Badge tono="ok">Pagato</Badge>
+                      ) : o.payment?.dichiaratoIl ? (
+                        <Badge tono="warn">Da confermare</Badge>
+                      ) : (
+                        <Badge>Da pagare</Badge>
+                      )}
+                    </span>
+                  </li>
+                )),
+              )}
+            </ul>
+          )}
+        </div>
+      )}
+
       {pr.stato === 'RIFIUTATA' && (
         <div className="card mb-6">
           <p className="text-sm">Hai rifiutato questa iscrizione il {fmtDate(pr.rifiutataIl)}.</p>
@@ -413,9 +495,21 @@ export default async function PraticaPage({
       {pr.stato === 'INVIATA' && (
         <div className="card mb-6">
           <p className="text-sm">Prima di tutto: la accetti?</p>
-          <FormAzione azione={accettaPratica} className="mt-3 flex justify-end">
+          <FormAzione azione={accettaPratica} className="mt-3">
             <input type="hidden" name="id" value={pr.id} />
-            <Invia icona="approva">Accetta l’iscrizione</Invia>
+            {articoli.length > 0 && (
+              <div className="mb-4">
+                <p className="titolo-sezione">Vuoi anche…</p>
+                <p className="mb-2 mt-0.5 text-[11px] text-muted">
+                  Facoltativo: spunta quello che vuoi del merchandising, diventa un ordine con la sua
+                  quota. Puoi aggiungere altro anche alla fine.
+                </p>
+                <SceltaMerchandising articoli={articoli} />
+              </div>
+            )}
+            <div className="flex justify-end">
+              <Invia icona="approva">Accetta l’iscrizione</Invia>
+            </div>
           </FormAzione>
         </div>
       )}

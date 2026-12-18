@@ -2256,6 +2256,7 @@ model VoceAnnuncio {
   citata   CitazioneVoce[]
   righe    RigaOrdine[]
   carrelli RigaCarrello[]
+  modelli  ArticoloModello[]
 
   @@unique([annuncioId, maniglia])
   @@index([annuncioId, ordine])
@@ -2715,6 +2716,9 @@ model Ordine {
   /// pagamento l'ordine non deve sparire con lui.
   paymentId    String?     @unique
   payment      Payment?    @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  /// L'iscrizione da cui è nato, se è stato spuntato lì invece che dal carrello.
+  praticaId    String?
+  pratica      PraticaIscrizione? @relation(fields: [praticaId], references: [id], onDelete: SetNull)
   creatoIl     DateTime    @default(now())
   ordinatoIl   DateTime?
   arrivatoIl   DateTime?
@@ -2891,6 +2895,7 @@ model ModelloIscrizione {
   passi    PassoIscrizione[]
   pratiche PraticaIscrizione[]
   quote    VoceQuotaModello[]
+  articoli ArticoloModello[]
 
   @@index([attivo, ordine])
 }
@@ -2912,6 +2917,22 @@ model VoceQuotaModello {
   cassaId   String?
   cassa     Cassa?            @relation(fields: [cassaId], references: [id], onDelete: Restrict)
 
+  @@index([modelloId, ordine])
+}
+
+/// Un articolo del merchandising proposto dal modello: chi si iscrive lo può
+/// spuntare quando accetta o a iscrizione finita, e ne nasce un ordine vero
+/// (con la sua quota), come dal carrello. Le quote del modello invece sono
+/// obbligatorie: queste no.
+model ArticoloModello {
+  id        String            @id @default(cuid())
+  modelloId String
+  modello   ModelloIscrizione @relation(fields: [modelloId], references: [id], onDelete: Cascade)
+  voceId    String
+  voce      VoceAnnuncio      @relation(fields: [voceId], references: [id], onDelete: Cascade)
+  ordine    Int               @default(0)
+
+  @@unique([modelloId, voceId])
   @@index([modelloId, ordine])
 }
 
@@ -2965,6 +2986,8 @@ model PraticaIscrizione {
   motivoRifiuto String?
   /// Le quote da pagare, una per voce del modello: nascono accettando.
   quote         Payment[]
+  /// Gli ordini del merchandising spuntati dentro l'iscrizione.
+  ordini        Ordine[]
   inoltrataIl   DateTime?
   erroreInoltro String?
 

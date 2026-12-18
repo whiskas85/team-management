@@ -21,6 +21,7 @@ const COSA: Record<string, string> = {
   INOLTRO: 'Inoltro dei documenti',
   COMPLETATA: 'Iscrizione completata',
   QUOTA: 'Quota',
+  ORDINE: 'Merchandising ordinato',
 };
 
 /**

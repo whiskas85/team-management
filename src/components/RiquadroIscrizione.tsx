@@ -82,12 +82,19 @@ export async function RiquadroIscrizione({ userId }: { userId: string }) {
             {/* i pulsanti a destra, «Accetta» per ultimo */}
             <div className="mt-4 flex flex-wrap justify-end gap-2">
               <Rifiuta id={pr.id} />
-              <FormAzione azione={accettaPratica} className="contents">
-                <input type="hidden" name="id" value={pr.id} />
-                <Invia icona="approva" className="btn lingotto-btn">
-                  Accetta l’iscrizione
-                </Invia>
-              </FormAzione>
+              {/* col merchandising da scegliere, si accetta dalla pratica, dove si spunta */}
+              {(await prisma.articoloModello.count({ where: { modelloId: pr.modelloId } })) > 0 ? (
+                <Link href={`/iscrizione/${pr.id}`} className="btn lingotto-btn">
+                  Apri e accetta →
+                </Link>
+              ) : (
+                <FormAzione azione={accettaPratica} className="contents">
+                  <input type="hidden" name="id" value={pr.id} />
+                  <Invia icona="approva" className="btn lingotto-btn">
+                    Accetta l’iscrizione
+                  </Invia>
+                </FormAzione>
+              )}
             </div>
           </>
         ) : (

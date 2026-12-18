@@ -31,6 +31,7 @@ import {
   type RegolaCampo,
 } from '@/lib/rinnovi';
 import { campiDelPdf, markdownDaDocx } from '@/lib/rinnovi-pdf';
+import { creaOrdineIscrizione, scelteDaForm, verificaScelte } from '@/lib/merch-iscrizione';
 import { pdfDelPasso } from '@/lib/rinnovi-documento';
 
 const GESTIONE = 'nuovi.iscrizioni' as const;
@@ -565,6 +566,10 @@ export async function accettaPratica(_p: StatoForm, fd: FormData): Promise<Stato
   const { me, pr } = await miaPratica(str(fd, 'id'));
   if (!pr) return { errore: 'Pratica non trovata.' };
   if (pr.stato !== 'INVIATA' && pr.stato !== 'RIFIUTATA') return { errore: 'L’hai già accettata.' };
+  // il merchandising spuntato accettando: si controlla prima, un articolo
+  // finito si dice subito e l'iscrizione resta da accettare
+  const merch = await verificaScelte(pr.modelloId, scelteDaForm(fd));
+  if (merch.errore) return { errore: merch.errore };
   await prisma.$transaction(async (tx) => {
     // una quota per voce, ognuna nella sua cassa: le voci dal listino prendono
     // importo, nome e cassa della tariffa di adesso
@@ -595,9 +600,59 @@ export async function accettaPratica(_p: StatoForm, fd: FormData): Promise<Stato
       data: { stato: 'ACCETTATA', accettataIl: new Date(), rifiutataIl: null, motivoRifiuto: null },
     });
     await registra(pr.id, 'ACCETTATA', null, me.id, tx);
+    const ordinato = await creaOrdineIscrizione(me.id, pr.id, merch.righe ?? [], tx);
+    if (ordinato) await registra(pr.id, 'ORDINE', ordinato, me.id, tx);
   });
   aggiorna();
   redirect(`/iscrizione/${pr.id}`);
+}
+
+/**
+ * Il merchandising spuntato dopo aver accettato, o a iscrizione finita: ne
+ * nasce un ordine come dal carrello, con la sua quota fra i pagamenti.
+ */
+export async function ordinaDaPratica(_p: StatoForm, fd: FormData): Promise<StatoForm> {
+  const { me, pr } = await miaPratica(str(fd, 'id'));
+  if (!pr) return { errore: 'Pratica non trovata.' };
+  if (pr.stato !== 'ACCETTATA' && pr.stato !== 'COMPLETATA')
+    return { errore: 'Prima accetta l’iscrizione.' };
+  const scelte = scelteDaForm(fd);
+  if (!scelte.length) return { errore: 'Spunta almeno un articolo.' };
+  const merch = await verificaScelte(pr.modelloId, scelte);
+  if (merch.errore) return { errore: merch.errore };
+  const ordinato = await creaOrdineIscrizione(me.id, pr.id, merch.righe ?? []);
+  if (ordinato) await registra(pr.id, 'ORDINE', ordinato, me.id);
+  aggiorna();
+  revalidatePath(`/iscrizione/${pr.id}`);
+  revalidatePath('/admin/ordini');
+  revalidatePath('/pagamenti');
+  return { ok: `Ordinato: ${ordinato}. La quota è fra i tuoi pagamenti.` };
+}
+
+/** Gli articoli del merchandising che un modello propone (le spunte di chi gestisce). */
+export async function salvaArticoliModello(_p: StatoForm, fd: FormData): Promise<StatoForm> {
+  if (!(await gestore())) return { errore: 'Non hai i permessi.' };
+  const modelloId = str(fd, 'modelloId');
+  const voci = fd.getAll('voce').filter((v): v is string => typeof v === 'string' && !!v);
+  const valide = await prisma.voceAnnuncio.findMany({
+    where: { id: { in: voci }, annuncio: { ufficiale: true } },
+    select: { id: true },
+  });
+  const ok = voci.filter((v) => valide.some((x) => x.id === v));
+  await prisma.$transaction([
+    prisma.articoloModello.deleteMany({ where: { modelloId, voceId: { notIn: ok } } }),
+    ...ok.map((voceId, i) =>
+      prisma.articoloModello.upsert({
+        where: { modelloId_voceId: { modelloId, voceId } },
+        create: { modelloId, voceId, ordine: i },
+        update: { ordine: i },
+      }),
+    ),
+  ]);
+  revalidatePath(`/admin/rinnovi/modelli/${modelloId}`);
+  return {
+    ok: ok.length ? `Proposti ${ok.length} articoli del merchandising.` : 'Nessun articolo proposto.',
+  };
 }
 
 /** Rifiuto: la pratica si chiude, e la quota non pagata sparisce. */

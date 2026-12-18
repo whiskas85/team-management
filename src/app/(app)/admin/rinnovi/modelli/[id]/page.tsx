@@ -26,7 +26,10 @@ import {
   riordinaPassi,
   salvaModello,
   copiaPassi,
+  salvaArticoliModello,
 } from '@/actions/rinnovi';
+import { articoliProposti } from '@/lib/merch-iscrizione';
+import { ordinabile } from '@/lib/mercatino';
 
 export const dynamic = 'force-dynamic';
 
@@ -48,6 +51,16 @@ export default async function ModelloPage({ params }: { params: Promise<{ id: st
   if (!m) notFound();
   const campi = campiDi(m.campi);
   const anno = await stagioneIscrizioni();
+  // il merchandising: quello proposto, e tutta la vetrina ordinabile fra cui scegliere
+  const [proposti, vetrinaTutta] = await Promise.all([
+    articoliProposti(m.id),
+    prisma.voceAnnuncio.findMany({
+      where: { annuncio: { ufficiale: true, stato: 'PUBBLICATO' } },
+      orderBy: [{ annuncio: { titolo: 'asc' } }, { ordine: 'asc' }],
+      include: { annuncio: { select: { titolo: true } } },
+    }),
+  ]);
+  const vetrina = vetrinaTutta.filter(ordinabile);
   // gli altri modelli coi loro passi, per «Copia da un altro modello»
   const altri = await prisma.modelloIscrizione.findMany({
     where: { id: { not: m.id }, passi: { some: {} } },
@@ -274,7 +287,7 @@ export default async function ModelloPage({ params }: { params: Promise<{ id: st
         <div className="card">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="titolo-sezione">Quote</p>
+              <p className="titolo-sezione">Quote obbligatorie</p>
               <p className="mt-0.5 text-[11px] text-muted">
                 {m.quote.length === 0
                   ? 'Niente da pagare. Aggiungi le voci: dal listino o a mano, ognuna nella sua cassa.'
@@ -330,6 +343,85 @@ export default async function ModelloPage({ params }: { params: Promise<{ id: st
             </Link>
             .
           </p>
+        </div>
+
+        <div className="card">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="titolo-sezione">Merchandising facoltativo</p>
+              <p className="mt-0.5 text-[11px] text-muted">
+                {proposti.length === 0
+                  ? 'Niente da proporre. Scegli gli articoli della vetrina che chi si iscrive può spuntare, accettando o alla fine: diventano un ordine.'
+                  : `${proposti.length} ${proposti.length === 1 ? 'articolo proposto' : 'articoli proposti'} · chi li spunta li trova fra gli ordini, con la loro quota`}
+              </p>
+            </div>
+            <BottoneModale
+              etichetta="Scegli"
+              icona="carrello"
+              titolo="Merchandising da proporre"
+              className="btn-primary btn-sm ml-auto"
+            >
+              {vetrina.length === 0 ? (
+                <p className="text-sm text-muted">
+                  Nella vetrina del merchandising non c&apos;è niente in vendita da ordinare: prima
+                  si mette l&apos;articolo nel{' '}
+                  <Link href="/merchandising" className="underline">
+                    merchandising
+                  </Link>
+                  .
+                </p>
+              ) : (
+                <FormAzione azione={salvaArticoliModello}>
+                  <input type="hidden" name="modelloId" value={m.id} />
+                  <p className="mb-3 text-sm text-muted">
+                    Spunta quello che chi si iscrive potrà ordinare. Non è obbligatorio per
+                    nessuno: chi non spunta niente non paga niente in più.
+                  </p>
+                  <div className="space-y-4">
+                    {[...new Set(vetrina.map((v) => v.annuncio.titolo))].map((art) => (
+                      <fieldset key={art}>
+                        <legend className="titolo-sezione">{art}</legend>
+                        <div className="mt-1 space-y-1">
+                          {vetrina
+                            .filter((v) => v.annuncio.titolo === art)
+                            .map((v) => (
+                              <label
+                                key={v.id}
+                                className="flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm"
+                              >
+                                <input
+                                  type="checkbox"
+                                  name="voce"
+                                  value={v.id}
+                                  defaultChecked={proposti.some((p) => p.id === v.id)}
+                                />
+                                <span className="min-w-0 flex-1 truncate">{v.titolo}</span>
+                                <span className="num text-muted">{fmtEuro(Number(v.prezzo))}</span>
+                              </label>
+                            ))}
+                        </div>
+                      </fieldset>
+                    ))}
+                  </div>
+                  <PiedeFinestra>
+                    <Invia icona="salva">Salva</Invia>
+                  </PiedeFinestra>
+                </FormAzione>
+              )}
+            </BottoneModale>
+          </div>
+          {proposti.length > 0 && (
+            <ul className="mt-2 divide-y divide-line text-sm">
+              {proposti.map((v) => (
+                <li key={v.id} className="flex items-center justify-between gap-3 py-2">
+                  <span className="min-w-0 truncate">
+                    {v.annuncio.titolo} · {v.titolo}
+                  </span>
+                  <span className="num shrink-0">{fmtEuro(Number(v.prezzo))}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
 
         <FormAzione azione={salvaModello} restaAperto>

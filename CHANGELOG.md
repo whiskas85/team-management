@@ -5,6 +5,22 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.103.0 — 18 dicembre 2026
+
+### Nuovo
+
+- **Merchandising nelle iscrizioni.** Nel modello, sotto le **quote
+  obbligatorie** (quelle che non si possono togliere), c'è il **merchandising
+  facoltativo**: con «Scegli» si spuntano gli articoli della vetrina da
+  proporre (le patch, la maglietta…).
+- **Chi si iscrive li spunta**, con quanti pezzi, **quando accetta** («Vuoi
+  anche…») e **alla fine**, a iscrizione completata («Merchandising ·
+  Aggiungi»). Ne nasce un ordine vero, come dal carrello: fra gli ordini del
+  merchandising, con la sua quota fra i pagamenti e la riga nella cronologia
+  della pratica. Chi non spunta niente non paga niente in più.
+- Se il modello propone merchandising, il riquadro della home porta
+  all'iscrizione per accettarla, dove si sceglie.
+
 ## 3.102.0 — 17 dicembre 2026
 
 ### Nuovo
