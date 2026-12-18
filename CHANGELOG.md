@@ -5,6 +5,16 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.103.2 — 18 dicembre 2026
+
+### Corretto
+
+- **Il colore della tipologia nelle attività.** Le schede delle attività (in
+  programma, in home) hanno a sinistra la striscia del colore della loro
+  tipologia, e il nome della tipologia scritto in quel colore col pallino;
+  lo stesso nello storico, nella colonna laterale del mese e in cima alla
+  pagina dell'attività.
+
 ## 3.103.1 — 18 dicembre 2026
 
 ### Corretto

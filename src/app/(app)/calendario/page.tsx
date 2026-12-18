@@ -1,5 +1,6 @@
 import { perData, vistaArchivio } from '@/lib/archivio';
 import { SceltaArchivio } from '@/components/SceltaArchivio';
+import { TipoColorato } from '@/components/CardEvento';
 import { puo } from '@/lib/permessi';
 import { PiedeFinestra } from '@/components/PiedeFinestra';
 import { soloAtleti } from '@/lib/ruoli';
@@ -506,7 +507,7 @@ export default async function CalendarioPage({
                     </div>
                     <p className="mt-0.5 text-[11px] text-muted num">{fmtDateTime(e.inizio)}</p>
                     <p className="text-[11px] text-muted">
-                      {e.tipo}
+                      <TipoColorato tipo={e.tipo} colore={e.colore} />
                       {e.campo ? ` · ${e.campo}` : ''}
                     </p>
                     <div className="mt-1.5">

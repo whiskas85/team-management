@@ -1,3 +1,4 @@
+import { COLORI_TIPOLOGIA } from '@/lib/domain';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { linkGiro, linkNaviga, linkPercorso, metaNaviga } from './Naviga';
@@ -276,7 +277,11 @@ export function CardEvento({
   const piede = conPresenza || (e.iscrizioniChiuse && !terminata) || azioni || quota || chiusura;
 
   return (
-    <div className="relative flex h-full flex-col rounded-lg border border-line bg-surface">
+    <div
+      className="relative flex h-full flex-col rounded-lg border border-l-4 border-line bg-surface"
+      // il colore della tipologia, come nel calendario: si riconosce a colpo d'occhio
+      style={{ borderLeftColor: tinta(e.colore) }}
+    >
       {elimina && <div className="absolute right-3 top-3 z-10">{elimina}</div>}
       <Link
         href={`/calendario/${e.id}`}
@@ -284,8 +289,8 @@ export function CardEvento({
       >
         <div className={`flex items-start justify-between gap-3 ${elimina ? 'pr-11' : ''}`}>
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-nvg">
-              {e.tipo}
+            <p className="text-[11px] font-semibold uppercase tracking-[0.06em]">
+              <TipoColorato tipo={e.tipo} colore={e.colore} />
               {e.visibilita === 'TUTTI' && <span className="text-warn"> · tutti</span>}
               {e.visibilita === 'TEAM' && <span className="text-muted"> · squadra</span>}
               {e.visibilita === 'INVITO' && <span className="text-muted"> · su invito</span>}
@@ -526,8 +531,8 @@ export function RigaStorico({ e }: { e: EventoLista }) {
         >
           {e.titolo}
         </Link>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted">
-          {e.tipo}
+        <p className="text-[11px] font-semibold uppercase tracking-[0.06em]">
+          <TipoColorato tipo={e.tipo} colore={e.colore} />
         </p>
         {e.organizzatore && <BadgeOrganizzatore organizzatore={e.organizzatore} />}
         {e.motivoAnnullamento && (
@@ -572,12 +577,13 @@ export function CardStorico({ e }: { e: EventoLista }) {
   return (
     <Link
       href={`/calendario/${e.id}`}
-      className="block rounded-lg border border-line bg-surface p-4 transition-colors hover:border-nvgdim"
+      className="block rounded-lg border border-l-4 border-line bg-surface p-4 transition-colors hover:border-nvgdim"
+      style={{ borderLeftColor: tinta(e.colore) }}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-nvg">
-            {e.tipo}
+          <p className="text-[11px] font-semibold uppercase tracking-[0.06em]">
+            <TipoColorato tipo={e.tipo} colore={e.colore} />
           </p>
           <h3 className="mt-1 break-words font-medium">{e.titolo}</h3>
           <p className="mt-1 text-xs text-muted num">{fmtDateTime(e.inizio)}</p>
@@ -619,5 +625,23 @@ export function BadgeIscrizioniChiuse() {
     <Badge tono="danger">
       <Icona nome="chiave" size={12} /> Iscrizioni chiuse
     </Badge>
+  );
+}
+
+/** La tinta di una tipologia (il nome salvato: «verde», «ambra»…). */
+const tinta = (colore?: string | null) =>
+  (colore && COLORI_TIPOLOGIA[colore]?.tinta) || 'rgb(var(--t-grigio))';
+
+/** Il nome della tipologia nel suo colore, col pallino davanti. */
+export function TipoColorato({ tipo, colore }: { tipo: string; colore?: string | null }) {
+  return (
+    <span style={{ color: tinta(colore) }}>
+      <span
+        aria-hidden
+        className="mr-1.5 inline-block h-2 w-2 rounded-full align-[1px]"
+        style={{ background: tinta(colore) }}
+      />
+      {tipo}
+    </span>
   );
 }

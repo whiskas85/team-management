@@ -1,3 +1,4 @@
+import { TipoColorato } from '@/components/CardEvento';
 import { puo } from '@/lib/permessi';
 import { PiedeFinestra } from '@/components/PiedeFinestra';
 import { RUOLI_PER_PERMESSI } from '@/lib/ruoli';
@@ -1307,7 +1308,15 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
 
       <Intestazione
         titolo={evento.titolo}
-        sottotitolo={`${evento.tipo?.nome ?? 'Senza tipologia'} · ${fmtDateTime(evento.inizio)}`}
+        sottotitolo={fmtDateTime(evento.inizio)}
+        etichette={
+          <span className="text-xs font-semibold uppercase tracking-[0.06em]">
+            <TipoColorato
+              tipo={evento.tipo?.nome ?? 'Senza tipologia'}
+              colore={evento.tipo?.colore ?? 'grigio'}
+            />
+          </span>
+        }
         azioni={
           <div className="flex flex-wrap items-center gap-2">
             {/* la propria risposta, in testa: aprendo l'attività la prima cosa
