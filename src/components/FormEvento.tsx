@@ -1,3 +1,4 @@
+import { COLORI_TIPOLOGIA } from '@/lib/domain';
 import type { ReactNode } from 'react';
 import { Campo } from './ui';
 import { inputDateTime } from '@/lib/format';
@@ -13,7 +14,13 @@ import type { VoceListino } from './CampiRichiesta';
 import { TendinaCerca } from './TendinaCerca';
 
 type CampoGioco = { id: string; nome: string; citta: string | null; attivo?: boolean };
-type Tipologia = { id: string; nome: string; attivo?: boolean };
+type Tipologia = {
+  id: string;
+  nome: string;
+  attivo?: boolean;
+  descrizione?: string | null;
+  colore?: string | null;
+};
 
 type Evento = {
   id: string;
@@ -352,9 +359,14 @@ export function FormEvento({
               defaultValue={evento?.tipoId ?? ''}
               vuota="— nessuna —"
               cerca="Cerca una tipologia…"
+              // anche con poche tipologie: il select del telefono non mostra colori e descrizioni
+              sempre
               opzioni={tipologie.map((t) => ({
                 valore: t.id,
                 etichetta: t.nome + (t.attivo === false ? ' (disattivata)' : ''),
+                // il colore del calendario e cosa vuol dire, per scegliere sapendo
+                sotto: t.descrizione,
+                colore: t.colore ? (COLORI_TIPOLOGIA[t.colore]?.tinta ?? null) : null,
               }))}
             />
           </Campo>

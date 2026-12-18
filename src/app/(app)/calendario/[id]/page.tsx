@@ -511,7 +511,14 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
             ? prisma.tipoAttivita.findMany({
                 where: { OR: [{ attivo: true }, { id: evento.tipoId ?? '' }] },
                 orderBy: [{ ordine: 'asc' }, { nome: 'asc' }],
-                select: { id: true, nome: true, attivo: true, soloInterno: true },
+                select: {
+                  id: true,
+                  nome: true,
+                  attivo: true,
+                  soloInterno: true,
+                  descrizione: true,
+                  colore: true,
+                },
               })
             : Promise.resolve([]),
           // Nuovi compresi, anche sull'attività di sola squadra: lì restano

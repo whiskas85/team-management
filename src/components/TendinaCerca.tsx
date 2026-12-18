@@ -37,8 +37,20 @@ export type Opzione = {
   gruppo?: string;
   /** Una riga piccola sotto, che conta anche nella ricerca. */
   sotto?: string | null;
+  /** Un pallino colorato davanti (un colore CSS), es. la tinta di una tipologia. */
+  colore?: string | null;
   disabilitata?: boolean;
 };
+
+/** Il pallino del colore davanti all'etichetta. */
+const Pallino = ({ colore }: { colore?: string | null }) =>
+  colore ? (
+    <span
+      aria-hidden
+      className="mr-2 inline-block h-2.5 w-2.5 shrink-0 rounded-full align-middle"
+      style={{ background: colore }}
+    />
+  ) : null;
 
 const POCHE = 7;
 
@@ -272,7 +284,14 @@ function ConRicerca({
         className={`input flex items-center justify-between gap-2 text-left disabled:opacity-50 ${className}`}
       >
         <span className={`min-w-0 truncate ${corrente ? '' : 'text-muted/80'}`}>
-          {corrente ? corrente.etichetta : segnaposto}
+          {corrente ? (
+            <>
+              <Pallino colore={corrente.colore} />
+              {corrente.etichetta}
+            </>
+          ) : (
+            segnaposto
+          )}
         </span>
         <svg
           aria-hidden
@@ -350,7 +369,10 @@ function ConRicerca({
                               : ''
                         } ${sua ? 'font-medium text-nvg' : 'text-ink'}`}
                       >
-                        <span className="break-words">{o.etichetta}</span>
+                        <span className="break-words">
+                          <Pallino colore={o.colore} />
+                          {o.etichetta}
+                        </span>
                         {o.sotto && (
                           <span className="block text-[11px] font-normal text-muted">
                             {o.sotto}

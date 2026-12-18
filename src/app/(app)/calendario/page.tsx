@@ -67,7 +67,7 @@ export default async function CalendarioPage({
         prisma.tipoAttivita.findMany({
           where: { attivo: true },
           orderBy: [{ ordine: 'asc' }, { nome: 'asc' }],
-          select: { id: true, nome: true, soloInterno: true },
+          select: { id: true, nome: true, soloInterno: true, descrizione: true, colore: true },
         }),
         listinoAttivo(),
         stagioneAttiva(),

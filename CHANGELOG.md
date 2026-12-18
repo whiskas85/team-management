@@ -5,6 +5,16 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.103.1 — 18 dicembre 2026
+
+### Corretto
+
+- **La tipologia si sceglie sapendo cos'è.** Nella tendina della tipologia di
+  un'attività ogni voce ha il pallino del suo colore del calendario e, sotto,
+  la sua descrizione (quella scritta nelle Tipologie). Anche il colore della
+  scelta fatta si vede nella casella chiusa, e la tendina con la ricerca c'è
+  anche quando le tipologie sono poche.
+
 ## 3.103.0 — 18 dicembre 2026
 
 ### Nuovo
