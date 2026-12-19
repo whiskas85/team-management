@@ -5,6 +5,15 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.105.0 — 19 dicembre 2026
+
+### Nuovo
+
+- **Calendario · Nuove.** Una scheda nuova, accanto a «In programma», con le
+  attività uscite che non hai ancora aperto e il loro numero sulla scheda. In
+  cima **Segna tutte come lette**: le spegne in un colpo, insieme al pallino
+  del calendario nel menu.
+
 ## 3.104.0 — 19 dicembre 2026
 
 ### Nuovo

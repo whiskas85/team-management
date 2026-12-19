@@ -5,6 +5,8 @@ import { puo } from '@/lib/permessi';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
+import { filtroVisibilita } from '@/lib/query';
+import type { StatoForm } from '@/lib/form';
 
 /**
  * Registra che questa persona ha aperto quell'attività.
@@ -31,6 +33,40 @@ export async function segnaEventoLetto(eventId: string): Promise<void> {
   // pallino resterebbe acceso fino al primo cambio pagina
   revalidatePath('/calendario', 'layout');
   revalidatePath('/dashboard');
+}
+
+/**
+ * Tutte le attività nuove per me, segnate come lette in un colpo: quelle che
+ * vedo, rilasciate, ancora da fare e mai aperte (la scheda «Nuove»).
+ */
+export async function segnaNuoveLette(_p: StatoForm, _fd: FormData): Promise<StatoForm> {
+  if (await staGuardando()) return { errore: 'Stai guardando l’app come un altro: non si segna niente.' };
+  const me = await requireUser();
+  const oggi = new Date();
+  oggi.setHours(0, 0, 0, 0);
+  const nuove = await prisma.event.findMany({
+    where: {
+      AND: [
+        filtroVisibilita(me.stato, puo(me, 'calendario.bozze'), me.id),
+        {
+          status: 'RILASCIATA',
+          inizio: { gte: oggi },
+          origineNascosta: false,
+          letture: { none: { userId: me.id } },
+        },
+      ],
+    },
+    select: { id: true },
+  });
+  if (nuove.length) {
+    await prisma.letturaEvento.createMany({
+      data: nuove.map((e) => ({ eventId: e.id, userId: me.id })),
+      skipDuplicates: true,
+    });
+  }
+  revalidatePath('/calendario', 'layout');
+  revalidatePath('/dashboard');
+  return { ok: nuove.length === 1 ? 'Segnata come letta.' : `${nuove.length} attività segnate come lette.` };
 }
 
 /**

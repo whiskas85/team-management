@@ -1,3 +1,5 @@
+import { AzioneBottone } from '@/components/AzioneBottone';
+import { segnaNuoveLette } from '@/actions/letture';
 import { perData, vistaArchivio } from '@/lib/archivio';
 import { SceltaArchivio } from '@/components/SceltaArchivio';
 import { TipoColorato } from '@/components/CardEvento';
@@ -59,7 +61,18 @@ export default async function CalendarioPage({
         ? 'mese'
         : vista === 'inviti' && inviti_
           ? 'inviti'
-          : 'lista';
+          : vista === 'nuove'
+            ? 'nuove'
+            : 'lista';
+  // le attività nuove per me: rilasciate, ancora da fare, mai aperte
+  const inizioOggi = new Date();
+  inizioOggi.setHours(0, 0, 0, 0);
+  const doveNuove = {
+    status: 'RILASCIATA' as const,
+    inizio: { gte: inizioOggi },
+    origineNascosta: false,
+    letture: { none: { userId: me.id } },
+  };
 
   // il listino serve al modulo di creazione: le quote si compongono da lì
   const [campi, tipologie, listino, stagione, stagioni, casse] = gestisce
@@ -147,7 +160,9 @@ export default async function CalendarioPage({
           vedeBozze,
           admin: inviti_,
           dove:
-            attuale === 'inviti'
+            attuale === 'nuove'
+              ? doveNuove
+              : attuale === 'inviti'
               ? // gli inviti delle squadre collegate non ancora accettati
                 { status: 'INVITATA', origineNascosta: false }
               : attuale === 'passati'
@@ -181,7 +196,7 @@ export default async function CalendarioPage({
     e.fase === 'in corso' || (e.fase === 'terminata' && chiude);
   const adesso = new Date();
   const lista = tutte.filter((e) =>
-    attuale === 'inviti'
+    attuale === 'inviti' || attuale === 'nuove'
       ? true
       : attuale === 'passati'
         ? !corrente(e)
@@ -233,6 +248,15 @@ export default async function CalendarioPage({
     ? await prisma.event.count({ where: { status: 'INVITATA', origineNascosta: false } })
     : 0;
   if (inviti_) VISTE.push({ chiave: 'inviti', href: '/calendario?vista=inviti', testo: 'Inviti' });
+  // le nuove: quante, sulla scheda stessa
+  const quanteNuove = await prisma.event.count({
+    where: { AND: [filtroVisibilita(me.stato, vedeBozze, me.id), doveNuove] },
+  });
+  VISTE.splice(1, 0, {
+    chiave: 'nuove',
+    href: '/calendario?vista=nuove',
+    testo: 'Nuove',
+  });
 
   return (
     <>
@@ -247,7 +271,9 @@ export default async function CalendarioPage({
               ? 'Attività già svolte'
               : attuale === 'inviti'
                 ? 'Le attività a cui ci invitano le squadre collegate: accetta, rifiuta o cancella'
-                : 'Attività in programma: rispondi per far sapere se ci sei'
+                : attuale === 'nuove'
+                  ? 'Le attività uscite che non hai ancora aperto'
+                  : 'Attività in programma: rispondi per far sapere se ci sei'
         }
         azioni={
           <div className="flex rounded-md border border-line p-0.5">
@@ -260,6 +286,11 @@ export default async function CalendarioPage({
                 }`}
               >
                 {v.testo}
+                {v.chiave === 'nuove' && quanteNuove > 0 && (
+                  <span className="num ml-1.5 rounded-full bg-nvg px-1.5 text-[10px] font-semibold text-bg">
+                    {quanteNuove}
+                  </span>
+                )}
                 {v.chiave === 'inviti' && inviti > 0 && (
                   <span className="num ml-1.5 rounded-full bg-nvg px-1.5 text-[10px] font-semibold text-bg">
                     {inviti}
@@ -270,6 +301,14 @@ export default async function CalendarioPage({
           </div>
         }
       />
+
+      {attuale === 'nuove' && lista.length > 0 && (
+        <div className="mb-4 flex justify-end">
+          <AzioneBottone azione={segnaNuoveLette} valori={{}} icona="approva" className="btn-ghost btn-sm">
+            Segna tutte come lette
+          </AzioneBottone>
+        </div>
+      )}
 
       {(attuale === 'passati' || attuale === 'mese') && (
         <SceltaArchivio vista={arch} percorso="/calendario" parametri={{ vista: attuale }} />
@@ -352,7 +391,9 @@ export default async function CalendarioPage({
                       ? 'Nessuna attività nello storico.'
                       : attuale === 'inviti'
                         ? 'Nessun invito in attesa dalle squadre collegate.'
-                        : 'Nessuna attività in programma.'
+                        : attuale === 'nuove'
+                          ? 'Niente di nuovo: le hai già viste tutte.'
+                          : 'Nessuna attività in programma.'
                   }
                 />
               ) : attuale === 'inviti' ? (
@@ -379,7 +420,7 @@ export default async function CalendarioPage({
                     />
                   ))}
                 </div>
-              ) : attuale === 'lista' ? (
+              ) : attuale === 'lista' || attuale === 'nuove' ? (
                 /* Quello che deve ancora venire si guarda a card: c'è la quota
                    attaccata al pulsante con cui si risponde, e la tabella
                    quella riga non la può contenere. Lo storico invece resta
