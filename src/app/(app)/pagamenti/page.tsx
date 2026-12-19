@@ -1,5 +1,5 @@
 import { linkVedi } from '@/lib/vedi';
-import { daMostrare, vistaArchivio } from '@/lib/archivio';
+import { quotaDaMostrare, vistaArchivio } from '@/lib/archivio';
 import { SceltaArchivio } from '@/components/SceltaArchivio';
 import Link from 'next/link';
 import { Dichiara } from '@/components/PagaQuota';
@@ -48,6 +48,8 @@ export default async function MieiPagamentiPage({
           },
         },
         rimborso: { select: { id: true, status: true } },
+        // la stagione della quota d'iscrizione, per l'archivio
+        pratica: { select: { stagioneId: true } },
         crediti: { select: { importo: true } },
       },
     }),
@@ -135,11 +137,7 @@ export default async function MieiPagamentiPage({
   const aperti = pagamenti.filter((p) => p.status === 'DA_PAGARE' || p.status === 'PARZIALE');
   // l'elenco: le quote saldate delle stagioni chiuse stanno nell'archivio; le
   // aperte restano sempre, sono conti da chiudere. I totali contano tutto.
-  const elenco = pagamenti.filter((p) =>
-    p.status === 'DA_PAGARE' || p.status === 'PARZIALE'
-      ? !arch.periodo
-      : daMostrare(p.pagatoIl ?? p.createdAt, arch),
-  );
+  const elenco = pagamenti.filter((p) => quotaDaMostrare(p, arch));
   const conto = daSaldare(pagamenti);
   // quello che è entrato sulle quote più il credito che aspetta di essere usato
   const versato = pagamenti.reduce((t, p) => t + Number(p.pagato), 0) + credito;

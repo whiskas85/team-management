@@ -5,6 +5,17 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.105.2 — 19 dicembre 2026
+
+### Corretto
+
+- **Le quote vanno nella stagione giusta dell'archivio.** Una quota
+  d'iscrizione appartiene alla stagione della sua pratica, anche se pagata
+  prima: la reiscrizione 2027 pagata a dicembre 2026 resta in vista quando si
+  chiude il 2026. Le quote delle attività seguono la data dell'attività; le
+  altre (tessere, merchandising) quella del pagamento. Il registro della cassa
+  resta per data: è quando i soldi sono entrati.
+
 ## 3.105.1 — 19 dicembre 2026
 
 ### Nuovo

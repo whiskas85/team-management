@@ -79,20 +79,60 @@ export const inArchivio = (d: Date, v: Vista) =>
 export const daMostrare = (d: Date, v: Vista) => (v.periodo ? inArchivio(d, v) : !inArchivio(d, v));
 
 /**
- * Le quote: quelle chiuse (pagate, annullate, gestite fuori) si archiviano con
- * la data del pagamento, o della creazione se non c'è; quelle aperte restano.
+ * Le quote: quelle chiuse (pagate, annullate, gestite fuori) vanno nella
+ * stagione a cui appartengono, non in quella in cui sono state pagate:
+ *
+ * - una quota d'iscrizione, nella stagione della sua pratica (la reiscrizione
+ *   2027 pagata a dicembre 2026 è del 2027);
+ * - una quota d'attività, nella stagione in cui cade l'attività;
+ * - le altre (tessere, merchandising, a mano), nella data del pagamento, o
+ *   della creazione se non c'è.
+ *
+ * Quelle aperte restano sempre in vista.
  */
+const FINITE = ['PAGATO', 'ANNULLATO', 'NON_GESTITO'];
+
 export function perQuote(v: Vista): Record<string, unknown> {
-  const finite = { status: { in: ['PAGATO', 'ANNULLATO', 'NON_GESTITO'] } };
-  const dataQuota = (p: Periodo) => ({
+  const finite = { status: { in: FINITE } };
+  const nella = (p: Periodo) => ({
     OR: [
-      { pagatoIl: { gte: p.inizio, lte: p.fine } },
-      { pagatoIl: null, createdAt: { gte: p.inizio, lte: p.fine } },
+      { pratica: { stagioneId: p.id } },
+      { praticaId: null, event: { inizio: { gte: p.inizio, lte: p.fine } } },
+      {
+        praticaId: null,
+        eventId: null,
+        OR: [
+          { pagatoIl: { gte: p.inizio, lte: p.fine } },
+          { pagatoIl: null, createdAt: { gte: p.inizio, lte: p.fine } },
+        ],
+      },
     ],
   });
-  if (v.periodo) return { AND: [finite, dataQuota(v.periodo)] };
+  if (v.periodo) return { AND: [finite, nella(v.periodo)] };
   if (!v.chiusi.length) return {};
-  return { NOT: { AND: [finite, { OR: v.chiusi.map(dataQuota) }] } };
+  return { NOT: { AND: [finite, { OR: v.chiusi.map(nella) }] } };
+}
+
+/** La stessa regola in memoria, per un elenco di quote già letto. */
+export function quotaDaMostrare(
+  q: {
+    status: string;
+    pagatoIl: Date | null;
+    createdAt: Date;
+    pratica?: { stagioneId: string } | null;
+    event?: { inizio: Date } | null;
+  },
+  v: Vista,
+) {
+  // aperta: sempre fra quelle di adesso, mai nell'archivio
+  if (!FINITE.includes(q.status)) return !v.periodo;
+  const nella = (p: Periodo) =>
+    q.pratica
+      ? q.pratica.stagioneId === p.id
+      : q.event
+        ? q.event.inizio >= p.inizio && q.event.inizio <= p.fine
+        : (q.pagatoIl ?? q.createdAt) >= p.inizio && (q.pagatoIl ?? q.createdAt) <= p.fine;
+  return v.periodo ? nella(v.periodo) : !v.chiusi.some(nella);
 }
 
 /** Per le cose legate a una stagione (pratiche, tariffe): quale mostrare. */
