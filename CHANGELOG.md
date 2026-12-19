@@ -5,6 +5,16 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.103.3 — 19 dicembre 2026
+
+### Corretto
+
+- **Le notifiche col logo della squadra.** L'immagine delle notifiche era un
+  file fisso dell'app, e da quando il logo di partenza è quello generico vi
+  compariva il corvo. Ora è l'icona fatta dal logo caricato in «La mia
+  squadra», come l'icona dell'app installata. Il telefono la prende quando si
+  aggiorna da solo il pezzo che riceve le notifiche (service worker 3.103.3).
+
 ## 3.103.2 — 18 dicembre 2026
 
 ### Corretto

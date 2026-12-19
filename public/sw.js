@@ -21,7 +21,7 @@
  * quello vecchio le notifiche si comportano da vecchie anche se il resto del
  * gestionale e' nuovo. Chi amministra la vede in Operatori -> Avvisi.
  */
-const VERSIONE_SW = '3.62.0';
+const VERSIONE_SW = '3.103.3';
 
 const CACHE = `zero-dark-statici-${VERSIONE_SW}`;
 
@@ -36,7 +36,6 @@ self.addEventListener('fetch', (evento) => {
 
   const statico =
     url.pathname.startsWith('/_next/static/') ||
-    url.pathname === '/logo.jpg' ||
     /^\/(icona-|apple-touch-icon)/.test(url.pathname);
 
   if (statico) {
@@ -119,8 +118,8 @@ self.addEventListener('push', (evento) => {
 
   const mostrata = self.registration.showNotification(avviso.titolo, {
     body: avviso.testo,
-    icon: '/icona-192.png',
-    badge: '/icona-192.png',
+    icon: '/api/icona/192',
+    badge: '/api/icona/192',
     tag: avviso.tag,
     actions: azioni.map((a) => ({ action: a.id, title: a.testo })),
     data: {
@@ -193,8 +192,8 @@ function rispondi(url, opzioneId) {
     .then((esito) =>
       self.registration.showNotification('Risposta registrata', {
         body: esito.testo || 'Puoi cambiarla dal gestionale finché il sondaggio è aperto.',
-        icon: '/icona-192.png',
-        badge: '/icona-192.png',
+        icon: '/api/icona/192',
+        badge: '/api/icona/192',
         tag: 'voto-' + sondaggioId,
         data: { url },
       }),
@@ -222,8 +221,8 @@ function rispondiA(indirizzo, azione, url) {
     .then((esito) =>
       self.registration.showNotification(esito.titolo || 'Fatto', {
         body: esito.testo || '',
-        icon: '/icona-192.png',
-        badge: '/icona-192.png',
+        icon: '/api/icona/192',
+        badge: '/api/icona/192',
         tag: esito.tag,
         data: { url },
       }),
