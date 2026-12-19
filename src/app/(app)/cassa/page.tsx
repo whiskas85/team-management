@@ -1,3 +1,4 @@
+import { BottoneVersamentoCredito } from '@/components/CreditiCassa';
 import { daMostrare, perQuote, vistaArchivio } from '@/lib/archivio';
 import { SceltaArchivio } from '@/components/SceltaArchivio';
 import { Persona } from '@/components/Persona';
@@ -217,6 +218,13 @@ export default async function CassaPage({
         azioni={
           <div className="flex flex-wrap items-center gap-2">
             <PulsantiMovimento cassaId={cassa.id} metodi={registro.metodi} operatori={operatori} />
+            <BottoneVersamentoCredito
+              cassaId={cassa.id}
+              persone={persone}
+              metodi={metodi}
+              etichetta="Registra credito"
+              className="btn-ghost"
+            />
           </div>
         }
       />

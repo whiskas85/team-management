@@ -13,6 +13,7 @@ import { FormAzione } from './Form';
 import { BottoneModale } from './Modale';
 import { Invia } from './Bottone';
 import { TendinaCerca } from './TendinaCerca';
+import { PiedeFinestra } from './PiedeFinestra';
 
 type Persona = { id: string; nome: string; cognome: string; callsign: string | null };
 type Metodo = { id: string; nome: string };
@@ -58,65 +59,7 @@ export async function CreditiCassa({
               : `${fmtEuro(totale)} in cassa per conto di ${crediti.length === 1 ? 'una persona' : `${crediti.length} persone`}: li spendono quando pagano le prossime quote.`}
           </p>
         </div>
-        <BottoneModale
-          etichetta="Registra versamento"
-          icona="incassa"
-          titolo="Versamento a credito"
-          className="btn-primary btn-sm"
-        >
-          <FormAzione azione={registraCredito}>
-            <input type="hidden" name="cassaId" value={cassaId ?? ''} />
-            <p className="mb-4 text-sm text-muted">
-              I soldi pagano subito le quote aperte di chi versa, in questa cassa; quello che avanza
-              resta suo come credito e paga da solo le prossime.
-            </p>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Campo label="Chi ha versato *" span>
-                <TendinaCerca
-                  name="userId"
-                  required
-                  cerca="Cerca una persona…"
-                  opzioni={persone.map((p) => ({
-                    valore: p.id,
-                    etichetta: `${p.cognome} ${p.nome}` + (p.callsign ? ` · ${p.callsign}` : ''),
-                  }))}
-                />
-              </Campo>
-              <Campo label="Importo (€) *">
-                <input
-                  name="importo"
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  required
-                  className="input"
-                />
-              </Campo>
-              <Campo label="Metodo">
-                <select name="metodoId" className="input" defaultValue="">
-                  <option value="">— non indicato —</option>
-                  {metodi.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.nome}
-                    </option>
-                  ))}
-                </select>
-              </Campo>
-              <Campo label="Data">
-                <input
-                  type="date"
-                  name="data"
-                  defaultValue={inputDate(new Date())}
-                  className="input"
-                />
-              </Campo>
-              <Campo label="Note">
-                <input name="note" className="input" />
-              </Campo>
-            </div>
-            <Invia icona="incassa">Registra</Invia>
-          </FormAzione>
-        </BottoneModale>
+        <BottoneVersamentoCredito cassaId={cassaId} persone={persone} metodi={metodi} />
       </div>
 
       {daConfermare.length > 0 && (
@@ -141,7 +84,10 @@ export async function CreditiCassa({
                   </span>
                   {v.allegatoPath && (
                     <a
-                      href={linkVedi(`/api/credito/versamenti/${v.id}/allegato`, v.allegatoTitolo ?? 'Ricevuta')}
+                      href={linkVedi(
+                        `/api/credito/versamenti/${v.id}/allegato`,
+                        v.allegatoTitolo ?? 'Ricevuta',
+                      )}
                       className="inline-flex items-center gap-1 text-[11px] text-nvg hover:underline"
                     >
                       <Icona nome="allegato" size={12} />
@@ -305,5 +251,77 @@ export async function CreditiCassa({
         </ul>
       )}
     </div>
+  );
+}
+
+/**
+ * Registra un versamento a credito: soldi dati alla cassa per conto di una
+ * persona (anche una spesa del club pagata di tasca propria). Pagano subito le
+ * sue quote aperte in quella cassa, il resto resta suo come credito. Sta nella
+ * card dei crediti e in cima alle pagine delle casse.
+ */
+export function BottoneVersamentoCredito({
+  cassaId,
+  persone,
+  metodi,
+  etichetta = 'Registra versamento',
+  className = 'btn-primary btn-sm',
+}: {
+  cassaId: string | null;
+  persone: Persona[];
+  metodi: Metodo[];
+  etichetta?: string;
+  className?: string;
+}) {
+  return (
+    <BottoneModale
+      etichetta={etichetta}
+      icona="incassa"
+      titolo="Versamento a credito"
+      className={className}
+    >
+      <FormAzione azione={registraCredito}>
+        <input type="hidden" name="cassaId" value={cassaId ?? ''} />
+        <p className="mb-4 text-sm text-muted">
+          I soldi pagano subito le quote aperte di chi versa, in questa cassa; quello che avanza
+          resta suo come credito e paga da solo le prossime.
+        </p>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Campo label="Chi ha versato *" span>
+            <TendinaCerca
+              name="userId"
+              required
+              cerca="Cerca una persona…"
+              opzioni={persone.map((p) => ({
+                valore: p.id,
+                etichetta: `${p.cognome} ${p.nome}` + (p.callsign ? ` · ${p.callsign}` : ''),
+              }))}
+            />
+          </Campo>
+          <Campo label="Importo (€) *">
+            <input name="importo" type="number" step="0.01" min="0.01" required className="input" />
+          </Campo>
+          <Campo label="Metodo">
+            <select name="metodoId" className="input" defaultValue="">
+              <option value="">— non indicato —</option>
+              {metodi.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.nome}
+                </option>
+              ))}
+            </select>
+          </Campo>
+          <Campo label="Data">
+            <input type="date" name="data" defaultValue={inputDate(new Date())} className="input" />
+          </Campo>
+          <Campo label="Note">
+            <input name="note" className="input" />
+          </Campo>
+        </div>
+        <PiedeFinestra>
+          <Invia icona="incassa">Registra</Invia>
+        </PiedeFinestra>
+      </FormAzione>
+    </BottoneModale>
   );
 }

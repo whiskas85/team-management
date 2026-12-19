@@ -1,3 +1,5 @@
+import { elencoOperatori } from '@/lib/query';
+import { BottoneVersamentoCredito } from '@/components/CreditiCassa';
 import { daMostrare, vistaArchivio } from '@/lib/archivio';
 import { SceltaArchivio } from '@/components/SceltaArchivio';
 import { puo } from '@/lib/permessi';
@@ -27,10 +29,11 @@ export default async function CassaPage({
   const arch = await vistaArchivio(sp.archivio);
   const origine = (Object.keys(ORIGINI).includes(sp.origine ?? '') ? sp.origine : 'tutte') as Origine;
 
-  const [{ conti, daMano, daAttivita, metodi }, merci, operatori] = await Promise.all([
+  const [{ conti, daMano, daAttivita, metodi }, merci, operatori, persone] = await Promise.all([
     leggiRegistro(null),
     merciDelMagazzino(),
     operatoriPerUscite(),
+    elencoOperatori(false),
   ]);
   const voci = [
     ...(origine === 'attivita' ? [] : daMano),
@@ -47,6 +50,14 @@ export default async function CassaPage({
         azioni={
           <div className="flex flex-wrap items-center gap-2">
             <PulsantiMovimento cassaId={null} metodi={metodi} merci={merci} operatori={operatori} />
+            {/* soldi di qualcuno messi in cassa a suo nome, anche una spesa pagata di tasca sua */}
+            <BottoneVersamentoCredito
+              cassaId={null}
+              persone={persone}
+              metodi={metodi}
+              etichetta="Registra credito"
+              className="btn-ghost"
+            />
           </div>
         }
       />

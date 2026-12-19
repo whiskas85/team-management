@@ -5,6 +5,18 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.105.1 — 19 dicembre 2026
+
+### Nuovo
+
+- **Registra credito, in cima alla cassa.** Accanto a «Registra entrata» e
+  «Registra uscita» c'è **Registra credito**, nella cassa del club e nelle
+  altre: soldi messi in cassa a nome di qualcuno, anche una spesa del club
+  pagata di tasca propria. Il saldo li conta («di cui … di crediti delle
+  persone»), pagano subito le sue quote aperte in quella cassa e il resto
+  resta suo come credito. È lo stesso modulo di «Registra versamento» nella
+  card dei crediti, ora col pulsante in fondo alla finestra.
+
 ## 3.105.0 — 19 dicembre 2026
 
 ### Nuovo
