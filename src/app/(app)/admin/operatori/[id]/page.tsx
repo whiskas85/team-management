@@ -1,3 +1,4 @@
+import { linkVedi } from '@/lib/vedi';
 import { puo } from '@/lib/permessi';
 import { SELEZIONE_RUOLI, eAdmin } from '@/lib/ruoli';
 import { BadgeRuolo } from '@/components/BadgeRuolo';
@@ -336,9 +337,7 @@ export default async function SchedaOperatorePage({ params }: { params: Promise<
                       <div key={c.id} className="flex items-center justify-between gap-2 text-sm">
                         <div>
                           <a
-                            href={`/api/certificati/${c.id}`}
-                            target="_blank"
-                            rel="noreferrer"
+                            href={linkVedi(`/api/certificati/${c.id}`, umanizza(c.tipo))}
                             className="hover:text-nvg"
                           >
                             {umanizza(c.tipo)}

@@ -1,3 +1,4 @@
+import { linkVedi } from '@/lib/vedi';
 import { Persona } from '@/components/Persona';
 import { puo } from '@/lib/permessi';
 import { soloAtleti } from '@/lib/ruoli';
@@ -496,9 +497,7 @@ function Allegato({ cert }: { cert: CertInAzione }) {
   return (
     <>
       <a
-        href={`/api/certificati/${cert.id}`}
-        target="_blank"
-        rel="noreferrer"
+        href={linkVedi(`/api/certificati/${cert.id}`, 'Certificato')}
         className="btn-ghost btn-sm"
       >
         <Icona nome="apri" size={15} /> Apri allegato

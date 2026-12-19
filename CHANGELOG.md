@@ -5,6 +5,19 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.104.0 — 19 dicembre 2026
+
+### Nuovo
+
+- **Gli allegati si aprono dentro l'app.** Certificati, allegati delle
+  attività, della bacheca e delle segnalazioni, documenti firmati delle
+  iscrizioni, ricevute di pagamenti e versamenti, allegati dei movimenti di
+  cassa, foto del mercatino: si aprono nel visore del gestionale, con in cima
+  **Indietro** (torna dov'eri) e **Scarica**. I PDF si leggono pagina per
+  pagina, le foto intere, il resto si scarica. Prima si aprivano in una pagina
+  a parte e sul telefono, con l'app installata, tornare indietro chiudeva
+  l'app.
+
 ## 3.103.3 — 19 dicembre 2026
 
 ### Corretto

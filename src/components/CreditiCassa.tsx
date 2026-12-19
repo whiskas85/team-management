@@ -1,3 +1,4 @@
+import { linkVedi } from '@/lib/vedi';
 import { Persona as PersonaConScheda } from '@/components/Persona';
 import Link from 'next/link';
 import { creditiDellaCassa } from '@/lib/credito';
@@ -140,9 +141,7 @@ export async function CreditiCassa({
                   </span>
                   {v.allegatoPath && (
                     <a
-                      href={`/api/credito/versamenti/${v.id}/allegato`}
-                      target="_blank"
-                      rel="noreferrer"
+                      href={linkVedi(`/api/credito/versamenti/${v.id}/allegato`, v.allegatoTitolo ?? 'Ricevuta')}
                       className="inline-flex items-center gap-1 text-[11px] text-nvg hover:underline"
                     >
                       <Icona nome="allegato" size={12} />

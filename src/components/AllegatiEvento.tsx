@@ -1,3 +1,4 @@
+import { linkVedi } from '@/lib/vedi';
 import Link from 'next/link';
 import { BottoneElimina } from './CardRiga';
 import { BottoneModale } from './Modale';
@@ -323,9 +324,11 @@ function LinkAllegato({
   children: React.ReactNode;
 }) {
   return a.aperturaEsterna ? (
-    <a href={a.aperturaEsterna} target="_blank" rel="noopener noreferrer" className={className}>
+    // dentro l'app, nel visore: aperto in una pagina nuova, sul telefono
+    // tornare indietro chiudeva l'app
+    <Link href={linkVedi(a.aperturaEsterna, a.titolo)} className={className}>
       {children}
-    </a>
+    </Link>
   ) : (
     <Link href={`/calendario/${eventId}/allegati/${a.id}`} className={className}>
       {children}

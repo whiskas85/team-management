@@ -1,3 +1,4 @@
+import { linkVedi } from '@/lib/vedi';
 import { Persona } from './Persona';
 import { puo } from '@/lib/permessi';
 import Link from 'next/link';
@@ -354,7 +355,7 @@ export async function SchedaAnnuncio({
                         />
                       </div>
                     )}
-                    <a href={`/api/mercatino/foto/${f.id}`} target="_blank" rel="noreferrer">
+                    <a href={linkVedi(`/api/mercatino/foto/${f.id}`, 'Foto')}>
                       <img
                         src={`/api/mercatino/foto/${f.id}?m`}
                         alt=""

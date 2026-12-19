@@ -1,3 +1,4 @@
+import { linkVedi } from '@/lib/vedi';
 import Link from 'next/link';
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
@@ -517,8 +518,7 @@ function Documenti({
       {firmati.map((x) => (
         <a
           key={x.id}
-          href={`/api/rinnovi/${p.id}/${x.id}?firmato=1`}
-          target="_blank"
+          href={linkVedi(`/api/rinnovi/${p.id}/${x.id}?firmato=1`, x.titolo)}
           className="text-[11px] text-nvg underline underline-offset-2"
         >
           {x.titolo}

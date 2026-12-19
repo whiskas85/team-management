@@ -1,3 +1,4 @@
+import { linkVedi } from '@/lib/vedi';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
@@ -141,9 +142,7 @@ export default async function SegnalazionePage({ params }: { params: Promise<{ i
               {foto.map((f) => (
                 <a
                   key={f.id}
-                  href={indirizzoAllegatoSegnalazione(f.id)}
-                  target="_blank"
-                  rel="noreferrer"
+                  href={linkVedi(indirizzoAllegatoSegnalazione(f.id), 'Foto')}
                   className="block overflow-hidden rounded-md border border-line"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -161,9 +160,7 @@ export default async function SegnalazionePage({ params }: { params: Promise<{ i
               {documenti.map((d) => (
                 <li key={d.id}>
                   <a
-                    href={indirizzoAllegatoSegnalazione(d.id)}
-                    target="_blank"
-                    rel="noreferrer"
+                    href={linkVedi(indirizzoAllegatoSegnalazione(d.id), d.fileName)}
                     className="flex items-center gap-2 text-sm text-nvg hover:underline"
                   >
                     <Icona nome="allegato" size={14} /> {d.fileName}

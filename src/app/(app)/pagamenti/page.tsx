@@ -1,3 +1,4 @@
+import { linkVedi } from '@/lib/vedi';
 import { daMostrare, vistaArchivio } from '@/lib/archivio';
 import { SceltaArchivio } from '@/components/SceltaArchivio';
 import Link from 'next/link';
@@ -368,9 +369,7 @@ export default async function MieiPagamentiPage({
                       <>
                         {' · '}
                         <a
-                          href={`/api/credito/versamenti/${v.id}/allegato`}
-                          target="_blank"
-                          rel="noreferrer"
+                          href={linkVedi(`/api/credito/versamenti/${v.id}/allegato`, v.allegatoTitolo ?? 'Ricevuta')}
                           className="text-nvg hover:underline"
                         >
                           {v.allegatoTitolo ?? 'allegato'}

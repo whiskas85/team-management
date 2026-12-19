@@ -1,3 +1,4 @@
+import { linkVedi } from '@/lib/vedi';
 import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
@@ -171,9 +172,7 @@ export default async function MieiCertificatiPage() {
                 ` · approvato da ${valido.reviewedBy.nome} ${valido.reviewedBy.cognome}`}
             </span>
             <a
-              href={`/api/certificati/${valido.id}`}
-              target="_blank"
-              rel="noreferrer"
+              href={linkVedi(`/api/certificati/${valido.id}`, 'Certificato')}
               className="btn-ghost btn-sm ml-auto"
             >
               <Icona nome="apri" size={15} /> Apri l’allegato
@@ -246,9 +245,7 @@ export default async function MieiCertificatiPage() {
               }
               azioni={
                 <a
-                  href={`/api/certificati/${c.id}`}
-                  target="_blank"
-                  rel="noreferrer"
+                  href={linkVedi(`/api/certificati/${c.id}`, 'Certificato')}
                   className="btn-ghost btn-sm"
                 >
                   <Icona nome="apri" size={15} /> Apri

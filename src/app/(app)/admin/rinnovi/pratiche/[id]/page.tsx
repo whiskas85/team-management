@@ -1,3 +1,4 @@
+import { linkVedi } from '@/lib/vedi';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requirePermesso } from '@/lib/auth';
@@ -190,8 +191,7 @@ export default async function PraticaGestionePage({ params }: { params: Promise<
                         <span className="min-w-0 truncate">{p.titolo}</span>
                         {r?.filePath ? (
                           <a
-                            href={`/api/rinnovi/${pr.id}/${p.id}?firmato=1`}
-                            target="_blank"
+                            href={linkVedi(`/api/rinnovi/${pr.id}/${p.id}?firmato=1`, p.titolo)}
                             className="shrink-0 text-xs text-nvg underline underline-offset-2"
                           >
                             Apri

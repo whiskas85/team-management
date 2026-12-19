@@ -1,3 +1,4 @@
+import { linkVedi } from '@/lib/vedi';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
@@ -209,8 +210,7 @@ export default async function PraticaPage({
               {r?.filePath ? (
                 <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
                   <a
-                    href={`${pdf}?firmato=1`}
-                    target="_blank"
+                    href={linkVedi(`${pdf}?firmato=1`, p.titolo)}
                     className="text-nvg underline underline-offset-2"
                   >
                     Vedi il documento firmato

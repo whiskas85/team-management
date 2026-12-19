@@ -1,3 +1,4 @@
+import { linkVedi } from '@/lib/vedi';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
@@ -265,9 +266,7 @@ export default async function BachecaPage({ params }: { params: Promise<{ id: st
                     <Icona nome="allegato" size={15} />
                     <div className="min-w-0 flex-1">
                       <a
-                        href={indirizzoAllegato(a.id)}
-                        target="_blank"
-                        rel="noreferrer"
+                        href={linkVedi(indirizzoAllegato(a.id), a.titolo ?? a.fileName)}
                         className="block break-words hover:text-nvg"
                       >
                         {a.titolo ?? a.fileName}

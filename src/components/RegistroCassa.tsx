@@ -1,3 +1,4 @@
+import { linkVedi } from '@/lib/vedi';
 import Link from 'next/link';
 import { fmtDate, fmtEuro, inputDate } from '@/lib/format';
 import { Badge, Campo, Elenco, Vuoto } from './ui';
@@ -141,9 +142,7 @@ export function RegistroCassa({
                   {v.dettaglio && <span className="block">{v.dettaglio}</span>}
                   {urlAllegato(v.movimento) && (
                     <a
-                      href={urlAllegato(v.movimento)!}
-                      target="_blank"
-                      rel="noreferrer"
+                      href={linkVedi(urlAllegato(v.movimento)!, v.movimento?.allegatoNome ?? 'Allegato')}
                       className="block text-nvg hover:underline"
                     >
                       📎 {v.movimento?.allegatoNome ?? 'Allegato'}
@@ -235,9 +234,7 @@ export function RegistroCassa({
                       )}
                       {urlAllegato(v.movimento) && (
                         <a
-                          href={urlAllegato(v.movimento)!}
-                          target="_blank"
-                          rel="noreferrer"
+                          href={linkVedi(urlAllegato(v.movimento)!, v.movimento?.allegatoNome ?? 'Allegato')}
                           className="block text-[11px] text-nvg hover:underline"
                         >
                           📎 {v.movimento?.allegatoNome ?? 'Allegato'}
@@ -445,9 +442,7 @@ export function CampiMovimento({
         {movimento?.allegatoPath && (
           <span className="mt-2 flex flex-wrap items-center gap-3 text-xs">
             <a
-              href={urlAllegato(movimento)!}
-              target="_blank"
-              rel="noreferrer"
+              href={linkVedi(urlAllegato(movimento)!, movimento?.allegatoNome ?? 'Allegato')}
               className="text-nvg hover:underline"
             >
               📎 {movimento.allegatoNome ?? 'Allegato'}
