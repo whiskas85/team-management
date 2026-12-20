@@ -7,6 +7,7 @@ import { impegni } from '@/lib/impegni';
 import { fmtEuro, umanizza } from '@/lib/format';
 import { Intestazione, Statistica, Vuoto } from '@/components/ui';
 import { Anello, Barre, BarreOrizzontali, mesiRecenti } from '@/components/Grafico';
+import { Podio } from '@/components/Podio';
 
 export default async function StatistichePage() {
   await requirePermesso('squadra.statistiche');
@@ -88,10 +89,13 @@ export default async function StatistichePage() {
     .map((u) => {
       const suoi = rsvps.filter((r) => r.userId === u.id && r.presente === true);
       const presenze = new Set(suoi.map((r) => impegnoDi(r.eventId))).size;
-      return { etichetta: `${u.cognome} ${u.nome}`, valore: presenze };
+      return {
+        etichetta: u.callsign || `${u.nome} ${u.cognome}`,
+        sotto: u.callsign ? `${u.nome} ${u.cognome}` : null,
+        valore: presenze,
+      };
     })
-    .sort((a, b) => b.valore - a.valore)
-    .slice(0, 10);
+    .sort((a, b) => b.valore - a.valore);
 
   // eventi per tipologia, prese dai dati di base
   const perTipo = [...new Set(eventi.map((e) => e.tipo?.nome ?? 'Senza tipologia'))]
@@ -211,11 +215,11 @@ export default async function StatistichePage() {
 
       <div className="mb-6 grid gap-4 lg:grid-cols-2">
         <div className="card">
-          <p className="titolo-sezione mb-4">Presenze per operatore</p>
-          {classifica.length === 0 ? (
+          <p className="titolo-sezione mb-4">Classifica delle presenze</p>
+          {classifica.every((c) => c.valore === 0) ? (
             <Vuoto testo="Nessuna presenza registrata." />
           ) : (
-            <BarreOrizzontali dati={classifica} />
+            <Podio dati={classifica} />
           )}
         </div>
 

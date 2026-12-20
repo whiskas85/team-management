@@ -5,6 +5,16 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.107.0 — 20 dicembre 2026
+
+### Nuovo
+
+- **Il podio delle presenze.** Nelle statistiche, al posto delle barre
+  «Presenze per operatore», c'è la **classifica**: il podio dei primi tre (il
+  primo in mezzo, più in alto, con la medaglia d'oro; poi argento e bronzo) e
+  sotto, in elenco, i cinque dopo. Ognuno col callsign e il nome, e quante
+  presenze. A pari presenze si è a pari posto, alla stessa altezza.
+
 ## 3.106.1 — 20 dicembre 2026
 
 ### Corretto
