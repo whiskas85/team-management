@@ -1,5 +1,5 @@
 import { TipoColorato } from '@/components/CardEvento';
-import { puo } from '@/lib/permessi';
+import { puo, puoSu } from '@/lib/permessi';
 import { PiedeFinestra } from '@/components/PiedeFinestra';
 import { RUOLI_PER_PERMESSI } from '@/lib/ruoli';
 import { AvvisoCambioOra } from '@/components/CambioOra';
@@ -76,6 +76,7 @@ import { ContaRisposte } from '@/components/ContaRisposte';
 import { BottoneModale } from '@/components/Modale';
 import { CediQuota, type Cedente, type Ricevente } from '@/components/CediQuota';
 import { AzioniEvento, ConcludiEvento } from '@/components/AzioniEvento';
+import { AnnullaEvento } from '@/components/AnnullaEvento';
 import { Mappa } from '@/components/Mappa';
 import { MappaPunti } from '@/components/MappaPunti';
 import { metaNaviga } from '@/components/Naviga';
@@ -253,8 +254,13 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
 
   // cosa può fare chi guarda, su questa pagina
   const vedeBozze = puo(me, 'calendario.bozze');
-  const gestisce = puo(me, 'calendario.gestisci');
+  // l'organizzatore la modifica tutta e la annulla anche senza il ruolo
+  // (calendario.gestisci e calendario.stato «sulle proprie»); eliminarla mai
+  const eOrganizzatore = !!evento.organizzatoreId && evento.organizzatoreId === me.id;
+  const gestisce = puoSu(me, 'calendario.gestisci', eOrganizzatore);
   const admin = gestisce;
+  // chi organizza lo sceglie solo chi gestisce il calendario
+  const scegliOrganizzatore = puo(me, 'calendario.gestisci');
   if ((evento.status === 'CREATA' || evento.status === 'INVITATA') && !vedeBozze) notFound();
   // un invito di un'altra squadra non ancora accettato si guarda come una
   // bozza: niente adesioni, niente ospiti, niente commenti
@@ -785,6 +791,26 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
       })
     : [];
   const referentiScelti = evento.referenti.map((r) => r.userId);
+  // per l'organizzatore: chi ha detto «ci sono» e, sotto, tutta la squadra
+  const candidatiOrganizzatore = scegliOrganizzatore
+    ? await prisma.user.findMany({
+        where: {
+          OR: [
+            { stato: { in: ['SQUADRA', 'SOSPESO'] } },
+            { id: { in: evento.rsvps.map((r) => r.userId) } },
+            ...(evento.organizzatoreId ? [{ id: evento.organizzatoreId }] : []),
+          ],
+        },
+        orderBy: [{ cognome: 'asc' }, { nome: 'asc' }],
+        select: { id: true, nome: true, cognome: true, callsign: true },
+      })
+    : [];
+  const nomeOrganizzatore = evento.organizzatoreId
+    ? await prisma.user.findUnique({
+        where: { id: evento.organizzatoreId },
+        select: { nome: true, cognome: true, callsign: true },
+      })
+    : null;
 
   // chi tiene la cassa in cui vanno i soldi degli ospiti conferma i loro incassi
   const puoConfermareOspiti = evento.ospiti.some((o) => o.versamenti.some((v) => !v.confermatoIl))
@@ -1370,6 +1396,11 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                     <FormEvento
                       squadra={rosa}
                       referenti={referentiScelti}
+                      organizzatore={
+                        scegliOrganizzatore
+                          ? { scelto: evento.organizzatoreId, candidati: candidatiOrganizzatore }
+                          : undefined
+                      }
                       presenti={evento.rsvps
                         .filter((r) => r.status === 'PRESENTE')
                         .map((r) => r.userId)}
@@ -1804,6 +1835,12 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                 esattamente la persona che deve poter chiedere come ci si veste
                 o a che ora si parte. È un elenco di persone da chiamare, non
                 un numero da leggere: una riga per uno, col recapito accanto. */}
+            {nomeOrganizzatore && (
+              <p className="mb-3 text-sm">
+                <span className="titolo-sezione mr-2">Organizzatore</span>
+                {comeChiamare(nomeOrganizzatore, { incarico: false, diSquadra: true }).nome}
+              </p>
+            )}
             <ReferentiEvento referenti={referenti} />
 
             {/* --------------------------------------------- tutto il resto */}
@@ -2089,6 +2126,12 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                       compatto
                     />
                   )}
+                  {/* l'organizzatore senza il ruolo: da sé la può solo annullare */}
+                  {!puo(me, 'calendario.stato') &&
+                    puoSu(me, 'calendario.stato', eOrganizzatore) &&
+                    evento.status === 'RILASCIATA' && (
+                      <AnnullaEvento id={evento.id} titolo={evento.titolo} compatto />
+                    )}
                   {!bozza && (
                     <CondividiEvento indirizzo={indirizzoPagina} etichetta="Condividi l’attività" />
                   )}
@@ -2103,7 +2146,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
           {!bozza && (
             <ViaggiEvento
               evento={evento}
-              me={{ id: me.id, admin: gestisce }}
+              me={{ id: me.id, admin: puo(me, 'calendario.gestisci') }}
               miaRisposta={mio?.status ?? null}
             />
           )}

@@ -1,6 +1,6 @@
 'use server';
 
-import { puo } from '@/lib/permessi';
+import { puo, puoSu } from '@/lib/permessi';
 import { RUOLI_PER_PERMESSI, soloAtleti } from '@/lib/ruoli';
 
 import { revalidatePath } from 'next/cache';
@@ -119,12 +119,18 @@ export async function salvaEvento(_prev: StatoForm, fd: FormData): Promise<Stato
   // dire che l'informazione arriva alla squadra il giorno dopo. Quote, posti e
   // destinatari restano a chi gestisce il calendario: lì si decide, non si
   // corregge.
-  const soloLogistica = !puo(me, 'calendario.gestisci');
+  const id = str(fd, 'id');
+  // l'organizzatore di un'attività la modifica tutta anche senza il ruolo
+  // (calendario.gestisci «sulle proprie»); crearne di nuove no
+  const eOrganizzatore = id
+    ? (await prisma.event.findUnique({ where: { id }, select: { organizzatoreId: true } }))
+        ?.organizzatoreId === me.id
+    : false;
+  const soloLogistica = !puoSu(me, 'calendario.gestisci', eOrganizzatore);
   if (soloLogistica && !puo(me, 'calendario.logistica')) {
     return { errore: 'Solo l’admin può gestire il calendario.' };
   }
 
-  const id = str(fd, 'id');
   // Organizzata da un'altra squadra collegata: titolo, date, descrizione e
   // luoghi arrivano da loro, e qui non si toccano — il modulo non li mostra,
   // e se arrivassero lo stesso si tengono quelli che ci sono. Tranne quando ci
@@ -321,6 +327,7 @@ export async function salvaEvento(_prev: StatoForm, fd: FormData): Promise<Stato
 
     if (quote) await salvaQuoteCasse(id, quote);
     await salvaReferenti(id, fd);
+    if (puo(me, 'calendario.gestisci')) await salvaOrganizzatore(id, fd);
 
     // Il costo può arrivare dopo che la gente si è già segnata: senza questo
     // giro le quote non nascevano più, e chi era titolare non vedeva niente
@@ -361,6 +368,7 @@ export async function salvaEvento(_prev: StatoForm, fd: FormData): Promise<Stato
   });
   if (quote) await salvaQuoteCasse(creato.id, quote);
   await salvaReferenti(creato.id, fd);
+  await salvaOrganizzatore(creato.id, fd);
   aggiorna(creato.id);
   // dritti sull'attività appena creata, come per le riunioni: è lì che la si
   // rilascia, si aggiungono i partecipanti e si guarda se è venuta come doveva
@@ -382,6 +390,26 @@ export async function salvaEvento(_prev: StatoForm, fd: FormData): Promise<Stato
  * stringa mandata da un browser, e il posto dove si decide chi è candidabile
  * non può essere la pagina che glielo chiede.
  */
+/**
+ * L'organizzatore scelto nella scheda Responsabili: una persona sola, o
+ * nessuno. Lo sceglie solo chi gestisce il calendario (chi organizza non si
+ * passa il ruolo da sé). Senza il campo nel modulo non si tocca.
+ */
+async function salvaOrganizzatore(eventId: string, fd: FormData) {
+  if (!fd.has('organizzatoreScelta')) return;
+  const scelto = str(fd, 'organizzatoreId');
+  const valido = scelto
+    ? await prisma.user.findFirst({
+        where: { id: scelto, stato: { notIn: ['DISABILITATO', 'RIFIUTATO', 'REGISTRATO'] } },
+        select: { id: true },
+      })
+    : null;
+  await prisma.event.update({
+    where: { id: eventId },
+    data: { organizzatoreId: valido?.id ?? null },
+  });
+}
+
 async function salvaReferenti(eventId: string, fd: FormData) {
   // Niente scelta nel modulo (per esempio la modifica ridotta del team leader
   // in un contesto che non la mostra): non si tocca quello che c'è.
@@ -515,13 +543,22 @@ export async function rilasciaEvento(_prev: StatoForm, fd: FormData): Promise<St
 /** Cambio di stato dai pulsanti della scheda: bozza, conclusa, annullata. */
 export async function cambiaStatoEvento(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puo(me, 'calendario.stato')) return { errore: 'Non puoi cambiare lo stato delle attività.' };
-
   const id = str(fd, 'id');
   const status = enumOpt(fd, 'status', STATI);
   if (!status) return { errore: 'Stato non valido.' };
 
-  const corrente = await prisma.event.findUnique({ where: { id }, select: { status: true } });
+  const corrente = await prisma.event.findUnique({
+    where: { id },
+    select: { status: true, organizzatoreId: true },
+  });
+  // l'organizzatore, da sé, la può solo annullare: concludere, riaprire e
+  // riportare in bozza restano a chi gestisce lo stato delle attività
+  if (
+    !puo(me, 'calendario.stato') &&
+    !(status === 'ANNULLATA' && puoSu(me, 'calendario.stato', corrente?.organizzatoreId === me.id))
+  ) {
+    return { errore: 'Non puoi cambiare lo stato delle attività.' };
+  }
   if (corrente?.status === 'INVITATA') {
     return { errore: 'È un invito di un’altra squadra: accettalo o rifiutalo dalla scheda.' };
   }

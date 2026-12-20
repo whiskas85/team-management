@@ -5,6 +5,22 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.106.0 — 20 dicembre 2026
+
+### Nuovo
+
+- **L'organizzatore di un'attività.** Nella scheda **Responsabili** della
+  modifica di un'attività si sceglie l'**Organizzatore**: in cima chi ha detto
+  «ci sono», sotto tutti gli altri. Lo sceglie chi gestisce il calendario.
+- **Cosa può fare.** Anche senza un ruolo che lo permetta, l'organizzatore
+  **modifica** l'attività (tutto il modulo) e la **annulla**. Non la elimina,
+  e non la conclude né la riporta in bozza: quelli restano a chi ha i
+  permessi. Nella pagina dell'attività il suo nome sta sopra i referenti.
+- Nei ruoli sono due permessi «sulle proprie» (le attività di cui si è
+  organizzatori): «Creare e modificare le attività» e «Annullare, concludere,
+  riaprire» (da organizzatore solo annullare). Di fabbrica li hanno tutti i
+  ruoli; si possono togliere dai Ruoli.
+
 ## 3.105.3 — 20 dicembre 2026
 
 ### Corretto

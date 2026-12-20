@@ -138,6 +138,7 @@ export function FormEvento({
   casse = [],
   squadra = [],
   referenti = [],
+  organizzatore,
   presenti = [],
   collegabili = [],
   condivisaDa,
@@ -181,6 +182,14 @@ export function FormEvento({
   referenti?: string[];
   /** Chi ha detto «ci sono»: fra i referenti si propongono per primi. */
   presenti?: string[];
+  /**
+   * La scelta dell'organizzatore (solo per chi gestisce il calendario): chi è
+   * scelto e fra chi scegliere. L'organizzatore modifica e annulla l'attività.
+   */
+  organizzatore?: {
+    scelto: string | null;
+    candidati: { id: string; nome: string; cognome: string; callsign: string | null }[];
+  };
   /**
    * Organizzata da un'altra squadra collegata: titolo, date, descrizione e
    * luoghi li decide lei e arrivano da soli. Qui restano le cose nostre.
@@ -641,7 +650,7 @@ export function FormEvento({
             schede={[
               { chiave: 'cosa', titolo: 'Cosa e quando', contenuto: cosa },
               { chiave: 'dove', titolo: 'Dove', contenuto: dove(false) },
-              ...(squadra.length > 0
+              ...(squadra.length > 0 || organizzatore
                 ? [
                     {
                       chiave: 'responsabili',
@@ -651,7 +660,35 @@ export function FormEvento({
                           titolo="Responsabili"
                           sottotitolo="Chi tiene in mano l'attività: il nome a cui si chiede com'è la giornata."
                         >
-                          <SceltaReferenti squadra={squadra} scelti={referenti} presenti={presenti} />
+                          {organizzatore && (
+                            <div className="mb-5">
+                              <input type="hidden" name="organizzatoreScelta" value="1" />
+                              <Campo label="Organizzatore">
+                                <TendinaCerca
+                                  name="organizzatoreId"
+                                  defaultValue={organizzatore.scelto ?? ''}
+                                  vuota="— nessuno —"
+                                  cerca="Cerca una persona…"
+                                  sempre
+                                  opzioni={[
+                                    ...organizzatore.candidati.filter((c) => presenti.includes(c.id)),
+                                    ...organizzatore.candidati.filter((c) => !presenti.includes(c.id)),
+                                  ].map((c) => ({
+                                    valore: c.id,
+                                    etichetta: `${c.cognome} ${c.nome}` + (c.callsign ? ` · ${c.callsign}` : ''),
+                                    gruppo: presenti.includes(c.id) ? 'Presenti' : 'Tutti',
+                                  }))}
+                                />
+                              </Campo>
+                              <p className="mt-1 text-[11px] text-muted">
+                                Può modificare l’attività e annullarla, anche senza un ruolo che lo
+                                permetta. Eliminarla no.
+                              </p>
+                            </div>
+                          )}
+                          {squadra.length > 0 && (
+                            <SceltaReferenti squadra={squadra} scelti={referenti} presenti={presenti} />
+                          )}
                         </Sezione>
                       ),
                     },

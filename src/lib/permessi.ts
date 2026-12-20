@@ -75,7 +75,9 @@ export const CATALOGO: Area[] = [
             chiave: 'calendario.gestisci',
             titolo: 'Creare e modificare le attività',
             spiega: 'Tutto: date, quote, posti, destinatari, tipologia.',
+            ambito: 'le attività di cui si è organizzatori',
             preset: [A],
+            presetProprie: [AM, SE, TL, MO, AT],
           },
           {
             chiave: 'calendario.logistica',
@@ -87,7 +89,10 @@ export const CATALOGO: Area[] = [
           {
             chiave: 'calendario.stato',
             titolo: 'Annullare, concludere, riaprire',
+            spiega: 'Sulle proprie (da organizzatore) solo annullare.',
+            ambito: 'le attività di cui si è organizzatori',
             preset: [A],
+            presetProprie: [AM, SE, TL, MO, AT],
           },
           {
             chiave: 'calendario.iscrizioni',

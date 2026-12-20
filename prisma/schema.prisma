@@ -343,6 +343,7 @@ model User {
   attivitaDaReferente   ReferenteEvento[]       @relation("ReferenteDi")
   appelliFatti          Event[]                 @relation("AppelloDi")
   iscrizioniPush        IscrizionePush[]        @relation("PushDi")
+  organizzaEventi       Event[]        @relation("OrganizzatoreDi")
   referenteSquadra      ReferenteMiaSquadra[]
   linkCollegamento      LinkCollegamento[]
   sondaggiScritti       Sondaggio[]             @relation("SondaggiScritti")
@@ -1411,6 +1412,10 @@ model Event {
   quoteCasse  QuotaCassa[]
   /// Chi tiene in mano questa attività: i nomi a cui chiedere.
   referenti    ReferenteEvento[] @relation("ReferentiEvento")
+  /// L'organizzatore: chi tiene in mano l'attività e la può modificare e
+  /// annullare anche senza un ruolo che lo permetta (mai eliminarla).
+  organizzatoreId String?
+  organizzatoreUtente User? @relation("OrganizzatoreDi", fields: [organizzatoreId], references: [id], onDelete: SetNull)
   /// Le squadre di fuori invitate a giocare con noi, con il loro link.
   ospiti       SquadraOspite[] @relation("OspitiEvento")
 
