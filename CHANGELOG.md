@@ -5,6 +5,14 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.114.2 — 20 dicembre 2026
+
+### Cambiato
+
+- **La versione sotto il nome.** Nella barra in alto sul telefono il badge
+  della versione sta sotto il nome della squadra, non accanto: il nome si
+  prende tutta la riga. La barra resta alta com'era.
+
 ## 3.114.1 — 20 dicembre 2026
 
 ### Cambiato

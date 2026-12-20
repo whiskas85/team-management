@@ -376,11 +376,15 @@ export function Nav({
             <span className="-my-[5px] shrink-0">
               <Logo size={40} src={marchio.logoUrl} />
             </span>
-            <span className="num -my-1 truncate text-[20px] font-bold uppercase leading-tight tracking-tight">
-              {marchio.nomeGestionale}
-            </span>
-            <span className="shrink-0 rounded border border-nvg/40 bg-nvg/10 px-1 py-px text-[9px] font-semibold text-nvg">
-              v{VERSIONE}
+            {/* il nome e, sotto, la versione: impilati stanno nell'altezza del
+                logo, e il nome si prende tutta la riga */}
+            <span className="-my-[5px] flex min-w-0 flex-col items-start gap-0.5">
+              <span className="num w-full truncate text-[20px] font-bold uppercase leading-none tracking-tight">
+                {marchio.nomeGestionale}
+              </span>
+              <span className="rounded border border-nvg/40 bg-nvg/10 px-1 text-[9px] font-semibold leading-[13px] text-nvg">
+                v{VERSIONE}
+              </span>
             </span>
           </Link>
 
