@@ -14,7 +14,7 @@ export function Barre({ dati, unita = '' }: { dati: Punto[]; unita?: string }) {
   const massimo = Math.max(1, ...dati.map((d) => d.valore));
 
   return (
-    <div className="flex h-44 gap-1.5">
+    <div className="flex h-44 gap-1 sm:gap-1.5">
       {dati.map((d, i) => (
         <div key={i} className="flex h-full min-w-0 flex-1 flex-col items-center gap-1.5">
           <span className="num text-[10px] text-muted">
@@ -30,7 +30,9 @@ export function Barre({ dati, unita = '' }: { dati: Punto[]; unita?: string }) {
               title={`${d.etichetta}: ${d.valore}${unita}`}
             />
           </div>
-          <span className="w-full truncate text-center num text-[10px] text-muted">
+          {/* niente puntini: «mag» tagliato in «m…» non si legge più; su
+              telefono la scritta si stringe un poco e resta intera */}
+          <span className="w-full overflow-hidden whitespace-nowrap text-center num text-[9px] tracking-tighter text-muted sm:text-[10px] sm:tracking-normal">
             {d.etichetta}
           </span>
         </div>

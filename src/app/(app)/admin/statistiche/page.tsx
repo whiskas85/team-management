@@ -14,7 +14,14 @@ export default async function StatistichePage() {
 
   const [utenti, eventi, rsvps, pagamenti, certificati] = await Promise.all([
     prisma.user.findMany({
-      select: { id: true, nome: true, cognome: true, callsign: true, ruoli: RUOLI_PER_PERMESSI, stato: true },
+      select: {
+        id: true,
+        nome: true,
+        cognome: true,
+        callsign: true,
+        ruoli: RUOLI_PER_PERMESSI,
+        stato: true,
+      },
     }),
     prisma.event.findMany({
       // gli inviti di altre squadre non ancora accettati non sono attività nostre
@@ -207,7 +214,7 @@ export default async function StatistichePage() {
           <p className="titolo-sezione mb-4">Eventi per mese</p>
           <Barre dati={mesiRecenti(eventi.map((e) => e.inizio))} />
         </div>
-        <div className="card flex flex-col items-center justify-center gap-6">
+        <div className="card flex flex-row flex-wrap items-center justify-around gap-6 lg:flex-col lg:justify-center">
           <Anello percentuale={copertura} etichetta="Copertura media squadra" />
           <Anello percentuale={inRegolaPct} etichetta="Certificati in regola" size={100} />
         </div>
@@ -234,7 +241,11 @@ export default async function StatistichePage() {
 
         <div className="card">
           <p className="titolo-sezione mb-4">Eventi per tipologia</p>
-          {perTipo.length === 0 ? <Vuoto testo="Nessun evento." /> : <Barre dati={perTipo} />}
+          {perTipo.length === 0 ? (
+            <Vuoto testo="Nessun evento." />
+          ) : (
+            <BarreOrizzontali dati={perTipo} />
+          )}
         </div>
 
         <div className="card">

@@ -5,6 +5,15 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.107.2 — 20 dicembre 2026
+
+### Corretto
+
+- **Statistiche sul telefono.** I mesi sotto i grafici si leggono interi
+  («mag» non diventa più «m…»); gli eventi per tipologia sono barre
+  orizzontali, con il nome della tipologia per intero; i due anelli
+  (copertura e certificati) stanno affiancati invece che uno sotto l'altro.
+
 ## 3.107.1 — 20 dicembre 2026
 
 ### Corretto
