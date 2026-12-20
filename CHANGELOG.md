@@ -5,6 +5,15 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.105.3 — 20 dicembre 2026
+
+### Corretto
+
+- **La tipologia come badge.** Nelle schede delle attività, nello storico, nel
+  mese e in cima alla pagina dell'attività la tipologia («Allenamento»,
+  «Partita»…) è un badge nel suo colore, e non più un pallino colorato davanti
+  al nome: il pallino si confondeva con quello delle attività nuove.
+
 ## 3.105.2 — 19 dicembre 2026
 
 ### Corretto

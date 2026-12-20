@@ -632,16 +632,13 @@ export function BadgeIscrizioniChiuse() {
 const tinta = (colore?: string | null) =>
   (colore && COLORI_TIPOLOGIA[colore]?.tinta) || 'rgb(var(--t-grigio))';
 
-/** Il nome della tipologia nel suo colore, col pallino davanti. */
+/**
+ * Il nome della tipologia come badge, nel suo colore: un badge e non un
+ * pallino, che si confondeva con quello delle attività nuove.
+ */
 export function TipoColorato({ tipo, colore }: { tipo: string; colore?: string | null }) {
+  const c = (colore && COLORI_TIPOLOGIA[colore]) || COLORI_TIPOLOGIA.grigio;
   return (
-    <span style={{ color: tinta(colore) }}>
-      <span
-        aria-hidden
-        className="mr-1.5 inline-block h-2 w-2 rounded-full align-[1px]"
-        style={{ background: tinta(colore) }}
-      />
-      {tipo}
-    </span>
+    <span className={`badge uppercase tracking-[0.06em] ${c?.bordo ?? ''}`}>{tipo}</span>
   );
 }
