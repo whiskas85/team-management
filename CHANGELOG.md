@@ -5,6 +5,28 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.108.0 — 20 dicembre 2026
+
+### Nuovo
+
+- **Statistiche a schede.** Squadra (rosa, affluenza, certificati, eventi e
+  adesioni per mese), Attività (tipologie e campi), Operatori e Cassa
+  (incassato, da incassare, noleggi, incassi per voce).
+- **I premi della squadra**, nella scheda Operatori sotto il podio delle
+  presenze. Per ridere, ma con numeri veri:
+  - *Il più indeciso*: chi ha cambiato risposta più volte (dallo storico delle
+    risposte; una nota cambiata da sola non conta).
+  - *Il fulmine*: chi è stato più volte il primo a rispondere.
+  - *Zona Cesarini*: chi risponde nelle ultime 24 ore prima dell'inizio.
+  - *Mister Forse*: chi è rimasto più spesso sul «forse».
+  - *Il fantasma*: «ci sono», e all'appello non c'era.
+  - *L'imboscata*: aveva detto no o forse, e all'appello c'era.
+  - *Il tassista*: più giornate con la macchina a disposizione.
+  - *Il poeta*: più note scritte nelle risposte.
+
+  A pari merito vincono in tanti; con tutti a zero il premio resta da
+  assegnare.
+
 ## 3.107.4 — 20 dicembre 2026
 
 ### Corretto
