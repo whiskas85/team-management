@@ -5,6 +5,16 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.112.0 — 20 dicembre 2026
+
+### Nuovo
+
+- **La Befana fra gli effetti delle feste.** Un effetto suo: la Befana passa
+  sulla scopa lasciando una scia di stelline, e dal cielo piovono dolci, calze
+  e qualche pezzo di carbone. Già pronta e accesa il 5 e il 6 gennaio, ogni
+  anno: più corta di Capodanno, in quei due giorni vale lei. Il logo si
+  carica dalla pagina degli effetti.
+
 ## 3.111.0 — 20 dicembre 2026
 
 ### Nuovo

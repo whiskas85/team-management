@@ -157,6 +157,7 @@ const SIMBOLO: Record<TipoEffetto, string> = {
   CORIANDOLI: '🎉',
   CUORI: '❤️',
   ZUCCHE: '🎃',
+  BEFANA: '🧹',
 };
 
 function FormEffetto({ e }: { e?: Effetto }) {

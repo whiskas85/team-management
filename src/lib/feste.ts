@@ -15,6 +15,7 @@ export const TIPI_EFFETTO = {
   CORIANDOLI: { nome: 'Coriandoli', spiega: 'Una pioggia di coriandoli colorati.' },
   CUORI: { nome: 'Cuori', spiega: 'Cuori che salgono leggeri.' },
   ZUCCHE: { nome: 'Zucche', spiega: 'Zucche e pipistrelli di Halloween.' },
+  BEFANA: { nome: 'Befana', spiega: 'La Befana sulla scopa e una pioggia di dolci e carbone.' },
 } as const;
 export type TipoEffetto = keyof typeof TIPI_EFFETTO;
 export const CHIAVI_EFFETTO = Object.keys(TIPI_EFFETTO) as TipoEffetto[];

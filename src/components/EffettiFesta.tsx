@@ -11,7 +11,7 @@ import { useEffect } from 'react';
  * lib/feste.ts, che qui non si importa per non portare il database nel
  * browser.
  */
-type Tipo = 'NEVE' | 'FUOCHI' | 'UOVA' | 'CORIANDOLI' | 'CUORI' | 'ZUCCHE';
+type Tipo = 'NEVE' | 'FUOCHI' | 'UOVA' | 'CORIANDOLI' | 'CUORI' | 'ZUCCHE' | 'BEFANA';
 
 /** Una volta a ogni apertura: cambiando pagina non riparte. */
 export function EffettoAllApertura({
@@ -469,6 +469,40 @@ function scenaSimboli(simboli: string[], sale: boolean): Scena<{ s: Simbolo[] }>
   };
 }
 
+/* Befana: passa sulla scopa da una parte all'altra, lasciando una scia di
+   stelline, e dal cielo piovono dolci, calze e qualche pezzo di carbone. */
+type Scia = { x: number; y: number; vita: number };
+const DOLCI = scenaSimboli(['🍬', '🍭', '🍫', '🧦', '🍬', '🪨'], false);
+const BEFANA: Scena<{ dolci: { s: Simbolo[] }; t: number; scia: Scia[] }> = {
+  inizia: (L, H) => ({ dolci: DOLCI.inizia(L, H), t: 0, scia: [] }),
+  passo: (ctx, s, dt, L, H, nasce) => {
+    DOLCI.passo(ctx, s.dolci, dt, L, H, nasce);
+    // il volo: da sinistra a destra in tre secondi, ondeggiando
+    s.t += dt;
+    const p = s.t / 3;
+    if (p > 1.15) return;
+    const x = -60 + p * (L + 120);
+    const y = H * 0.22 + Math.sin(p * Math.PI * 3) * 18;
+    s.scia.push({ x: x - 26, y: y + 12, vita: 1 });
+    ctx.fillStyle = '#ffe08a';
+    s.scia = s.scia.filter((q) => {
+      q.vita -= dt * 1.6;
+      if (q.vita <= 0) return false;
+      ctx.globalAlpha = q.vita;
+      ctx.beginPath();
+      ctx.arc(q.x + caso(-3, 3), q.y + caso(-3, 3), 2.2 * q.vita + 0.6, 0, Math.PI * 2);
+      ctx.fill();
+      return true;
+    });
+    ctx.globalAlpha = 1;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '44px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
+    ctx.fillText('🧹', x, y + 14);
+    ctx.fillText('🧙‍♀️', x + 2, y - 14);
+  },
+};
+
 // ogni scena ha il suo stato: qui basta sapere che inizia e passo vanno insieme
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type QualsiasiScena = Scena<any>;
@@ -479,4 +513,5 @@ const SCENE: Record<Tipo, QualsiasiScena> = {
   CORIANDOLI: CORIANDOLI,
   CUORI: scenaSimboli(['❤️', '💖', '💕', '💗'], true),
   ZUCCHE: scenaSimboli(['🎃', '🎃', '🦇', '👻'], false),
+  BEFANA: BEFANA,
 };
