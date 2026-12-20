@@ -197,6 +197,11 @@ export default async function StagioniPage() {
 function Azioni({ stagione, operatori }: { stagione: Stagione; operatori: Operatore[] }) {
   return (
     <>
+      {stagione.corrente && (
+        <span className="text-[11px] text-muted">
+          In corso: per chiuderla apri prima la prossima.
+        </span>
+      )}
       {!stagione.corrente && (
         <BottoneModale
           etichetta="Apri"
@@ -222,7 +227,8 @@ function Azioni({ stagione, operatori }: { stagione: Stagione; operatori: Operat
                 Azzera la rosa
                 <span className="block text-[11px]">
                   Chi &egrave; in squadra passa in &ldquo;da riconfermare&rdquo; e rientra solo con
-                  una nuova richiesta di reiscrizione. &Egrave; il modo normale di ricominciare
+                  una nuova richiesta di reiscrizione; chi si &egrave; gi&agrave; reiscritto per{' '}
+                  {stagione.nome} resta in squadra. &Egrave; il modo normale di ricominciare
                   l&rsquo;anno: togli la spunta solo se stai correggendo un errore.
                 </span>
               </span>

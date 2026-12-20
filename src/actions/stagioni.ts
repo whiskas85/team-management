@@ -65,16 +65,25 @@ export async function apriStagione(_prev: StatoForm, fd: FormData): Promise<Stat
     prisma.stagione.update({ where: { id }, data: { corrente: true, chiusa: false } }),
     azzera
       ? prisma.user.updateMany({
-          where: { stato: { in: ['SQUADRA', 'SOSPESO'] } },
+          // chi si è già reiscritto per questa stagione (iscrizione attiva su
+          // di lei, es. le reiscrizioni fatte prima di aprirla) resta in squadra
+          where: {
+            stato: { in: ['SQUADRA', 'SOSPESO'] },
+            memberships: { none: { stagioneId: id, status: 'ATTIVA' } },
+          },
           data: { stato: 'DA_RICONFERMARE' },
         })
       : prisma.user.updateMany({ where: { id: '' }, data: {} }),
   ]);
 
   aggiorna();
+  const gia = azzera
+    ? await prisma.membership.count({ where: { stagioneId: id, status: 'ATTIVA' } })
+    : 0;
   return {
     ok: azzera
-      ? `Stagione ${stagione.nome} aperta. ${svuotati.count} operatori sono da riconfermare: invia le richieste di reiscrizione per ricomporre la rosa.`
+      ? `Stagione ${stagione.nome} aperta. ${svuotati.count} operatori sono da riconfermare: invia le richieste di reiscrizione per ricomporre la rosa.` +
+        (gia ? ` ${gia} già reiscritti per il ${stagione.nome} restano in squadra.` : '')
       : `Stagione ${stagione.nome} aperta. La rosa è rimasta com’era.`,
   };
 }

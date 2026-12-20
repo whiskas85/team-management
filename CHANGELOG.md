@@ -5,6 +5,18 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.106.1 — 20 dicembre 2026
+
+### Corretto
+
+- **Aprire la stagione non toglie dalla squadra chi si è già reiscritto.**
+  «Azzera la rosa» rimette fra i «da riconfermare» solo chi non ha ancora
+  un'iscrizione attiva sulla stagione che si apre: chi ha completato la
+  reiscrizione prima dell'apertura resta in squadra, e il messaggio dice
+  quanti sono.
+- Nelle Stagioni, accanto a quella in corso, c'è scritto che per chiuderla va
+  aperta prima la prossima.
+
 ## 3.106.0 — 20 dicembre 2026
 
 ### Nuovo
