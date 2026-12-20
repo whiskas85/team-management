@@ -5,6 +5,15 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.108.1 — 20 dicembre 2026
+
+### Corretto
+
+- **Podio: i nick sopra, le presenze sotto.** Sopra ogni gradino solo i nick
+  (niente più nome e cognome, che resta solo per chi un nick non ce l'ha);
+  il numero di presenze sta alla base del gradino. Gradini un poco più alti,
+  così la medaglia di bronzo ci sta dentro.
+
 ## 3.108.0 — 20 dicembre 2026
 
 ### Nuovo

@@ -115,8 +115,8 @@ export default async function StatistichePage({
       const suoi = rsvps.filter((r) => r.userId === u.id && r.presente === true);
       const presenze = new Set(suoi.map((r) => impegnoDi(r.eventId))).size;
       return {
+        // solo il nick: nome e cognome solo per chi un nick non ce l'ha
         etichetta: u.callsign || `${u.nome} ${u.cognome}`,
-        sotto: u.callsign ? `${u.nome} ${u.cognome}` : null,
         valore: presenze,
       };
     })

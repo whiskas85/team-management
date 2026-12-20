@@ -5,7 +5,7 @@
  * seguente, così il podio ha sempre oro, argento e bronzo. Solo chi ha almeno
  * una presenza: un podio di zeri non premia nessuno.
  */
-export type VoceClassifica = { etichetta: string; sotto?: string | null; valore: number };
+export type VoceClassifica = { etichetta: string; valore: number };
 
 /** Sopra un gradino ci stanno al massimo tanti nomi; gli altri si contano. */
 const NOMI_PER_GRADINO = 3;
@@ -25,7 +25,7 @@ export function Podio({ dati, unita = 'presenze' }: { dati: VoceClassifica[]; un
     .map((d) => ({ ...d, posto: valori.indexOf(d.valore) + 1 }));
   // in mezzo l'oro, a sinistra l'argento, a destra il bronzo
   const disposizione = [gradini[1], gradini[0], gradini[2]];
-  const altezza: Record<number, string> = { 1: 'h-28', 2: 'h-20', 3: 'h-14' };
+  const altezza: Record<number, string> = { 1: 'h-32', 2: 'h-24', 3: 'h-[4.25rem]' };
 
   return (
     <div>
@@ -39,7 +39,6 @@ export function Podio({ dati, unita = 'presenze' }: { dati: VoceClassifica[]; un
                     <p className="w-full break-words text-sm font-semibold leading-tight">
                       {d.etichetta}
                     </p>
-                    {d.sotto && <p className="w-full truncate text-[11px] text-muted">{d.sotto}</p>}
                   </li>
                 ))}
               </ul>
@@ -48,15 +47,16 @@ export function Podio({ dati, unita = 'presenze' }: { dati: VoceClassifica[]; un
                   e altri {g.persone.length - NOMI_PER_GRADINO}
                 </p>
               )}
-              <p className="num mt-1 text-xs text-muted">
-                <span className="text-base font-semibold text-ink">{g.valore}</span>{' '}
-                {g.valore === 1 && unita === 'presenze' ? 'presenza' : unita}
-              </p>
               <div
-                className={`mt-2 flex w-full items-start justify-center rounded-t-md border border-b-0 border-line bg-surface2 pt-2 ${altezza[g.posto]}`}
+                className={`mt-2 flex w-full items-start justify-center rounded-t-md border border-line bg-surface2 pt-2 ${altezza[g.posto]}`}
               >
                 <Medaglia posto={g.posto} />
               </div>
+              {/* le presenze sotto il gradino: i nomi sopra, il numero alla base */}
+              <p className="num mt-1.5 text-xs text-muted">
+                <span className="text-base font-semibold text-ink">{g.valore}</span>{' '}
+                {g.valore === 1 && unita === 'presenze' ? 'presenza' : unita}
+              </p>
             </div>
           ) : (
             <div key={i} />
@@ -68,10 +68,7 @@ export function Podio({ dati, unita = 'presenze' }: { dati: VoceClassifica[]; un
           {altri.map((d) => (
             <li key={d.etichetta} className="flex items-center gap-3 py-2 text-sm">
               <span className="num w-6 shrink-0 text-right text-muted">{d.posto}.</span>
-              <span className="min-w-0 flex-1 truncate">
-                {d.etichetta}
-                {d.sotto && <span className="text-muted"> · {d.sotto}</span>}
-              </span>
+              <span className="min-w-0 flex-1 truncate">{d.etichetta}</span>
               <span className="num shrink-0">
                 <span className="font-semibold">{d.valore}</span>{' '}
                 <span className="text-[11px] text-muted">
