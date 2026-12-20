@@ -5,6 +5,16 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.107.3 — 20 dicembre 2026
+
+### Corretto
+
+- **Il podio ha le medaglie.** Oro in mezzo, argento a sinistra, bronzo a
+  destra, ciascuna disegnata col suo nastro. Ogni gradino è un numero di
+  presenze: chi è a pari merito sta sullo stesso gradino (fino a tre nomi,
+  poi «e altri N»), così oro, argento e bronzo ci sono sempre anche quando in
+  tanti hanno le stesse presenze. Sotto, in lista, i cinque che vengono dopo.
+
 ## 3.107.2 — 20 dicembre 2026
 
 ### Corretto
