@@ -161,6 +161,27 @@ function fondo(H: number) {
 /* Nevicata: i fiocchi scendono ondeggiando e si posano sul menu in fondo, dove
    la neve si accumula in un cumulo morbido. */
 type Fiocco = { x: number; y: number; r: number; v: number; fase: number };
+
+/** Un fiocco a sei punte, ognuna con due rametti: un cristallo, non una pallina. */
+function disegnaFiocco(ctx: CanvasRenderingContext2D, x: number, y: number, R: number, a: number) {
+  ctx.beginPath();
+  for (let k = 0; k < 6; k++) {
+    const t = a + (k * Math.PI) / 3;
+    const [c, s] = [Math.cos(t), Math.sin(t)];
+    // il braccio
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + c * R, y + s * R);
+    // i due rametti, a metà braccio, aperti a V verso la punta
+    const [bx, by] = [x + c * R * 0.5, y + s * R * 0.5];
+    for (const d of [-1, 1]) {
+      const u = t + d * 0.75;
+      ctx.moveTo(bx, by);
+      ctx.lineTo(bx + Math.cos(u) * R * 0.38, by + Math.sin(u) * R * 0.38);
+    }
+  }
+  ctx.lineWidth = Math.max(1, R * 0.13);
+  ctx.stroke();
+}
 const NEVE: Scena<{ fiocchi: Fiocco[]; cumulo: Float32Array; passo: number }> = {
   inizia: (L, H) => {
     const passo = 6;
@@ -188,6 +209,8 @@ const NEVE: Scena<{ fiocchi: Fiocco[]; cumulo: Float32Array; passo: number }> = 
             fase: caso(0, 6.3),
           });
     ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineCap = 'round';
     s.fiocchi = s.fiocchi.filter((f) => {
       f.fase += dt * 2;
       f.y += f.v * dt;
@@ -201,10 +224,17 @@ const NEVE: Scena<{ fiocchi: Fiocco[]; cumulo: Float32Array; passo: number }> = 
         if (i < s.cumulo.length - 1) s.cumulo[i + 1] += cresce * 0.5;
         return false;
       }
-      ctx.globalAlpha = 0.9;
-      ctx.beginPath();
-      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-      ctx.fill();
+      // i più piccoli restano puntini lontani, per dare profondità; gli altri
+      // sono fiocchi veri, che girano piano mentre scendono
+      if (f.r < 1.9) {
+        ctx.globalAlpha = 0.7;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r * 0.8, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.globalAlpha = 0.95;
+        disegnaFiocco(ctx, f.x, f.y, f.r * 2.4, f.fase * 0.35);
+      }
       return true;
     });
     ctx.globalAlpha = 1;

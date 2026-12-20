@@ -5,6 +5,14 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.114.5 — 20 dicembre 2026
+
+### Cambiato
+
+- **La neve a fiocchi.** Nella nevicata di Natale i fiocchi sono cristalli a
+  sei punte con i rametti, che girano piano mentre scendono, non più palline;
+  restano solo pochi puntini piccolissimi, lontani, per dare profondità.
+
 ## 3.114.4 — 20 dicembre 2026
 
 ### Cambiato
