@@ -28,6 +28,8 @@ import { risolviLuogo } from '@/actions/mappe';
 import { aggiungiTesti } from '@/actions/messaggi';
 import { pubblicaMessaggio, salvaMessaggio } from '@/actions/bacheche';
 import { etichettaPubblico, filtroBacheche, scriveInBacheca, vedeBacheca } from '../bacheche';
+import { salvaEffetto } from '@/actions/feste';
+import { TIPI_EFFETTO, giornoIso, nelPeriodo, type TipoEffetto } from '../feste';
 
 /**
  * Quello che un assistente può fare nel gestionale.
@@ -85,7 +87,10 @@ const numero = (arg: Record<string, unknown>, k: string) => {
  * versioni della stessa frase invecchiano in modo diverso.
  */
 async function esitoAzione(
-  azione: (prev: { errore?: string; ok?: string }, fd: FormData) => Promise<{ errore?: string; ok?: string }>,
+  azione: (
+    prev: { errore?: string; ok?: string },
+    fd: FormData,
+  ) => Promise<{ errore?: string; ok?: string }>,
   campi: Record<string, string | string[] | null | undefined>,
 ) {
   const fd = new FormData();
@@ -269,7 +274,8 @@ const attivitaDettaglio: Strumento = {
 
 const mieQuote: Strumento = {
   nome: 'mie_quote',
-  descrizione: 'Le quote e i pagamenti di questa persona: cosa deve, cosa ha versato, cosa le è stato rimborsato.',
+  descrizione:
+    'Le quote e i pagamenti di questa persona: cosa deve, cosa ha versato, cosa le è stato rimborsato.',
   parametri: {
     type: 'object',
     properties: {
@@ -348,7 +354,9 @@ const squadra: Strumento = {
 
     const persone = await prisma.user.findMany({
       where: {
-        stato: incarico ? { not: 'DISABILITATO' } : { in: ['SQUADRA', 'SOSPESO', 'DA_RICONFERMARE'] },
+        stato: incarico
+          ? { not: 'DISABILITATO' }
+          : { in: ['SQUADRA', 'SOSPESO', 'DA_RICONFERMARE'] },
         ...(cerca
           ? {
               OR: [
@@ -431,7 +439,8 @@ const documentiSquadra: Strumento = {
 
 const contattiNuovi: Strumento = {
   nome: 'contatti_nuovi',
-  descrizione: 'I contatti non ancora in squadra, con nome per intero e a che punto sono dell’iter di ingresso.',
+  descrizione:
+    'I contatti non ancora in squadra, con nome per intero e a che punto sono dell’iter di ingresso.',
   permesso: (me) => puo(me, 'nuovi.vedi'),
   parametri: { type: 'object', properties: {} },
   async esegui() {
@@ -490,7 +499,8 @@ const quoteAperte: Strumento = {
 
 const cassaRiepilogo: Strumento = {
   nome: 'cassa_riepilogo',
-  descrizione: 'Il saldo di cassa e come ci si è arrivati: quote incassate, rimborsi erogati, entrate e uscite a mano.',
+  descrizione:
+    'Il saldo di cassa e come ci si è arrivati: quote incassate, rimborsi erogati, entrate e uscite a mano.',
   permesso: (me) => puo(me, 'pagamenti.gestisci'),
   parametri: { type: 'object', properties: {} },
   async esegui() {
@@ -499,7 +509,10 @@ const cassaRiepilogo: Strumento = {
         where: { cassaId: null },
         select: { tipo: true, importo: true, pagato: true, status: true },
       }),
-      prisma.movimentoCassa.findMany({ where: { cassaId: null }, select: { tipo: true, importo: true } }),
+      prisma.movimentoCassa.findMany({
+        where: { cassaId: null },
+        select: { tipo: true, importo: true },
+      }),
     ]);
 
     const somma = (v: { importo: unknown }[], f = (_: unknown) => true) =>
@@ -555,10 +568,19 @@ const storicoAttivita: Strumento = {
     type: 'object',
     properties: {
       da: { type: 'string', description: 'Dal giorno (AAAA-MM-GG). Predefinito: un anno fa.' },
-      a: { type: 'string', description: 'Fino al giorno (AAAA-MM-GG), compreso. Predefinito: oggi.' },
-      tipo: { type: 'string', description: 'Solo le attività di questo tipo (nome, anche in parte).' },
+      a: {
+        type: 'string',
+        description: 'Fino al giorno (AAAA-MM-GG), compreso. Predefinito: oggi.',
+      },
+      tipo: {
+        type: 'string',
+        description: 'Solo le attività di questo tipo (nome, anche in parte).',
+      },
       includiAnnullate: { type: 'boolean', description: 'Anche le annullate. Predefinito: no.' },
-      limite: { type: 'number', description: 'Quante al massimo, dalle più recenti. Predefinito 300, massimo 2000.' },
+      limite: {
+        type: 'number',
+        description: 'Quante al massimo, dalle più recenti. Predefinito 300, massimo 2000.',
+      },
     },
   },
   async esegui(me, arg) {
@@ -566,7 +588,8 @@ const storicoAttivita: Strumento = {
     const a = giorno(arg, 'a') ?? adesso;
     const fino = new Date(a);
     fino.setDate(fino.getDate() + 1);
-    const da = giorno(arg, 'da') ?? new Date(adesso.getFullYear() - 1, adesso.getMonth(), adesso.getDate());
+    const da =
+      giorno(arg, 'da') ?? new Date(adesso.getFullYear() - 1, adesso.getMonth(), adesso.getDate());
     const limite = Math.min(2000, Math.max(1, Math.round(numero(arg, 'limite') ?? 300)));
     const tipo = testo(arg, 'tipo');
     const annullate = arg.includiAnnullate === true;
@@ -577,7 +600,11 @@ const storicoAttivita: Strumento = {
           filtroVisibilita(me.stato, puo(me, 'calendario.bozze'), me.id),
           // già svolte: cominciate prima di adesso, e mai le bozze
           { inizio: { gte: da, lt: fino < adesso ? fino : adesso } },
-          { status: { in: annullate ? ['RILASCIATA', 'CONCLUSA', 'ANNULLATA'] : ['RILASCIATA', 'CONCLUSA'] } },
+          {
+            status: {
+              in: annullate ? ['RILASCIATA', 'CONCLUSA', 'ANNULLATA'] : ['RILASCIATA', 'CONCLUSA'],
+            },
+          },
           tipo ? { tipo: { nome: { contains: tipo, mode: 'insensitive' } } } : {},
         ],
       },
@@ -646,10 +673,22 @@ const movimentiCassa: Strumento = {
   parametri: {
     type: 'object',
     properties: {
-      da: { type: 'string', description: 'Dal giorno (AAAA-MM-GG). Predefinito: il 1° gennaio di quest’anno.' },
-      a: { type: 'string', description: 'Fino al giorno (AAAA-MM-GG), compreso. Predefinito: oggi.' },
-      cassa: { type: 'string', description: 'Nome di un’altra cassa (es. «Corso istruttori»). Vuoto: la cassa del club.' },
-      limite: { type: 'number', description: 'Quante voci al massimo, dalle più recenti. Predefinito 500, massimo 5000.' },
+      da: {
+        type: 'string',
+        description: 'Dal giorno (AAAA-MM-GG). Predefinito: il 1° gennaio di quest’anno.',
+      },
+      a: {
+        type: 'string',
+        description: 'Fino al giorno (AAAA-MM-GG), compreso. Predefinito: oggi.',
+      },
+      cassa: {
+        type: 'string',
+        description: 'Nome di un’altra cassa (es. «Corso istruttori»). Vuoto: la cassa del club.',
+      },
+      limite: {
+        type: 'number',
+        description: 'Quante voci al massimo, dalle più recenti. Predefinito 500, massimo 5000.',
+      },
     },
   },
   async esegui(me, arg) {
@@ -775,7 +814,6 @@ const certificatiInScadenza: Strumento = {
   },
 };
 
-
 // ------------------------------------------------------------------ bacheca
 
 const bacheche: Strumento = {
@@ -875,7 +913,10 @@ const scriviInBacheca: Strumento = {
     properties: {
       bachecaId: { type: 'string', description: 'Id della bacheca, per un messaggio nuovo.' },
       messaggioId: { type: 'string', description: 'Id del messaggio, per correggerlo.' },
-      titolo: { type: 'string', description: 'Facoltativo: se c’è, è quello che si legge nella notifica.' },
+      titolo: {
+        type: 'string',
+        description: 'Facoltativo: se c’è, è quello che si legge nella notifica.',
+      },
       testo: { type: 'string', description: 'Il messaggio in Markdown.' },
     },
     required: ['testo'],
@@ -976,11 +1017,19 @@ const creaAttivita: Strumento = {
     });
     // l'id dell'attività appena nata, dalla pagina che il modulo apre: serve
     // a modificarla subito, senza cercarla
-    const id = /^\/calendario\/([^/?#]+)/.exec(String((esito as { apre?: string }).apre ?? ''))?.[1];
+    const id = /^\/calendario\/([^/?#]+)/.exec(
+      String((esito as { apre?: string }).apre ?? ''),
+    )?.[1];
     if (!id) return esito;
     const e = await prisma.event.findUnique({
       where: { id },
-      select: { id: true, titolo: true, inizio: true, status: true, stagione: { select: { nome: true } } },
+      select: {
+        id: true,
+        titolo: true,
+        inizio: true,
+        status: true,
+        stagione: { select: { nome: true } },
+      },
     });
     return {
       fatto: 'Attività creata in bozza.',
@@ -1010,13 +1059,22 @@ const modificaAttivita: Strumento = {
       fine: { type: 'string', description: 'Data e ora di fine.' },
       descrizione: { type: 'string' },
       tipoId: { type: 'string', description: 'Id della tipologia, da tipologie_e_campi.' },
-      campoId: { type: 'string', description: 'Id del campo, da tipologie_e_campi (o da crea_campo).' },
+      campoId: {
+        type: 'string',
+        description: 'Id del campo, da tipologie_e_campi (o da crea_campo).',
+      },
       togliCampo: { type: 'boolean', description: 'Vero per staccare il campo dall’attività.' },
-      luogo: { type: 'string', description: 'Luogo scritto a mano, per attività fuori da un campo.' },
+      luogo: {
+        type: 'string',
+        description: 'Luogo scritto a mano, per attività fuori da un campo.',
+      },
       ritrovo: { type: 'string', description: 'Dove ci si trova.' },
       oraRitrovo: { type: 'string', description: 'Data e ora del ritrovo.' },
       maxPartecipanti: { type: 'number' },
-      chiusuraIscrizioni: { type: 'string', description: 'Data e ora in cui si chiudono le iscrizioni.' },
+      chiusuraIscrizioni: {
+        type: 'string',
+        description: 'Data e ora in cui si chiudono le iscrizioni.',
+      },
       note: { type: 'string' },
       stagione: { type: 'string', description: 'La stagione: nome (es. «2026/2027») o id.' },
     },
@@ -1034,7 +1092,8 @@ const modificaAttivita: Strumento = {
     const nuovo = (k: string) => (arg[k] === undefined ? undefined : testo(arg, k));
     const nuovoNumero = (k: string) =>
       arg[k] === undefined ? undefined : (numero(arg, k)?.toString() ?? '');
-    const scegli = <T,>(chiesto: T | undefined, attuale: T) => (chiesto === undefined ? attuale : chiesto);
+    const scegli = <T>(chiesto: T | undefined, attuale: T) =>
+      chiesto === undefined ? attuale : chiesto;
 
     const campoChiesto = arg.togliCampo === true ? '' : nuovo('campoId');
     const campi: Record<string, string | null | undefined> = {
@@ -1062,7 +1121,9 @@ const modificaAttivita: Strumento = {
       kitNoleggio: e.kitNoleggio?.toString(),
       assicuraAuto: e.assicuraAuto === null ? null : e.assicuraAuto ? 'si' : 'no',
       collegatoAId: e.collegatoAId,
-      stagioneId: testo(arg, 'stagione') ? await stagioneDetta(testo(arg, 'stagione')) : e.stagioneId,
+      stagioneId: testo(arg, 'stagione')
+        ? await stagioneDetta(testo(arg, 'stagione'))
+        : e.stagioneId,
     };
     const esito = await esitoAzione(salvaEvento, campi);
 
@@ -1082,7 +1143,9 @@ const modificaAttivita: Strumento = {
         tipo: dopo.tipo?.nome ?? null,
         inizio: fmtDateTime(dopo.inizio),
         fine: dopo.fine ? fmtDateTime(dopo.fine) : null,
-        campo: dopo.field ? [dopo.field.nome, dopo.field.citta].filter(Boolean).join(' · ') : dopo.luogo,
+        campo: dopo.field
+          ? [dopo.field.nome, dopo.field.citta].filter(Boolean).join(' · ')
+          : dopo.luogo,
         ritrovo: dopo.ritrovoNome ?? dopo.ritrovo,
         oraRitrovo: dopo.oraRitrovo ? fmtDateTime(dopo.oraRitrovo) : null,
         maxPartecipanti: dopo.maxPartecipanti,
@@ -1106,13 +1169,20 @@ const creaCampo: Strumento = {
     properties: {
       nome: { type: 'string', description: 'Il nome del campo, es. «Cava Grigia».' },
       tipo: { type: 'string', enum: TIPI_CAMPO, description: 'Predefinito BOSCHIVO.' },
-      linkMaps: { type: 'string', description: 'Link di Google Maps del campo (o coordinate «45.29, 7.77»).' },
+      linkMaps: {
+        type: 'string',
+        description: 'Link di Google Maps del campo (o coordinate «45.29, 7.77»).',
+      },
       indirizzo: { type: 'string' },
       citta: { type: 'string' },
       provincia: { type: 'string', description: 'Sigla, es. TO.' },
       lat: { type: 'number' },
       lng: { type: 'number' },
-      diChiE: { type: 'string', description: 'Vuoto: nostro. «terzi»: di nessuna squadra. Altrimenti il nome della squadra.' },
+      diChiE: {
+        type: 'string',
+        description:
+          'Vuoto: nostro. «terzi»: di nessuna squadra. Altrimenti il nome della squadra.',
+      },
       referente: { type: 'string' },
       telefono: { type: 'string' },
       sito: { type: 'string' },
@@ -1193,7 +1263,16 @@ const creaCampo: Strumento = {
     const campo = await prisma.field.findFirst({
       where: { nome, createdAt: { gte: new Date(prima.getTime() - 1000) } },
       orderBy: { createdAt: 'desc' },
-      select: { id: true, nome: true, tipo: true, indirizzo: true, citta: true, provincia: true, lat: true, lng: true },
+      select: {
+        id: true,
+        nome: true,
+        tipo: true,
+        indirizzo: true,
+        citta: true,
+        provincia: true,
+        lat: true,
+        lng: true,
+      },
     });
     return { ...esito, campo, avviso };
   },
@@ -1210,7 +1289,10 @@ const registraIncasso: Strumento = {
     properties: {
       pagamentoId: { type: 'string' },
       importo: { type: 'number', description: 'Quanto è entrato. Se manca, si assume il dovuto.' },
-      quando: { type: 'string', description: 'Data dell’incasso, es. 2026-10-12. Non può essere nel futuro.' },
+      quando: {
+        type: 'string',
+        description: 'Data dell’incasso, es. 2026-10-12. Non può essere nel futuro.',
+      },
       note: { type: 'string' },
     },
     required: ['pagamentoId'],
@@ -1247,7 +1329,8 @@ const modelliMessaggi: Strumento = {
     return modelli.map((m) => ({
       titolo: m.titolo,
       quando: SCATENANTI[m.scatenante].quando,
-      dove: m.destinazione === 'GRUPPO' ? 'nel gruppo, lo leggono tutti' : 'in privato alla persona',
+      dove:
+        m.destinazione === 'GRUPPO' ? 'nel gruppo, lo leggono tutti' : 'in privato alla persona',
       attivo: m.attivo,
       segnaposto: SCATENANTI[m.scatenante].segnaposto.map((v) => `{${v}}`),
       testi: m.testi.map((t) => ({ testo: t.testo, attivo: t.attivo, volte: t.volte })),
@@ -1333,7 +1416,9 @@ const TIPI_SONDAGGIO = ['TESTO', 'DATA', 'PRESENZE', 'DECISIONE'];
 const DESTINATARI_SONDAGGIO = ['SQUADRA', 'NUOVI', 'TUTTI'];
 
 const elencoDi = (arg: Record<string, unknown>, k: string) =>
-  Array.isArray(arg[k]) ? (arg[k] as unknown[]).map((x) => String(x ?? '').trim()).filter(Boolean) : null;
+  Array.isArray(arg[k])
+    ? (arg[k] as unknown[]).map((x) => String(x ?? '').trim()).filter(Boolean)
+    : null;
 
 const sondaggiElenco: Strumento = {
   nome: 'sondaggi_elenco',
@@ -1401,19 +1486,34 @@ const creaSondaggioMcp: Strumento = {
       risposte: {
         type: 'array',
         items: { type: 'string' },
-        description: 'Le risposte possibili. Per DATA, date e ore (2027-01-10T08:15). Per DECISIONE non servono.',
+        description:
+          'Le risposte possibili. Per DATA, date e ore (2027-01-10T08:15). Per DECISIONE non servono.',
       },
       sceltaMultipla: { type: 'boolean', description: 'Si può spuntare più di una risposta.' },
-      proposteAperte: { type: 'boolean', description: 'Solo TESTO: ognuno può aggiungere una risposta sua.' },
-      segreto: { type: 'boolean', description: 'Voto segreto: si contano i voti, non si dice chi.' },
-      destinatari: { type: 'string', enum: DESTINATARI_SONDAGGIO, description: 'Predefinito SQUADRA.' },
-      scadenza: { type: 'string', description: 'Data e ora di chiusura, es. 2026-12-20T20:00. Vuoto: resta aperto.' },
+      proposteAperte: {
+        type: 'boolean',
+        description: 'Solo TESTO: ognuno può aggiungere una risposta sua.',
+      },
+      segreto: {
+        type: 'boolean',
+        description: 'Voto segreto: si contano i voti, non si dice chi.',
+      },
+      destinatari: {
+        type: 'string',
+        enum: DESTINATARI_SONDAGGIO,
+        description: 'Predefinito SQUADRA.',
+      },
+      scadenza: {
+        type: 'string',
+        description: 'Data e ora di chiusura, es. 2026-12-20T20:00. Vuoto: resta aperto.',
+      },
     },
     required: ['domanda'],
   },
   async esegui(_me, arg) {
     const tipo = (testo(arg, 'tipo') || 'TESTO').toUpperCase();
-    if (!TIPI_SONDAGGIO.includes(tipo)) throw new Error(`Tipo non valido: ${TIPI_SONDAGGIO.join(', ')}.`);
+    if (!TIPI_SONDAGGIO.includes(tipo))
+      throw new Error(`Tipo non valido: ${TIPI_SONDAGGIO.join(', ')}.`);
     const risposte = elencoDi(arg, 'risposte') ?? [];
     const esito = await esitoAzione(creaSondaggio, {
       domanda: testo(arg, 'domanda'),
@@ -1451,8 +1551,14 @@ const modificaSondaggioMcp: Strumento = {
       segreto: { type: 'boolean' },
       destinatari: { type: 'string', enum: DESTINATARI_SONDAGGIO },
       scadenza: { type: 'string', description: 'Nuova scadenza; «nessuna» per toglierla.' },
-      chiudi: { type: 'boolean', description: 'Chiude il sondaggio adesso (chi l’ha ricevuto viene avvisato del risultato).' },
-      riapri: { type: 'boolean', description: 'Riapre un sondaggio chiuso, se la scadenza non è passata.' },
+      chiudi: {
+        type: 'boolean',
+        description: 'Chiude il sondaggio adesso (chi l’ha ricevuto viene avvisato del risultato).',
+      },
+      riapri: {
+        type: 'boolean',
+        description: 'Riapre un sondaggio chiuso, se la scadenza non è passata.',
+      },
     },
     required: ['sondaggioId'],
   },
@@ -1466,8 +1572,15 @@ const modificaSondaggioMcp: Strumento = {
     // il resto passa dal modulo di modifica: lo si rimette com'è, e si cambia
     // solo quello che è stato chiesto
     const cambia = [
-      'domanda', 'dettaglio', 'risposte', 'aggiungiRisposte', 'sceltaMultipla',
-      'proposteAperte', 'segreto', 'destinatari', 'scadenza',
+      'domanda',
+      'dettaglio',
+      'risposte',
+      'aggiungiRisposte',
+      'sceltaMultipla',
+      'proposteAperte',
+      'segreto',
+      'destinatari',
+      'scadenza',
     ].some((k) => arg[k] !== undefined);
     if (!cambia) return esitoRiapri ?? { fatto: 'Niente da cambiare.' };
 
@@ -1542,6 +1655,103 @@ const eliminaSondaggioMcp: Strumento = {
 };
 
 /** Tutti gli strumenti, in ordine di quanto sono di uso comune. */
+const effettiFeste: Strumento = {
+  nome: 'effetti_feste',
+  descrizione:
+    'Gli effetti delle feste (neve a Natale, fuochi a Capodanno…): nome, effetto, periodo, se è acceso, se oggi vale e se ha già un logo. Serve prima di logo_festa.',
+  permesso: (me) => puo(me, 'squadra.feste'),
+  parametri: { type: 'object', properties: {} },
+  async esegui() {
+    const effetti = await prisma.effettoFesta.findMany({ orderBy: { dal: 'asc' } });
+    return effetti.map((e) => ({
+      id: e.id,
+      nome: e.nome,
+      effetto: TIPI_EFFETTO[e.tipo as TipoEffetto]?.nome ?? e.tipo,
+      dal: giornoIso(e.dal),
+      al: giornoIso(e.al),
+      ogniAnno: e.ogniAnno,
+      acceso: e.attivo,
+      nelPeriodoOggi: nelPeriodo(e),
+      logo: e.logoPath ? 'caricato' : 'nessuno',
+    }));
+  },
+};
+
+/** Da dove si può prendere un logo: i file grezzi di GitHub, e nient'altro. */
+const HOST_LOGHI = new Set(['raw.githubusercontent.com']);
+
+const logoFestaMcp: Strumento = {
+  nome: 'logo_festa',
+  descrizione:
+    'Mette il logo delle feste su un effetto, prendendolo da un indirizzo https di raw.githubusercontent.com (PNG, JPG, WEBP o SVG). Il logo diventa un PNG quadrato e nel periodo della festa prende il posto di quello della squadra in cima all’app. Il nome o l’id della festa si leggono con effetti_feste.',
+  permesso: (me) => puo(me, 'squadra.feste'),
+  scrive: true,
+  parametri: {
+    type: 'object',
+    properties: {
+      festa: { type: 'string', description: 'Nome della festa («Natale») o id, da effetti_feste.' },
+      indirizzo: {
+        type: 'string',
+        description: 'Indirizzo https dell’immagine su raw.githubusercontent.com.',
+      },
+    },
+    required: ['festa', 'indirizzo'],
+  },
+  async esegui(_me, arg) {
+    const cercata = testo(arg, 'festa');
+    const e = await prisma.effettoFesta.findFirst({
+      where: { OR: [{ id: cercata }, { nome: { equals: cercata, mode: 'insensitive' } }] },
+    });
+    if (!e) throw new Error(`Non c'è nessuna festa che si chiama «${cercata}».`);
+
+    let url: URL;
+    try {
+      url = new URL(testo(arg, 'indirizzo'));
+    } catch {
+      throw new Error('L’indirizzo non è valido.');
+    }
+    if (url.protocol !== 'https:' || !HOST_LOGHI.has(url.hostname))
+      throw new Error('Il logo si prende solo da un indirizzo https di raw.githubusercontent.com.');
+    // niente rimbalzi: si scarica da lì e basta, non da dove porterebbe
+    const risposta = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(15_000) });
+    if (!risposta.ok) throw new Error(`L’immagine non si scarica: risposta ${risposta.status}.`);
+    const dichiarati = Number(risposta.headers.get('content-length') ?? 0);
+    if (dichiarati > 10 * 1024 * 1024)
+      throw new Error('L’immagine è troppo grande (più di 10 MB).');
+    const grezzo = Buffer.from(await risposta.arrayBuffer());
+    if (grezzo.length > 10 * 1024 * 1024)
+      throw new Error('L’immagine è troppo grande (più di 10 MB).');
+
+    // sharp la legge davvero: se non è un'immagine si ferma qui. Esce un PNG
+    // quadrato da 512, trasparente, quello che chiede la pagina
+    const { default: sharp } = await import('sharp');
+    let png: Buffer;
+    try {
+      png = await sharp(grezzo, { density: 300 })
+        .resize(512, 512, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+        .png({ compressionLevel: 9 })
+        .toBuffer();
+    } catch {
+      throw new Error('Il file a quell’indirizzo non è un’immagine.');
+    }
+
+    // il salvataggio è quello della pagina: stessi controlli, stesso posto
+    const fd = new FormData();
+    fd.set('id', e.id);
+    fd.set('nome', e.nome);
+    fd.set('tipo', e.tipo);
+    fd.set('dal', giornoIso(e.dal));
+    fd.set('al', giornoIso(e.al));
+    fd.set('durata', String(e.durata));
+    if (e.ogniAnno) fd.set('ogniAnno', 'on');
+    if (e.attivo) fd.set('attivo', 'on');
+    fd.set('logo', new File([new Uint8Array(png)], `logo-${e.id}.png`, { type: 'image/png' }));
+    const esito = await salvaEffetto({}, fd);
+    if (esito.errore) throw new Error(esito.errore);
+    return { fatto: `Logo caricato su «${e.nome}».` };
+  },
+};
+
 export const STRUMENTI: Strumento[] = [
   chiSono,
   attivitaInProgramma,
@@ -1572,6 +1782,8 @@ export const STRUMENTI: Strumento[] = [
   eliminaSondaggioMcp,
   scriviInBacheca,
   rilasciaInBacheca,
+  effettiFeste,
+  logoFestaMcp,
 ];
 
 /**

@@ -5,6 +5,17 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.114.0 — 20 dicembre 2026
+
+### Nuovo
+
+- **Gli effetti delle feste anche dall'assistente.** Due strumenti nuovi nel
+  collegamento MCP, per chi ha il permesso «Effetti delle feste»:
+  `effetti_feste` elenca le feste (periodo, acceso, logo) e `logo_festa` mette
+  il logo su una festa prendendolo da un indirizzo di GitHub
+  (raw.githubusercontent.com). L'immagine diventa un PNG quadrato e si salva
+  come dalla pagina, con gli stessi controlli.
+
 ## 3.113.0 — 20 dicembre 2026
 
 ### Nuovo
