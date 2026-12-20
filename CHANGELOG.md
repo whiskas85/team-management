@@ -5,6 +5,14 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.107.1 — 20 dicembre 2026
+
+### Corretto
+
+- **Stagioni sul telefono.** I pulsanti di ogni stagione vanno a capo in
+  ordine, con **Apri** sempre per ultimo a destra; la nota della stagione in
+  corso («per chiuderla apri prima la prossima») sta su una riga sua.
+
 ## 3.107.0 — 20 dicembre 2026
 
 ### Nuovo

@@ -198,7 +198,7 @@ function Azioni({ stagione, operatori }: { stagione: Stagione; operatori: Operat
   return (
     <>
       {stagione.corrente && (
-        <span className="text-[11px] text-muted">
+        <span className="w-full text-right text-[11px] text-muted">
           In corso: per chiuderla apri prima la prossima.
         </span>
       )}
@@ -207,7 +207,8 @@ function Azioni({ stagione, operatori }: { stagione: Stagione; operatori: Operat
           etichetta="Apri"
           icona="rilascia"
           titolo={`Apri la stagione ${stagione.nome}`}
-          className="btn-primary btn-sm"
+          // il gesto che conta va per ultimo, a destra, anche quando i pulsanti vanno a capo
+          className="btn-primary btn-sm order-last"
         >
           <FormAzione azione={apriStagione}>
             <input type="hidden" name="id" value={stagione.id} />
