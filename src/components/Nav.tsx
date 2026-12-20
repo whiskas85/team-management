@@ -185,9 +185,7 @@ export function Nav({
     'segreteria',
     'comando',
     'sistema',
-  ].filter(
-    (g) => voci.some((v) => v.gruppo === g),
-  );
+  ].filter((g) => voci.some((v) => v.gruppo === g));
   // I preferiti, nell'ordine scelto da chi guarda. Si risolvono contro il menu
   // vero invece di conservare etichetta e icona: una voce rinominata si
   // rinomina anche qui, e una che questa persona non può più vedere sparisce
@@ -217,7 +215,10 @@ export function Nav({
   return (
     <>
       {/* ---------------------------------------------------- sidebar desktop */}
-      <aside data-giro="menu" className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r border-line bg-surface md:flex">
+      <aside
+        data-giro="menu"
+        className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r border-line bg-surface md:flex"
+      >
         <Link href="/dashboard" className="flex items-center gap-3 border-b border-line px-4 py-4">
           <Logo size={36} src={marchio.logoUrl} />
           <div className="leading-tight">
@@ -261,9 +262,7 @@ export function Nav({
                   </span>
                 )}
               />
-              <p className="px-2 pt-1.5 text-[10px] text-muted">
-                Tieni premuto per riordinarli
-              </p>
+              <p className="px-2 pt-1.5 text-[10px] text-muted">Tieni premuto per riordinarli</p>
             </div>
           )}
 
@@ -370,9 +369,14 @@ export function Nav({
             la faccia se ne sta per conto suo all'estrema destra: appiccicata
             alla barra sembrava parte della barra. */}
         <div className="flex w-full items-center gap-3">
-          <Link href="/dashboard" className="flex min-w-0 items-center gap-2 md:hidden">
-            <Logo size={30} src={marchio.logoUrl} />
-            <span className="num truncate text-xs font-semibold uppercase tracking-wide">
+          {/* Logo e nome grandi, come il titolo di WhatsApp: lo spazio c'è. I
+              margini negativi li fanno sporgere nel respiro della barra invece
+              di allungarla: la barra resta alta com'era. */}
+          <Link href="/dashboard" className="flex min-w-0 items-center gap-2.5 md:hidden">
+            <span className="-my-[5px] shrink-0">
+              <Logo size={40} src={marchio.logoUrl} />
+            </span>
+            <span className="num -my-1 truncate text-[20px] font-bold uppercase leading-tight tracking-tight">
               {marchio.nomeGestionale}
             </span>
             <span className="shrink-0 rounded border border-nvg/40 bg-nvg/10 px-1 py-px text-[9px] font-semibold text-nvg">
@@ -579,8 +583,8 @@ export function Nav({
 
               {vociPreferite.length === 0 && (
                 <p className="mb-4 rounded-md border border-dashed border-line px-3 py-2 text-[11px] text-muted">
-                  La <strong className="text-ink">stellina</strong> in alto a destra mette una pagina
-                  fra i preferiti: finiscono qui, in cima al menu, e nella barra in basso.
+                  La <strong className="text-ink">stellina</strong> in alto a destra mette una
+                  pagina fra i preferiti: finiscono qui, in cima al menu, e nella barra in basso.
                 </p>
               )}
 

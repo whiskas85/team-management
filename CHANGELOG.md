@@ -5,6 +5,14 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.114.1 — 20 dicembre 2026
+
+### Cambiato
+
+- **La barra in alto sul telefono, stile WhatsApp.** Logo più grande (40
+  invece di 30) e nome della squadra in grassetto a 20 invece di 12: lo spazio
+  c'era. La barra resta alta com'era.
+
 ## 3.114.0 — 20 dicembre 2026
 
 ### Nuovo
