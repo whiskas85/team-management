@@ -898,6 +898,22 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     ]);
   }
   for (const [k, v] of comando) if (puo(utente, k as ChiavePermesso)) voci.push(v);
+  // Squadra, Attività e Operatori delle statistiche le vedono tutti: chi non
+  // ha anche la Cassa (la voce del comando) trova le statistiche fra le voci
+  // di tutti i giorni
+  if (
+    !puo(utente, 'squadra.statistiche') &&
+    (['statistiche.squadra', 'statistiche.attivita', 'statistiche.operatori'] as const).some((k) =>
+      puo(utente, k),
+    )
+  ) {
+    voci.push({
+      href: '/admin/statistiche',
+      label: 'Statistiche',
+      icona: 'grafici',
+      gruppo: 'principale',
+    });
+  }
 
   // I preferiti di chi sta guardando: solo gli indirizzi, nell'ordine che ha
   // scelto. Etichette e icone le mette il menu, che è l'unico a sapere cosa

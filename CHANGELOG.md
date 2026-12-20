@@ -5,6 +5,23 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.110.0 — 20 dicembre 2026
+
+### Nuovo
+
+- **Le statistiche le vedono tutti.** Le schede Squadra, Attività e Operatori
+  (con il podio e i premi) sono aperte a ogni ruolo, e per chi non gestisce
+  la cassa «Statistiche» compare fra le voci principali del menu. La scheda
+  Cassa resta a chi ha il permesso. Tre permessi nuovi nel catalogo, uno per
+  scheda: i ruoli di fabbrica li ricevono, e anche i ruoli fatti a mano che
+  vedevano già le statistiche.
+
+### Cambiato
+
+- **I conteggi nella card si vede che si toccano.** Sono una pillola col
+  bordo e «chi ›» in fondo: toccandola si apre l'elenco di chi ha risposto,
+  o di chi c'era.
+
 ## 3.109.0 — 20 dicembre 2026
 
 ### Nuovo

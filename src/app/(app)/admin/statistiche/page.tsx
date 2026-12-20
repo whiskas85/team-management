@@ -1,5 +1,6 @@
 import { RUOLI_PER_PERMESSI } from '@/lib/ruoli';
 import { requirePermesso } from '@/lib/auth';
+import { puo } from '@/lib/permessi';
 import { prisma } from '@/lib/db';
 import { stagioneAttiva } from '@/lib/stagioni';
 import { eAtleta, statoEffettivo } from '@/lib/domain';
@@ -11,12 +12,16 @@ import { Podio } from '@/components/Podio';
 import { Premi, type Premio } from '@/components/Premi';
 import Link from 'next/link';
 
-/** Le schede della pagina: una per argomento, si passa con ?scheda=. */
+/**
+ * Le schede della pagina: una per argomento, si passa con ?scheda=. Ognuna ha
+ * il suo permesso: Squadra, Attività e Operatori le vedono tutti, la Cassa
+ * chi gestisce.
+ */
 const SCHEDE = [
-  { chiave: 'squadra', testo: 'Squadra' },
-  { chiave: 'attivita', testo: 'Attività' },
-  { chiave: 'operatori', testo: 'Operatori' },
-  { chiave: 'cassa', testo: 'Cassa' },
+  { chiave: 'squadra', testo: 'Squadra', permesso: 'statistiche.squadra' },
+  { chiave: 'attivita', testo: 'Attività', permesso: 'statistiche.attivita' },
+  { chiave: 'operatori', testo: 'Operatori', permesso: 'statistiche.operatori' },
+  { chiave: 'cassa', testo: 'Cassa', permesso: 'squadra.statistiche' },
 ] as const;
 type Scheda = (typeof SCHEDE)[number]['chiave'];
 
@@ -25,9 +30,13 @@ export default async function StatistichePage({
 }: {
   searchParams: Promise<{ scheda?: string }>;
 }) {
-  await requirePermesso('squadra.statistiche');
+  const me = await requirePermesso((u) => SCHEDE.some((s) => puo(u, s.permesso)));
+  // solo le schede che chi guarda può aprire; chiesta un'altra, si apre la prima
+  const visibili = SCHEDE.filter((s) => puo(me, s.permesso));
   const { scheda: chiesta } = await searchParams;
-  const scheda: Scheda = SCHEDE.some((s) => s.chiave === chiesta) ? (chiesta as Scheda) : 'squadra';
+  const scheda: Scheda = visibili.some((s) => s.chiave === chiesta)
+    ? (chiesta as Scheda)
+    : visibili[0].chiave;
 
   const [utenti, eventi, rsvps, pagamenti, certificati] = await Promise.all([
     prisma.user.findMany({
@@ -345,7 +354,7 @@ export default async function StatistichePage({
         sottotitolo={`Andamento del team · stagione ${stagione.nome}`}
         azioni={
           <div className="flex rounded-md border border-line p-0.5">
-            {SCHEDE.map((v) => (
+            {visibili.map((v) => (
               <Link
                 key={v.chiave}
                 href={

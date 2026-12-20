@@ -545,8 +545,27 @@ export const CATALOGO: Area[] = [
           },
           {
             chiave: 'squadra.statistiche',
-            titolo: 'Statistiche',
+            titolo: 'Statistiche: la scheda Cassa',
+            spiega: 'Incassato, da incassare, noleggi e incassi per voce.',
             preset: [A],
+          },
+          {
+            chiave: 'statistiche.squadra',
+            titolo: 'Statistiche: la scheda Squadra',
+            spiega: 'Rosa, affluenza media, certificati in regola, attività e adesioni per mese.',
+            preset: [A, AM, SE, TL, MO, AT],
+          },
+          {
+            chiave: 'statistiche.attivita',
+            titolo: 'Statistiche: la scheda Attività',
+            spiega: 'Attività per tipologia e campi più frequentati.',
+            preset: [A, AM, SE, TL, MO, AT],
+          },
+          {
+            chiave: 'statistiche.operatori',
+            titolo: 'Statistiche: la scheda Operatori',
+            spiega: 'Il podio delle presenze e i premi della squadra.',
+            preset: [A, AM, SE, TL, MO, AT],
           },
         ],
       },

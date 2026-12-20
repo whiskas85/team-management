@@ -317,8 +317,26 @@ function ChiHaRisposto({ e, appello }: { e: EventoLista; appello: boolean }) {
     <BottoneModale
       etichetta={appello ? 'Chi c’era' : 'Chi ha risposto'}
       titolo={`${appello ? 'Chi c’era' : 'Chi ha risposto'} · ${e.titolo}`}
-      className="-m-1 rounded-md p-1 transition-colors hover:bg-surface2"
-      faccia={conti}
+      // si vede che si tocca: una pillola col bordo e la freccina, come i
+      // pulsanti, e non solo dei numeri
+      className="inline-flex items-center gap-2 rounded-full border border-line bg-surface2 py-1 pl-2.5 pr-1.5 transition-colors hover:border-nvg/60 hover:bg-nvg/10"
+      faccia={
+        <>
+          {conti}
+          <span className="flex items-center gap-0.5 text-[11px] text-muted">
+            chi
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden>
+              <path
+                d="m9 6 6 6-6 6"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </span>
+        </>
+      }
     >
       <div className="space-y-5">
         {gruppi.map((g) => (
