@@ -158,6 +158,8 @@ const SIMBOLO: Record<TipoEffetto, string> = {
   CUORI: '❤️',
   ZUCCHE: '🎃',
   BEFANA: '🧹',
+  TRICOLORE: '🇮🇹',
+  ESTATE: '🍉',
 };
 
 function FormEffetto({ e }: { e?: Effetto }) {

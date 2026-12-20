@@ -5,6 +5,16 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.113.0 — 20 dicembre 2026
+
+### Nuovo
+
+- **Festa della Repubblica e Ferragosto fra gli effetti delle feste.** Il 2
+  giugno passano le Frecce Tricolori: tre jet in formazione con la scia verde,
+  bianca e rossa. A Ferragosto una pioggia d'estate: anguria, gelati, sole,
+  ombrelloni, onde. Già pronte e accese, ogni anno; il logo si carica dalla
+  pagina degli effetti.
+
 ## 3.112.0 — 20 dicembre 2026
 
 ### Nuovo

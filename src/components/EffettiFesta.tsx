@@ -11,7 +11,16 @@ import { useEffect } from 'react';
  * lib/feste.ts, che qui non si importa per non portare il database nel
  * browser.
  */
-type Tipo = 'NEVE' | 'FUOCHI' | 'UOVA' | 'CORIANDOLI' | 'CUORI' | 'ZUCCHE' | 'BEFANA';
+type Tipo =
+  | 'NEVE'
+  | 'FUOCHI'
+  | 'UOVA'
+  | 'CORIANDOLI'
+  | 'CUORI'
+  | 'ZUCCHE'
+  | 'BEFANA'
+  | 'TRICOLORE'
+  | 'ESTATE';
 
 /** Una volta a ogni apertura: cambiando pagina non riparte. */
 export function EffettoAllApertura({
@@ -503,6 +512,88 @@ const BEFANA: Scena<{ dolci: { s: Simbolo[] }; t: number; scia: Scia[] }> = {
   },
 };
 
+/* Frecce Tricolori: tre aerei in formazione attraversano il cielo e lasciano
+   la scia verde, bianca e rossa, che si allarga e sfuma. */
+type Fumo = { x: number; y: number; vita: number };
+const SCIE = ['#009246', '#f4f5f0', '#ce2b37'];
+/** Un piccolo jet visto dall'alto, che punta a destra: disegnato, non un'emoji,
+    perché l'aereo delle emoji ha un verso diverso su ogni telefono. */
+function disegnaJet(ctx: CanvasRenderingContext2D, x: number, y: number, angolo: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angolo);
+  ctx.fillStyle = '#1f4fa3';
+  ctx.strokeStyle = '#e8eef8';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  // la fusoliera, col muso a destra
+  ctx.moveTo(18, 0);
+  ctx.quadraticCurveTo(10, -3.5, -14, -2.5);
+  ctx.lineTo(-16, 0);
+  ctx.lineTo(-14, 2.5);
+  ctx.quadraticCurveTo(10, 3.5, 18, 0);
+  // le ali a freccia
+  ctx.moveTo(4, -2);
+  ctx.lineTo(-6, -13);
+  ctx.lineTo(-10, -13);
+  ctx.lineTo(-5, -2);
+  ctx.moveTo(4, 2);
+  ctx.lineTo(-6, 13);
+  ctx.lineTo(-10, 13);
+  ctx.lineTo(-5, 2);
+  // i piani di coda
+  ctx.moveTo(-11, -2);
+  ctx.lineTo(-16, -6);
+  ctx.lineTo(-17, -6);
+  ctx.lineTo(-15, -1);
+  ctx.moveTo(-11, 2);
+  ctx.lineTo(-16, 6);
+  ctx.lineTo(-17, 6);
+  ctx.lineTo(-15, 1);
+  ctx.fill();
+  ctx.stroke();
+  // la cabina
+  ctx.fillStyle = '#9fd3ff';
+  ctx.beginPath();
+  ctx.ellipse(10, 0, 3, 1.4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+const TRICOLORE: Scena<{ t: number; fumo: Fumo[][] }> = {
+  inizia: () => ({ t: 0, fumo: [[], [], []] }),
+  passo: (ctx, s, dt, L, H) => {
+    s.t += dt;
+    // un passaggio in tre secondi, leggermente in salita
+    const p = s.t / 3;
+    const testa = -80 + p * (L + 200);
+    const quota = H * 0.3 - p * H * 0.08;
+    for (let k = 0; k < 3; k++) {
+      const x = testa - Math.abs(k - 1) * 26;
+      const y = quota + (k - 1) * 22;
+      if (p < 1.1) s.fumo[k].push({ x: x - 16, y: y + 1, vita: 1 });
+      // la scia: un nastro largo che sfuma
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = SCIE[k];
+      for (let i = 1; i < s.fumo[k].length; i++) {
+        const a = s.fumo[k][i - 1];
+        const b = s.fumo[k][i];
+        ctx.globalAlpha = Math.max(0, b.vita) * 0.85;
+        ctx.lineWidth = 9 + (1 - b.vita) * 10;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+      for (const f of s.fumo[k]) f.vita -= dt * 0.35;
+      ctx.globalAlpha = 1;
+      if (p < 1.1) {
+        disegnaJet(ctx, x, y, -0.08);
+      }
+    }
+  },
+};
+
 // ogni scena ha il suo stato: qui basta sapere che inizia e passo vanno insieme
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type QualsiasiScena = Scena<any>;
@@ -514,4 +605,6 @@ const SCENE: Record<Tipo, QualsiasiScena> = {
   CUORI: scenaSimboli(['❤️', '💖', '💕', '💗'], true),
   ZUCCHE: scenaSimboli(['🎃', '🎃', '🦇', '👻'], false),
   BEFANA: BEFANA,
+  TRICOLORE: TRICOLORE,
+  ESTATE: scenaSimboli(['🍉', '🍦', '🌞', '🏖️', '🍹', '🩴', '🌊'], false),
 };

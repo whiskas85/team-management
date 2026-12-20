@@ -3769,7 +3769,7 @@ model InvioSafeguarding {
 model EffettoFesta {
   id           String   @id @default(cuid())
   nome         String
-  /// NEVE, FUOCHI, UOVA, CORIANDOLI, CUORI, ZUCCHE, BEFANA
+  /// NEVE, FUOCHI, UOVA, CORIANDOLI, CUORI, ZUCCHE, BEFANA, TRICOLORE, ESTATE
   tipo         String
   /// Il periodo, compresi i due giorni. Con «ogni anno» conta solo giorno e mese.
   dal          DateTime @db.Date

@@ -16,6 +16,11 @@ export const TIPI_EFFETTO = {
   CUORI: { nome: 'Cuori', spiega: 'Cuori che salgono leggeri.' },
   ZUCCHE: { nome: 'Zucche', spiega: 'Zucche e pipistrelli di Halloween.' },
   BEFANA: { nome: 'Befana', spiega: 'La Befana sulla scopa e una pioggia di dolci e carbone.' },
+  TRICOLORE: {
+    nome: 'Frecce Tricolori',
+    spiega: 'Tre aerei in formazione con la scia verde, bianca e rossa.',
+  },
+  ESTATE: { nome: 'Estate', spiega: 'Una pioggia d’estate: anguria, gelati, sole e ombrelloni.' },
 } as const;
 export type TipoEffetto = keyof typeof TIPI_EFFETTO;
 export const CHIAVI_EFFETTO = Object.keys(TIPI_EFFETTO) as TipoEffetto[];
