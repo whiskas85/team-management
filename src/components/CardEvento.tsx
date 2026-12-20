@@ -242,27 +242,21 @@ export function ContoAppello({
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
       <span
         className="flex items-center gap-1 text-nvg"
-        title={`Presenti all'appello: ${e.presenze}, su ${e.presenti} che avevano detto «ci sono»`}
+        title={`Presenti all'appello ${e.presenze} su ${e.presenti} che avevano detto «ci sono»`}
       >
         <Icona nome="presente" size={size} />
         <span className="num">
           <span className="font-semibold">{e.presenze}</span>
-          <span className="text-muted">
-            {' '}
-            {e.presenze === 1 ? 'presente' : 'presenti'} su {e.presenti}{' '}
-            {e.presenti === 1 ? 'atteso' : 'attesi'}
-          </span>
+          <span className="text-muted">/{e.presenti}</span>
         </span>
       </span>
       <span className="text-muted">
         appello
-        {e.appelloIl ? (
+        {e.appelloIl && (
           <>
             {' '}
-            alle <span className="num">{fmtTime(e.appelloIl)}</span>
+            <span className="num">{fmtTime(e.appelloIl)}</span>
           </>
-        ) : (
-          ' fatto'
         )}
       </span>
     </span>
@@ -600,9 +594,10 @@ export function CardEvento({
                 {e.appelloIl ? (
                   <>
                     <span className="text-nvg">
-                      Appello alle <span className="num">{fmtTime(e.appelloIl)}</span> ·{' '}
-                      {e.presentiAppello ?? 0} {e.presentiAppello === 1 ? 'presente' : 'presenti'}{' '}
-                      su {e.presenti} {e.presenti === 1 ? 'atteso' : 'attesi'}
+                      Appello <span className="num">{fmtTime(e.appelloIl)}</span> ·{' '}
+                      <span className="num">
+                        {e.presentiAppello ?? 0}/{e.presenti}
+                      </span>
                     </span>
                     <span className="block">È finita: chiudila, così passa fra le concluse.</span>
                   </>
@@ -704,11 +699,7 @@ export function RigaStorico({ e }: { e: EventoLista }) {
         {e.appelloFatto ? (
           <span className="num">
             <span className="font-semibold text-nvg">{e.presenze}</span>
-            <span className="text-muted">
-              {' '}
-              {e.presenze === 1 ? 'presente' : 'presenti'} su {e.presenti}{' '}
-              {e.presenti === 1 ? 'atteso' : 'attesi'}
-            </span>
+            <span className="text-muted">/{e.presenti} presenti</span>
           </span>
         ) : (
           <span className="num text-muted">{e.presenti} adesioni · appello non fatto</span>
@@ -767,11 +758,7 @@ export function CardStorico({ e }: { e: EventoLista }) {
         {e.appelloFatto ? (
           <span className="num">
             <span className="font-semibold text-nvg">{e.presenze}</span>
-            <span className="text-muted">
-              {' '}
-              {e.presenze === 1 ? 'presente' : 'presenti'} su {e.presenti}{' '}
-              {e.presenti === 1 ? 'atteso' : 'attesi'}
-            </span>
+            <span className="text-muted">/{e.presenti} presenti</span>
           </span>
         ) : (
           <span className="num text-muted">{e.presenti} adesioni · appello non fatto</span>

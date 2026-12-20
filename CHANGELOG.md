@@ -5,6 +5,14 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.110.1 — 20 dicembre 2026
+
+### Cambiato
+
+- **L'appello nella card, corto.** «3/4 · appello 10:40» invece di «3
+  presenti su 4 attesi · appello alle 10:40»: presenti su quanti avevano detto
+  sì, e l'ora. Lo stesso nel riquadro per chiudere l'attività e nello storico.
+
 ## 3.110.0 — 20 dicembre 2026
 
 ### Nuovo
