@@ -1,7 +1,8 @@
 'use client';
 
-import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Icona } from './Icona';
+import { TestataFissa } from './TestataFissa';
 
 export type VoceInProgramma = {
   id: string;
@@ -9,6 +10,8 @@ export type VoceInProgramma = {
   anno: number;
   /** Il mese dell'inizio, da 0 (gennaio) a 11. */
   mese: number;
+  /** Il giorno, come si legge accanto al mese mentre si scorre: «sab 27». */
+  giorno: string;
   /** Tutto il testo in cui si cerca, già messo insieme dal server. */
   cerca: string;
   /** La card, disegnata dal server come sempre. */
@@ -63,10 +66,7 @@ export function InProgramma({
   const [q, setQ] = useState('');
 
   // il testo di ogni voce si prepara una volta sola, non a ogni lettera
-  const preparate = useMemo(
-    () => voci.map((v) => ({ ...v, testo: normalizza(v.cerca) })),
-    [voci],
-  );
+  const preparate = useMemo(() => voci.map((v) => ({ ...v, testo: normalizza(v.cerca) })), [voci]);
 
   const trovate = useMemo(() => {
     const parole = normalizza(q).split(/\s+/).filter(Boolean);
@@ -96,8 +96,54 @@ export function InProgramma({
 
   const cercando = q.trim() !== '';
 
+  // Mentre si scorre, accanto al mese fermo in cima si legge il giorno
+  // dell'attività che sta passando lì sotto: si sa sempre dove si è arrivati
+  const elenco = useRef<HTMLDivElement>(null);
+  const [inVista, setInVista] = useState<{ sezione: string; giorno: string } | null>(null);
+  useEffect(() => {
+    const guarda = () => {
+      const radice = elenco.current;
+      if (!radice) return;
+      let trovato: { sezione: string; giorno: string } | null = null;
+      for (const sez of radice.querySelectorAll<HTMLElement>('[data-sezione]')) {
+        const testa = sez.querySelector<HTMLElement>('[data-testata-fissa]');
+        if (!testa) continue;
+        const r = testa.getBoundingClientRect();
+        // la testata è attaccata in cima solo se sta al suo posto fisso e la
+        // sezione è già cominciata più su
+        const fermo = parseFloat(testa.style.top || '0');
+        const sezTop = sez.getBoundingClientRect().top;
+        if (!(r.top <= fermo + 1 && sezTop < r.top - 1)) continue;
+        const card = [...sez.querySelectorAll<HTMLElement>('[data-giorno]')].find(
+          // la card che si sta leggendo, non quella di sopra che sporge ancora
+          // di qualche pixel sotto la testata
+          (c) => c.getBoundingClientRect().bottom > r.bottom + 90,
+        );
+        if (card) trovato = { sezione: sez.dataset.sezione!, giorno: card.dataset.giorno! };
+      }
+      setInVista((p) =>
+        p?.sezione === trovato?.sezione && p?.giorno === trovato?.giorno ? p : trovato,
+      );
+    };
+    guarda();
+    window.addEventListener('scroll', guarda, { passive: true });
+    window.addEventListener('resize', guarda);
+    return () => {
+      window.removeEventListener('scroll', guarda);
+      window.removeEventListener('resize', guarda);
+    };
+  }, [mesi, correnti]);
+
+  /** Il giorno in vista, se la testata di questa sezione è ferma in cima. */
+  const giornoQui = (sezione: string) =>
+    inVista?.sezione === sezione ? (
+      <span className="num shrink-0 rounded-full border border-nvg/40 bg-nvg/10 px-2 py-0.5 text-[11px] font-semibold normal-case tracking-normal text-nvg">
+        {inVista.giorno}
+      </span>
+    ) : null;
+
   return (
-    <div className="space-y-6">
+    <div ref={elenco} className="space-y-6">
       <div>
         <div className="relative">
           <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted">
@@ -134,17 +180,23 @@ export function InProgramma({
       </div>
 
       {correnti.length > 0 && (
-        <section>
-          <h2 className="titolo-sezione mb-3 flex flex-wrap items-baseline gap-x-2">
-            <span className="text-warn">Correnti</span>
-            <span>· in corso o da chiudere</span>
-            <span className="num">
-              · {correnti.length === 1 ? '1 attività' : `${correnti.length} attività`}
-            </span>
-          </h2>
+        <section data-sezione="correnti">
+          <TestataFissa>
+            <h2 className="titolo-sezione flex items-center gap-2">
+              <span className="min-w-0 flex-1 truncate">
+                <span className="text-warn">Correnti</span> · in corso o da chiudere{' '}
+                <span className="num">
+                  · {correnti.length === 1 ? '1 attività' : `${correnti.length} attività`}
+                </span>
+              </span>
+              {giornoQui('correnti')}
+            </h2>
+          </TestataFissa>
           <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
             {correnti.map((v) => (
-              <Fragment key={v.id}>{v.card}</Fragment>
+              <div key={v.id} data-giorno={v.giorno} className="min-w-0">
+                {v.card}
+              </div>
             ))}
           </div>
         </section>
@@ -158,20 +210,29 @@ export function InProgramma({
           </button>
         </div>
       ) : (
-        mesi.map(([chiave, elenco]) => (
-          <section key={chiave}>
-            <h2 className="titolo-sezione mb-3 flex flex-wrap items-baseline gap-x-2">
-              <span className={chiave === adesso ? 'text-nvg' : 'text-ink'}>
-                {nomeMese(Math.floor(chiave / 12), chiave % 12, annoCorrente)}
-              </span>
-              {quando(chiave, adesso) && <span>· {quando(chiave, adesso)}</span>}
-              <span className="num">
-                · {elenco.length === 1 ? '1 attività' : `${elenco.length} attività`}
-              </span>
-            </h2>
+        mesi.map(([chiave, delMese]) => (
+          <section key={chiave} data-sezione={String(chiave)}>
+            {/* il mese resta fermo in cima finché si scorrono le sue attività;
+                arriva il mese dopo e lo spinge via */}
+            <TestataFissa>
+              <h2 className="titolo-sezione flex items-center gap-2">
+                <span className="min-w-0 flex-1 truncate">
+                  <span className={chiave === adesso ? 'text-nvg' : 'text-ink'}>
+                    {nomeMese(Math.floor(chiave / 12), chiave % 12, annoCorrente)}
+                  </span>
+                  {quando(chiave, adesso) && ` · ${quando(chiave, adesso)}`}{' '}
+                  <span className="num">
+                    · {delMese.length === 1 ? '1 attività' : `${delMese.length} attività`}
+                  </span>
+                </span>
+                {giornoQui(String(chiave))}
+              </h2>
+            </TestataFissa>
             <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
-              {elenco.map((v) => (
-                <Fragment key={v.id}>{v.card}</Fragment>
+              {delMese.map((v) => (
+                <div key={v.id} data-giorno={v.giorno} className="min-w-0">
+                  {v.card}
+                </div>
               ))}
             </div>
           </section>

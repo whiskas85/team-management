@@ -163,28 +163,28 @@ export default async function CalendarioPage({
             attuale === 'nuove'
               ? doveNuove
               : attuale === 'inviti'
-              ? // gli inviti delle squadre collegate non ancora accettati
-                { status: 'INVITATA', origineNascosta: false }
-              : attuale === 'passati'
-              ? {
-                  AND: [
-                    { inizio: { lt: new Date() }, status: { not: 'INVITATA' } },
-                    perData('inizio', arch),
-                  ],
-                }
-              : {
-                  // Un'attività annullata non è più in programma: lasciarla fra
-                  // quelle che verranno vuol dire farla contare nei piani di
-                  // chi legge l'elenco di corsa. Resta nella griglia del mese,
-                  // col suo bollino, e passata la data scende nello storico
-                  // col motivo per cui è saltata.
-                  // gli inviti hanno la loro vista: qui solo quello che è nostro
-                  status: { notIn: ['ANNULLATA', 'INVITATA'] },
-                  OR: [
-                    { inizio: { gte: new Date() } },
-                    { status: 'RILASCIATA', inizio: { lt: new Date() } },
-                  ],
-                },
+                ? // gli inviti delle squadre collegate non ancora accettati
+                  { status: 'INVITATA', origineNascosta: false }
+                : attuale === 'passati'
+                  ? {
+                      AND: [
+                        { inizio: { lt: new Date() }, status: { not: 'INVITATA' } },
+                        perData('inizio', arch),
+                      ],
+                    }
+                  : {
+                      // Un'attività annullata non è più in programma: lasciarla fra
+                      // quelle che verranno vuol dire farla contare nei piani di
+                      // chi legge l'elenco di corsa. Resta nella griglia del mese,
+                      // col suo bollino, e passata la data scende nello storico
+                      // col motivo per cui è saltata.
+                      // gli inviti hanno la loro vista: qui solo quello che è nostro
+                      status: { notIn: ['ANNULLATA', 'INVITATA'] },
+                      OR: [
+                        { inizio: { gte: new Date() } },
+                        { status: 'RILASCIATA', inizio: { lt: new Date() } },
+                      ],
+                    },
           ordine: attuale === 'passati' ? 'desc' : 'asc',
         });
 
@@ -304,7 +304,12 @@ export default async function CalendarioPage({
 
       {attuale === 'nuove' && lista.length > 0 && (
         <div className="mb-4 flex justify-end">
-          <AzioneBottone azione={segnaNuoveLette} valori={{}} icona="approva" className="btn-ghost btn-sm">
+          <AzioneBottone
+            azione={segnaNuoveLette}
+            valori={{}}
+            icona="approva"
+            className="btn-ghost btn-sm"
+          >
             Segna tutte come lette
           </AzioneBottone>
         </div>
@@ -328,9 +333,7 @@ export default async function CalendarioPage({
       )}
 
       <div
-        className={
-          attuale === 'mese' ? 'grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]' : 'min-w-0'
-        }
+        className={attuale === 'mese' ? 'grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]' : 'min-w-0'}
       >
         <div className="min-w-0">
           {attuale === 'mese' ? (
@@ -346,7 +349,7 @@ export default async function CalendarioPage({
                       tipologie={tipologie}
                       listino={listino}
                       stagioneId={stagione?.id ?? null}
-                    stagioni={stagioni}
+                      stagioni={stagioni}
                       casse={casse}
                       compatto
                     />
@@ -371,7 +374,7 @@ export default async function CalendarioPage({
                       tipologie={tipologie}
                       listino={listino}
                       stagioneId={stagione?.id ?? null}
-                    stagioni={stagioni}
+                      stagioni={stagioni}
                       casse={casse}
                     />
                     <p className="text-xs text-muted">
@@ -414,7 +417,9 @@ export default async function CalendarioPage({
                           sondaggioId={e.sondaggioId}
                           listino={listino}
                           stagioneId={stagione?.id ?? null}
-                          giorni={giorniDi(new Date(e.inizio), e.fine ? new Date(e.fine) : null).length}
+                          giorni={
+                            giorniDi(new Date(e.inizio), e.fine ? new Date(e.fine) : null).length
+                          }
                         />
                       }
                     />
@@ -435,6 +440,11 @@ export default async function CalendarioPage({
                     id: e.id,
                     anno: e.inizio.getFullYear(),
                     mese: e.inizio.getMonth(),
+                    // accanto al mese fermo in cima, mentre si scorre: «sab 27»
+                    giorno: e.inizio.toLocaleDateString('it-IT', {
+                      weekday: 'short',
+                      day: 'numeric',
+                    }),
                     // fra le correnti solo quelle che questa persona deve vedere lì
                     fase: corrente(e) ? e.fase : null,
                     // dove si cerca: titolo, tipologia, campo e data, anche per
@@ -455,7 +465,11 @@ export default async function CalendarioPage({
                       <CardEvento
                         e={e}
                         puoChiudere={puo(me, 'calendario.stato')}
-                        elimina={puo(me, 'calendario.elimina') ? <EliminaEvento id={e.id} titolo={e.titolo} /> : undefined}
+                        elimina={
+                          puo(me, 'calendario.elimina') ? (
+                            <EliminaEvento id={e.id} titolo={e.titolo} />
+                          ) : undefined
+                        }
                         paga={
                           e.quotaDovuta && !e.quotaSaldata ? (
                             <PagaEvento eventId={e.id} userId={me.id} titolo={e.titolo} />
@@ -517,83 +531,83 @@ export default async function CalendarioPage({
 
         {/* ---------------------------------------------- prossimi eventi (desktop) */}
         {attuale === 'mese' && (
-        <aside className="hidden lg:block">
-          <div className="sticky top-6">
-            <h2 className="titolo-sezione mb-3">Prossime attività</h2>
-            {prossimi.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-line px-4 py-6 text-center text-xs text-muted">
-                Nessuna attività in programma.
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {prossimi.map((e) => (
-                  <div
-                    key={e.id}
-                    className="rounded-lg border border-line bg-surface px-3 py-2.5 transition-colors hover:border-nvgdim"
-                  >
-                  <Link href={`/calendario/${e.id}`} className="block">
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="min-w-0 flex-1 break-words text-sm font-medium">
-                        {e.titolo}
-                      </p>
-                      {/* come nelle schede della home: niente «Rilasciata»,
+          <aside className="hidden lg:block">
+            <div className="sticky top-6">
+              <h2 className="titolo-sezione mb-3">Prossime attività</h2>
+              {prossimi.length === 0 ? (
+                <p className="rounded-lg border border-dashed border-line px-4 py-6 text-center text-xs text-muted">
+                  Nessuna attività in programma.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {prossimi.map((e) => (
+                    <div
+                      key={e.id}
+                      className="rounded-lg border border-line bg-surface px-3 py-2.5 transition-colors hover:border-nvgdim"
+                    >
+                      <Link href={`/calendario/${e.id}`} className="block">
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="min-w-0 flex-1 break-words text-sm font-medium">
+                            {e.titolo}
+                          </p>
+                          {/* come nelle schede della home: niente «Rilasciata»,
                           ma «Nuova» finché non l'hai aperta */}
-                      {e.status !== 'RILASCIATA' ? (
-                        <Badge tono={tonoEvento[e.status] ?? 'neutro'}>
-                          {etichettaEvento[e.status]}
-                        </Badge>
-                      ) : (
-                        e.nuovo && <BadgeNuova />
+                          {e.status !== 'RILASCIATA' ? (
+                            <Badge tono={tonoEvento[e.status] ?? 'neutro'}>
+                              {etichettaEvento[e.status]}
+                            </Badge>
+                          ) : (
+                            e.nuovo && <BadgeNuova />
+                          )}
+                        </div>
+                        <p className="mt-0.5 text-[11px] text-muted num">{fmtDateTime(e.inizio)}</p>
+                        <p className="text-[11px] text-muted">
+                          <TipoColorato tipo={e.tipo} colore={e.colore} />
+                          {e.campo ? ` · ${e.campo}` : ''}
+                        </p>
+                        <div className="mt-1.5">
+                          <ContoAdesioni e={e} size={13} />
+                        </div>
+                      </Link>
+
+                      {((e.lat != null && e.lng != null) || e.indirizzo) && (
+                        <div className="mt-2 border-t border-line pt-2">
+                          <Naviga lat={e.lat} lng={e.lng} indirizzo={e.indirizzo} compatto />
+                        </div>
+                      )}
+
+                      {e.iscrizioniChiuse && (
+                        <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-line pt-2">
+                          <BadgeIscrizioniChiuse />
+                          {e.mioStato !== 'ASSENTE' && (
+                            <AdesioneEvento
+                              eventId={e.id}
+                              scelta={e.mioStato}
+                              nota={e.miaNota}
+                              pieno={false}
+                              compatta
+                              soloNo
+                            />
+                          )}
+                        </div>
+                      )}
+                      {e.adesioniAperte && (
+                        <div className="mt-2 border-t border-line pt-2">
+                          <AdesioneEvento
+                            eventId={e.id}
+                            scelta={e.mioStato}
+                            nota={e.miaNota}
+                            pieno={!!e.maxPartecipanti && e.presenti >= e.maxPartecipanti}
+                            compatta
+                          />
+                        </div>
                       )}
                     </div>
-                    <p className="mt-0.5 text-[11px] text-muted num">{fmtDateTime(e.inizio)}</p>
-                    <p className="text-[11px] text-muted">
-                      <TipoColorato tipo={e.tipo} colore={e.colore} />
-                      {e.campo ? ` · ${e.campo}` : ''}
-                    </p>
-                    <div className="mt-1.5">
-                      <ContoAdesioni e={e} size={13} />
-                    </div>
-                  </Link>
-
-                  {((e.lat != null && e.lng != null) || e.indirizzo) && (
-                    <div className="mt-2 border-t border-line pt-2">
-                      <Naviga lat={e.lat} lng={e.lng} indirizzo={e.indirizzo} compatto />
-                    </div>
-                  )}
-
-                  {e.iscrizioniChiuse && (
-                    <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-line pt-2">
-                      <BadgeIscrizioniChiuse />
-                      {e.mioStato !== 'ASSENTE' && (
-                        <AdesioneEvento
-                          eventId={e.id}
-                          scelta={e.mioStato}
-                          nota={e.miaNota}
-                          pieno={false}
-                          compatta
-                          soloNo
-                        />
-                      )}
-                    </div>
-                  )}
-                  {e.adesioniAperte && (
-                    <div className="mt-2 border-t border-line pt-2">
-                      <AdesioneEvento
-                        eventId={e.id}
-                        scelta={e.mioStato}
-                        nota={e.miaNota}
-                        pieno={!!e.maxPartecipanti && e.presenti >= e.maxPartecipanti}
-                        compatta
-                      />
-                    </div>
-                  )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </aside>
+                  ))}
+                </div>
+              )}
+            </div>
+          </aside>
         )}
       </div>
     </>

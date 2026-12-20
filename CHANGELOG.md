@@ -5,6 +5,16 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.115.0 — 20 dicembre 2026
+
+### Nuovo
+
+- **Nel calendario il mese resta in cima.** Scorrendo le attività in
+  programma, il titolo del mese (e quello delle correnti) resta fermo sotto la
+  barra dell'app finché si scorrono le sue attività; arriva il mese dopo e
+  prende il suo posto. Accanto, in una pillola, il giorno dell'attività che si
+  sta leggendo («sab 19»), che cambia mentre si scorre.
+
 ## 3.114.5 — 20 dicembre 2026
 
 ### Cambiato

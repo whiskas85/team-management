@@ -22,7 +22,9 @@ export function TestataFissa({ children }: { children: ReactNode }) {
 
     const misura = () => {
       // le fasce fisse in cima: la striscia del test e la barra dell'app
-      const fasce = [...document.querySelectorAll<HTMLElement>('body > * [class*="sticky"][class*="top-0"]')]
+      const fasce = [
+        ...document.querySelectorAll<HTMLElement>('body > * [class*="sticky"][class*="top-0"]'),
+      ]
         .filter((el) => el !== riga.current && !riga.current?.contains(el))
         .filter((el) => !el.closest('[role="dialog"]'));
       const fondo = fasce.reduce((m, el) => Math.max(m, el.getBoundingClientRect().bottom), 0);
@@ -63,6 +65,7 @@ export function TestataFissa({ children }: { children: ReactNode }) {
   return (
     <div
       ref={riga}
+      data-testata-fissa
       style={{ top: sopra }}
       className={`sticky z-20 -mx-4 mb-2 px-4 py-2 transition-colors md:-mx-8 md:px-8 ${
         staccata ? 'border-b border-line bg-bg/95 backdrop-blur-sm' : 'border-b border-transparent'
