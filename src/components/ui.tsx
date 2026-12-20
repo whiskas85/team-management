@@ -191,12 +191,19 @@ export function Avatar({
   fotoDi,
 }: {
   iniziali: string;
-  size?: 'sm' | 'md' | 'lg';
+  /** «barra»: quello in alto a destra, grande quanto il logo della squadra. */
+  size?: 'sm' | 'barra' | 'md' | 'lg';
   /** Id dell'operatore: se ha una foto viene mostrata al posto delle iniziali. */
   fotoDi?: string | null;
 }) {
   const dim =
-    size === 'sm' ? 'h-8 w-8 text-[11px]' : size === 'lg' ? 'h-16 w-16 text-lg' : 'h-11 w-11 text-sm';
+    size === 'sm'
+      ? 'h-8 w-8 text-[11px]'
+      : size === 'barra'
+        ? 'h-10 w-10 text-[13px]'
+        : size === 'lg'
+          ? 'h-16 w-16 text-lg'
+          : 'h-11 w-11 text-sm';
 
   if (fotoDi) {
     return (
@@ -218,9 +225,7 @@ export function Avatar({
 }
 
 export function Avviso({ tono = 'info', children }: { tono?: Tono; children: ReactNode }) {
-  return (
-    <div className={`mb-4 rounded-md border px-4 py-3 text-sm ${TONI[tono]}`}>{children}</div>
-  );
+  return <div className={`mb-4 rounded-md border px-4 py-3 text-sm ${TONI[tono]}`}>{children}</div>;
 }
 
 /** Contenitore che mostra le card su telefono e la tabella su desktop. */

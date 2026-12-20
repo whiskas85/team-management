@@ -99,7 +99,9 @@ export function MenuUtente({
   const nick = utente.callsign ?? utente.nome;
 
   return (
-    <div ref={contenitore} className="relative">
+    // avatar e nick grandi quanto il logo della squadra: i margini negativi li
+    // fanno sporgere nel respiro della barra, che resta alta com'era
+    <div ref={contenitore} className="relative -my-1">
       {/* Tiene nella barra lo spazio del chip mentre quello vero, che gli sta
           sopra, si allarga: senza, aprendo il menu il logo scivolerebbe. */}
       <div
@@ -107,10 +109,10 @@ export function MenuUtente({
         aria-hidden
         className="invisible flex items-center gap-2 border border-transparent py-0.5 pl-2.5 pr-0.5"
       >
-        <span className="num max-w-[110px] truncate text-[11px] font-semibold tracking-wide">
+        <span className="num max-w-[130px] truncate text-[14px] font-semibold tracking-wide">
           {nick}
         </span>
-        <Avatar iniziali={utente.iniziali} fotoDi={utente.foto ? utente.id : null} size="sm" />
+        <Avatar iniziali={utente.iniziali} fotoDi={utente.foto ? utente.id : null} size="barra" />
       </div>
 
       <div
@@ -137,10 +139,10 @@ export function MenuUtente({
           {/* Il nick si legge intero, per lungo che sia: essendo allineato a
               destra cresce verso sinistra, dove lo spazio c'è. Prima era
               tagliato a centodieci pixel, e certi nomi finivano a metà. */}
-          <span className="num whitespace-nowrap text-right text-[11px] font-semibold tracking-wide text-nvg">
+          <span className="num whitespace-nowrap text-right text-[14px] font-semibold tracking-wide text-nvg">
             {nick}
           </span>
-          <Avatar iniziali={utente.iniziali} fotoDi={utente.foto ? utente.id : null} size="sm" />
+          <Avatar iniziali={utente.iniziali} fotoDi={utente.foto ? utente.id : null} size="barra" />
         </button>
 
         {/* La riga che passa da 0fr a 1fr è il modo di far scendere un'altezza

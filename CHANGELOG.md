@@ -5,6 +5,22 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.114.3 — 20 dicembre 2026
+
+### Cambiato
+
+- **La barra del computer come quella del telefono.** Nella colonna a
+  sinistra logo più grande (48 invece di 36) e nome della squadra in
+  grassetto a 19; sotto, il motto e la versione. La fascia resta alta com'era.
+- **Avatar e nick più grandi**, in alto a destra, sul telefono e sul computer:
+  l'avatar da 32 a 40, il nick da 11 a 14. Le barre restano alte com'erano.
+
+### Corretto
+
+- **Sul computer l'avatar non copre più la barra di ricerca.** Fra 1280 e
+  1760 pixel di larghezza il nome e l'avatar finivano sopra la fine della
+  barra («ctrl K»): ora la barra lascia loro lo spazio.
+
 ## 3.114.2 — 20 dicembre 2026
 
 ### Cambiato

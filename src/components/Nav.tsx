@@ -219,16 +219,22 @@ export function Nav({
         data-giro="menu"
         className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r border-line bg-surface md:flex"
       >
-        <Link href="/dashboard" className="flex items-center gap-3 border-b border-line px-4 py-4">
-          <Logo size={36} src={marchio.logoUrl} />
-          <div className="leading-tight">
-            <p className="num flex items-center gap-1.5 text-[13px] font-semibold uppercase tracking-widest text-ink">
+        {/* Come sul telefono: logo e nome grandi; sotto il motto e la versione.
+            I margini negativi tengono la fascia alta com'era. */}
+        <Link href="/dashboard" className="flex items-center gap-3 border-b border-line px-4 py-3">
+          <span className="-my-1.5 shrink-0">
+            <Logo size={48} src={marchio.logoUrl} />
+          </span>
+          <div className="-my-1.5 min-w-0 leading-tight">
+            <p className="num truncate text-[19px] font-bold uppercase leading-none tracking-tight text-ink">
               {marchio.nomeGestionale}
-              <span className="rounded border border-nvg/40 bg-nvg/10 px-1 py-px text-[9px] font-semibold tracking-normal text-nvg">
-                v{VERSIONE}
-              </span>
             </p>
-            <p className="num text-[10px] uppercase tracking-[0.2em] text-nvg">{marchio.motto}</p>
+            <p className="num mt-1 truncate text-[9.5px] uppercase leading-[12px] tracking-[0.1em] text-nvg">
+              {marchio.motto}
+            </p>
+            <span className="mt-1 inline-block rounded border border-nvg/40 bg-nvg/10 px-1 text-[9px] font-semibold leading-[13px] text-nvg">
+              v{VERSIONE}
+            </span>
           </div>
         </Link>
 
@@ -396,13 +402,13 @@ export function Nav({
           {/* Stessa misura e stessa centratura del contenitore dentro <main>:
               i due bordi della barra cadono esattamente sui due bordi delle
               card sotto. Lo spazio a destra serve finché lo schermo è stretto
-              e la faccia starebbe sopra la barra; da xl in poi, che è dove la
-              colonna smette di allargarsi, non serve più e sparisce. */}
+              e la faccia starebbe sopra la barra; da 1760px in poi, quando ai lati
+              della colonna avanza abbastanza margine, non serve più e sparisce. */}
           {/* hidden sul telefono, e non per nascondere la ricerca — quella è
               già nascosta da sé: è questo contenitore largo quanto tutto lo
               schermo che, restando in fila, schiacciava il logo e il nome fino
               a ridurli a «ZE…». */}
-          <div className="mx-auto hidden w-full max-w-6xl items-center gap-3 pr-24 md:flex xl:pr-0">
+          <div className="mx-auto hidden w-full max-w-6xl items-center gap-3 pr-36 md:flex min-[1760px]:pr-0">
             <div data-giro="cerca" className="min-w-0 flex-1">
               <Omnisearch voci={voci} />
             </div>
