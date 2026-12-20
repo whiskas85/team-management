@@ -5,6 +5,14 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.114.4 — 20 dicembre 2026
+
+### Cambiato
+
+- **Il menu della persona più asciutto.** Aprendo l'avatar in alto a destra
+  non compaiono più nome e cognome né i ruoli: sopra c'è già il nick, e nome,
+  cognome e ruoli si leggono nel profilo.
+
 ## 3.114.3 — 20 dicembre 2026
 
 ### Cambiato

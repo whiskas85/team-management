@@ -1,6 +1,6 @@
 {
   "name": "zero-dark-gestionale",
-  "version": "3.114.3",
+  "version": "3.114.4",
   "private": true,
   "scripts": {
     "dev": "next dev -p 3000",

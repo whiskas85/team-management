@@ -3,9 +3,8 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { SelettoreChiaroScuro } from './SelettoreChiaroScuro';
-import { Avatar, Badge } from './ui';
+import { Avatar } from './ui';
 import { Icona } from './Icona';
-import { BadgeRuolo } from './BadgeRuolo';
 import { avviaGiroGuidato } from './GiroGuidato';
 
 /** Quanto è largo il chip una volta aperto. */
@@ -163,23 +162,10 @@ export function MenuUtente({
                 aperto ? 'opacity-100 delay-100' : 'opacity-0'
               }`}
             >
-              <div className="border-b border-line px-4 pb-3 pt-1">
-                {/* il nome per esteso: è quello che il chip non ha spazio di
-                    dire, e il callsign non si ripete perché sta due righe sopra */}
-                <p className="truncate text-sm font-medium">
-                  {utente.nome} {utente.cognome}
-                </p>
-
-                {/* Gli incarichi: sono la risposta a «perché non vedo quella
-                    pagina?», ed è per quello che stanno qui e non altrove. */}
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {utente.ruoli.length > 0 ? (
-                    utente.ruoli.map((r) => <BadgeRuolo key={r.id} ruolo={r} />)
-                  ) : (
-                    <Badge tono="neutro">Nuovo</Badge>
-                  )}
-                </div>
-              </div>
+              {/* niente nome per esteso né incarichi: sopra c'è già il nick, e
+                  nome, cognome e ruoli si leggono nel profilo. Resta la linea
+                  che stacca il chip dalle voci */}
+              <div className="mt-1 border-b border-line" />
 
               <Link
                 href="/profilo"
