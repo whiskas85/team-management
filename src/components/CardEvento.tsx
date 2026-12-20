@@ -214,6 +214,32 @@ export function ContoAdesioni({
   );
 }
 
+/**
+ * Dopo l'appello: chi c'è davvero e chi no. Prende il posto delle tre
+ * risposte, che a quel punto sono solo una previsione superata.
+ */
+export function ContoAppello({
+  e,
+  size = 14,
+}: {
+  e: Pick<EventoLista, 'presenze' | 'mancati'>;
+  size?: number;
+}) {
+  return (
+    <span className="flex items-center gap-2.5 text-[11px]" title="Dall'appello">
+      <span className="flex items-center gap-1 text-nvg" title="Presenti all'appello">
+        <Icona nome="presente" size={size} />
+        <span className="num">{e.presenze}</span>
+      </span>
+      <span className="flex items-center gap-1 text-danger" title="Assenti all'appello">
+        <Icona nome="assente" size={size} />
+        <span className="num">{e.mancati}</span>
+      </span>
+      <span className="text-muted">appello</span>
+    </span>
+  );
+}
+
 export function CardEvento({
   e,
   azioni,
@@ -272,9 +298,15 @@ export function CardEvento({
   const chiusura = terminata && puoChiudere;
   // «Paga» va in fila ai pulsanti di presenza, quando ci sono
   const pagaQui = pagata ? null : paga;
+  // Fatto l'appello, conta quello: chi l'ha fatto ha già detto se ci sono o
+  // no, e i pulsanti per rispondere (o la mia vecchia risposta) direbbero
+  // un'altra cosa. Vale anche mentre si gioca, non solo a giornata finita.
+  const appello = e.appelloFatto;
+  const segnato = appello && e.mioPresente !== null;
+  const rispondi = !terminata && !segnato;
   const conPresenza =
-    !terminata && (e.adesioniAperte || (e.iscrizioniChiuse && e.mioStato !== 'ASSENTE'));
-  const piede = conPresenza || (e.iscrizioniChiuse && !terminata) || azioni || quota || chiusura;
+    rispondi && (e.adesioniAperte || (e.iscrizioniChiuse && e.mioStato !== 'ASSENTE'));
+  const piede = conPresenza || (e.iscrizioniChiuse && rispondi) || azioni || quota || chiusura;
 
   return (
     <div
@@ -340,15 +372,17 @@ export function CardEvento({
             posto, nel piede, la risposta da dare */}
         {e.status !== 'INVITATA' && (
         <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-line pt-3">
-          <ContoAdesioni e={e} />
-          {terminata ? (
-            // finita: niente più pulsanti, la mia presenza la dice un badge.
-            // Dopo l'appello vale quello che ha segnato, prima la risposta
+          {/* dopo l'appello, chi c'è davvero al posto delle risposte */}
+          {appello ? <ContoAppello e={e} /> : <ContoAdesioni e={e} />}
+          {terminata || segnato ? (
+            // finita, o fatto l'appello: niente più pulsanti, la mia presenza
+            // la dice un badge. Dopo l'appello vale quello che ha segnato,
+            // prima la risposta
             <span className="ml-auto">
               {e.mioPresente === true ? (
-                <Badge tono="ok">C’eri</Badge>
+                <Badge tono="ok">{terminata ? 'C’eri' : 'Ci sei'}</Badge>
               ) : e.mioPresente === false ? (
-                <Badge tono="danger">Non c’eri</Badge>
+                <Badge tono="danger">{terminata ? 'Non c’eri' : 'Non ci sei'}</Badge>
               ) : e.mioStato ? (
                 <Badge tono={tonoRsvp[e.mioStato] ?? 'neutro'}>{umanizza(e.mioStato)}</Badge>
               ) : (
@@ -481,7 +515,7 @@ export function CardEvento({
               {pagata && <Badge tono="ok">Pagato</Badge>}
             </span>
           )}
-          {e.adesioniAperte && !terminata && (
+          {e.adesioniAperte && rispondi && (
             <AdesioneEvento
               eventId={e.id}
               scelta={e.mioStato}
@@ -491,9 +525,9 @@ export function CardEvento({
               accanto={pagaQui}
             />
           )}
-          {e.iscrizioniChiuse && !terminata && <BadgeIscrizioniChiuse />}
+          {e.iscrizioniChiuse && rispondi && <BadgeIscrizioniChiuse />}
           {/* chiuse: resta solo «non ci sono», per chi non lo ha già detto */}
-          {e.iscrizioniChiuse && !terminata && e.mioStato !== 'ASSENTE' && (
+          {e.iscrizioniChiuse && rispondi && e.mioStato !== 'ASSENTE' && (
             <AdesioneEvento
               eventId={e.id}
               scelta={e.mioStato}

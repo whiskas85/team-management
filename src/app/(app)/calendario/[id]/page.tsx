@@ -486,6 +486,10 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
   const inCorso = fase === 'in corso';
   // finita la finestra e nessuno l'ha ancora chiusa: aspetta l'appello
   const terminata = fase === 'terminata';
+  // L'appello, per me: fatto e con dentro il mio nome, dice se ci sono
+  // davvero. Da lì prende il posto della mia risposta, anche a giornata in
+  // corso: i pulsanti per rispondere direbbero un'altra cosa.
+  const mioAppello = evento.appelloIl && mio && mio.presente !== null ? mio.presente : null;
   const statoLetto = inCorso
     ? 'In corso'
     : terminata
@@ -1347,7 +1351,18 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
           <div className="flex flex-wrap items-center gap-2">
             {/* la propria risposta, in testa: aprendo l'attività la prima cosa
                 da sapere è se ci si è già segnati, e la card sta più in basso */}
-            {mio ? (
+            {/* fatto l'appello vale quello: la risposta di prima non conta più */}
+            {mioAppello !== null ? (
+              <Badge tono={mioAppello ? 'ok' : 'danger'}>
+                {terminata || conclusa
+                  ? mioAppello
+                    ? 'C’eri'
+                    : 'Non c’eri'
+                  : mioAppello
+                    ? 'Ci sei'
+                    : 'Non ci sei'}
+              </Badge>
+            ) : mio ? (
               <Badge tono={tonoRsvp[mio.status]}>{etichettaRisposta[mio.status]}</Badge>
             ) : (
               !chiuso && <Badge tono="warn">Non hai risposto</Badge>
@@ -2778,7 +2793,19 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                 {schieraQuesta ? 'La tua disponibilità' : 'La tua adesione'}
               </p>
 
-              {fuoriDalLibro ? (
+              {mioAppello !== null ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge tono={mioAppello ? 'ok' : 'danger'}>
+                    {mioAppello ? 'Presente' : 'Assente'}
+                  </Badge>
+                  <span className="text-sm text-muted">
+                    {mioAppello
+                      ? 'L’appello ti ha segnato presente.'
+                      : 'L’appello ti ha segnato assente.'}{' '}
+                    Se è sbagliato, dillo a chi l’ha fatto.
+                  </span>
+                </div>
+              ) : fuoriDalLibro ? (
                 <p className="text-sm text-muted">
                   A questa non ti segni: non sei nel{' '}
                   <strong className="text-ink">libro atleti</strong>, e il libro è chi scende in

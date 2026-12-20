@@ -5,6 +5,19 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.107.4 — 20 dicembre 2026
+
+### Corretto
+
+- **Fatto l'appello, conta l'appello, anche a giornata in corso.** Nella card
+  del calendario i conteggi delle risposte (ci sono, forse, non ci sono)
+  lasciano il posto a presenti e assenti dell'appello, e i pulsanti per
+  rispondere spariscono: al loro posto un badge «Ci sei» o «Non ci sei»
+  («C'eri» / «Non c'eri» a giornata finita). Nella pagina dell'attività lo
+  stesso badge prende il posto della vecchia risposta in testa, e la card «La
+  tua adesione» dice cosa ha segnato l'appello invece di riproporre i
+  pulsanti.
+
 ## 3.107.3 — 20 dicembre 2026
 
 ### Corretto
