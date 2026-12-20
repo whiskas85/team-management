@@ -67,7 +67,14 @@ type MacchinaInLista = {
   arrivoLng: number | null;
   arrivoOra: Date | null;
   autista: { nome: string; cognome: string; callsign: string | null };
-  tappe: { id: string; nome: string | null; luogo: string; lat: number | null; lng: number | null; ora: Date | null }[];
+  tappe: {
+    id: string;
+    nome: string | null;
+    luogo: string;
+    lat: number | null;
+    lng: number | null;
+    ora: Date | null;
+  }[];
   passeggeri: { userId: string; stato: string; tappaId: string | null }[];
 };
 
@@ -76,7 +83,11 @@ type MacchinaInLista = {
  * suo punto di salita (al posto del ritrovo dell'attività), chi è invitato
  * l'offerta da guardare.
  */
-function viaggioDi(macchine: MacchinaInLista[], userId: string, eventId: string): ViaggioInCard | null {
+function viaggioDi(
+  macchine: MacchinaInLista[],
+  userId: string,
+  eventId: string,
+): ViaggioInCard | null {
   const guido = macchine.find((m) => m.autistaId === userId);
   const link = (id: string) => `/calendario/${eventId}/viaggio/${id}`;
   if (guido) {
@@ -164,7 +175,15 @@ export async function eventiPerLista({
       field: { select: { nome: true, citta: true, indirizzo: true, lat: true, lng: true } },
       // tutte le risposte: servono i tre conteggi, non solo i presenti
       rsvps: {
-        select: { status: true, userId: true, note: true, assegnazione: true, presente: true },
+        select: {
+          status: true,
+          userId: true,
+          note: true,
+          assegnazione: true,
+          presente: true,
+          // il nick, per l'elenco di chi ha risposto che si apre dalla card
+          user: { select: { callsign: true, nome: true, cognome: true } },
+        },
       },
       // le mie quote di questa attività: quella del club e quelle delle altre
       // casse, che contano tutte per dire se ho saldato
@@ -206,7 +225,10 @@ export async function eventiPerLista({
           arrivoLng: true,
           arrivoOra: true,
           autista: { select: { nome: true, cognome: true, callsign: true } },
-          tappe: { orderBy: { ordine: 'asc' }, select: { id: true, nome: true, luogo: true, lat: true, lng: true, ora: true } },
+          tappe: {
+            orderBy: { ordine: 'asc' },
+            select: { id: true, nome: true, luogo: true, lat: true, lng: true, ora: true },
+          },
           passeggeri: {
             where: { stato: { in: ['ACCETTATO', 'INVITATO', 'RICHIESTO'] } },
             select: { userId: true, stato: true, tappaId: true },
@@ -308,11 +330,18 @@ export async function eventiPerLista({
     // Novità: rilasciata, ancora da fare, e mai aperta da me. Un'attività
     // passata non è più una novità nemmeno se non l'ho guardata — segnalarla
     // per sempre sarebbe un pallino che non si spegne mai.
-    nuovo:
-      e.status === 'RILASCIATA' && e.inizio >= inizioDiOggi && e.letture.length === 0,
+    nuovo: e.status === 'RILASCIATA' && e.inizio >= inizioDiOggi && e.letture.length === 0,
     // Su un'attività finita conta chi c'era davvero, non chi si era proposto:
     // è l'unico numero che nello storico si va a cercare.
     presenze: e.rsvps.filter((r) => r.presente === true).length,
+    // chi ha risposto cosa, col nick: si apre toccando i conteggi nella card
+    risposte: e.rsvps
+      .map((r) => ({
+        nome: r.user.callsign || `${r.user.nome} ${r.user.cognome}`,
+        status: r.status,
+        presente: r.presente,
+      }))
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'it')),
     mancati: e.rsvps.filter((r) => r.presente === false).length,
     appelloFatto: e.rsvps.some((r) => r.presente !== null),
     mioPresente: e.rsvps.find((r) => r.userId === userId)?.presente ?? null,

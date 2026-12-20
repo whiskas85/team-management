@@ -12,6 +12,7 @@ import { fmtDateTime, fmtEuro, fmtTime, umanizza } from '@/lib/format';
 import { etichettaEvento, tonoEvento, tonoRsvp } from '@/lib/domain';
 import { BadgeOrganizzatore, type Organizzatore } from './BadgeOrganizzatore';
 import { BadgeCambioOra } from './CambioOra';
+import { BottoneModale } from './Modale';
 import type { FaseAttivita } from '@/lib/giorni';
 
 /** La mia macchinata, detta nella card: guido, salgo con qualcuno, mi offrono un posto. */
@@ -72,6 +73,8 @@ export type EventoLista = {
   mancati: number;
   appelloFatto: boolean;
   mioPresente: boolean | null;
+  /** Chi ha risposto cosa, col nick: l'elenco che si apre dai conteggi. */
+  risposte?: { nome: string; status: string; presente: boolean | null }[];
   /** Perché è saltata: nello storico «annullata» da sola non dice niente. */
   motivoAnnullamento: string | null;
   /** Organizzata da un'altra squadra collegata: chi, col suo logo. */
@@ -112,8 +115,16 @@ function meteNaviga(e: EventoLista): { etichetta: string; mete: MetaNaviga[] } |
   const ritrovo = e.ritrovoMeta ?? null;
   const v = e.viaggio;
   const mete: MetaNaviga[] = [];
-  const alCampo = campo && { etichetta: 'Dritto al campo', sotto: nomeCampo, href: linkNaviga(campo) };
-  const alRitrovo = ritrovo && { etichetta: 'Solo il ritrovo', sotto: e.ritrovo, href: linkNaviga(ritrovo) };
+  const alCampo = campo && {
+    etichetta: 'Dritto al campo',
+    sotto: nomeCampo,
+    href: linkNaviga(campo),
+  };
+  const alRitrovo = ritrovo && {
+    etichetta: 'Solo il ritrovo',
+    sotto: e.ritrovo,
+    href: linkNaviga(ritrovo),
+  };
 
   if (v?.ruolo === 'autista' && v.punti?.length) {
     // il giro di chi guida finisce al campo, se l'arrivo non è già lì
@@ -215,28 +226,126 @@ export function ContoAdesioni({
 }
 
 /**
- * Dopo l'appello: chi c'è davvero e chi no. Prende il posto delle tre
- * risposte, che a quel punto sono solo una previsione superata.
+ * Dopo l'appello: a che ora è stato fatto, e quanti c'erano davvero a fronte
+ * di quanti avevano detto «ci sono». Chi aveva detto no non interessa: quel
+ * numero lo dicevano già le risposte. Prende il posto delle tre risposte, che
+ * a quel punto sono solo una previsione superata.
  */
 export function ContoAppello({
   e,
   size = 14,
 }: {
-  e: Pick<EventoLista, 'presenze' | 'mancati'>;
+  e: Pick<EventoLista, 'presenze' | 'presenti' | 'appelloIl'>;
   size?: number;
 }) {
   return (
-    <span className="flex items-center gap-2.5 text-[11px]" title="Dall'appello">
-      <span className="flex items-center gap-1 text-nvg" title="Presenti all'appello">
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
+      <span
+        className="flex items-center gap-1 text-nvg"
+        title={`Presenti all'appello: ${e.presenze}, su ${e.presenti} che avevano detto «ci sono»`}
+      >
         <Icona nome="presente" size={size} />
-        <span className="num">{e.presenze}</span>
+        <span className="num">
+          <span className="font-semibold">{e.presenze}</span>
+          <span className="text-muted">
+            {' '}
+            {e.presenze === 1 ? 'presente' : 'presenti'} su {e.presenti}{' '}
+            {e.presenti === 1 ? 'atteso' : 'attesi'}
+          </span>
+        </span>
       </span>
-      <span className="flex items-center gap-1 text-danger" title="Assenti all'appello">
-        <Icona nome="assente" size={size} />
-        <span className="num">{e.mancati}</span>
+      <span className="text-muted">
+        appello
+        {e.appelloIl ? (
+          <>
+            {' '}
+            alle <span className="num">{fmtTime(e.appelloIl)}</span>
+          </>
+        ) : (
+          ' fatto'
+        )}
       </span>
-      <span className="text-muted">appello</span>
     </span>
+  );
+}
+
+/**
+ * I conteggi delle risposte, o dell'appello, sono un pulsante: toccandoli si
+ * apre l'elenco dei nick, semplice. Prima dell'appello sì, forse e no; dopo,
+ * chi c'era e chi aveva detto sì ma non è risultato presente.
+ */
+function ChiHaRisposto({ e, appello }: { e: EventoLista; appello: boolean }) {
+  const conti = appello ? <ContoAppello e={e} /> : <ContoAdesioni e={e} />;
+  if (!e.risposte) return conti;
+  const r = e.risposte;
+  const gruppi = appello
+    ? [
+        {
+          titolo: 'C’erano',
+          tono: 'text-nvg',
+          icona: 'presente' as const,
+          nomi: r.filter((x) => x.presente === true),
+        },
+        {
+          titolo: 'Avevano detto sì, ma non c’erano',
+          tono: 'text-danger',
+          icona: 'assente' as const,
+          nomi: r.filter((x) => x.status === 'PRESENTE' && x.presente !== true),
+        },
+      ]
+    : [
+        {
+          titolo: 'Sì',
+          tono: 'text-nvg',
+          icona: 'presente' as const,
+          nomi: r.filter((x) => x.status === 'PRESENTE'),
+        },
+        {
+          titolo: 'Forse',
+          tono: 'text-warn',
+          icona: 'forse' as const,
+          nomi: r.filter((x) => x.status === 'FORSE'),
+        },
+        {
+          titolo: 'No',
+          tono: 'text-danger',
+          icona: 'assente' as const,
+          nomi: r.filter((x) => x.status === 'ASSENTE'),
+        },
+      ];
+  return (
+    <BottoneModale
+      etichetta={appello ? 'Chi c’era' : 'Chi ha risposto'}
+      titolo={`${appello ? 'Chi c’era' : 'Chi ha risposto'} · ${e.titolo}`}
+      className="-m-1 rounded-md p-1 transition-colors hover:bg-surface2"
+      faccia={conti}
+    >
+      <div className="space-y-5">
+        {gruppi.map((g) => (
+          <section key={g.titolo}>
+            <p className={`mb-2 flex items-center gap-1.5 text-sm font-semibold ${g.tono}`}>
+              <Icona nome={g.icona} size={16} />
+              {g.titolo}
+              <span className="num font-normal text-muted">· {g.nomi.length}</span>
+            </p>
+            {g.nomi.length === 0 ? (
+              <p className="text-sm text-muted">Nessuno.</p>
+            ) : (
+              <ul className="flex flex-wrap gap-1.5">
+                {g.nomi.map((x) => (
+                  <li
+                    key={x.nome}
+                    className="rounded-full border border-line bg-surface2 px-2.5 py-1 text-sm"
+                  >
+                    {x.nome}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        ))}
+      </div>
+    </BottoneModale>
   );
 }
 
@@ -317,7 +426,7 @@ export function CardEvento({
       {elimina && <div className="absolute right-3 top-3 z-10">{elimina}</div>}
       <Link
         href={`/calendario/${e.id}`}
-        className="block flex-1 rounded-t-lg p-4 transition-colors hover:bg-surface2"
+        className="block flex-1 rounded-t-lg p-4 pb-3 transition-colors hover:bg-surface2"
       >
         <div className={`flex items-start justify-between gap-3 ${elimina ? 'pr-11' : ''}`}>
           <div className="min-w-0">
@@ -340,9 +449,7 @@ export function CardEvento({
             )}
             {e.pagaOrganizzatore && (
               <p className="mt-1">
-                <Badge tono="warn">
-                  A pagamento{e.costoInvito ? ` · ${e.costoInvito}` : ''}
-                </Badge>
+                <Badge tono="warn">A pagamento{e.costoInvito ? ` · ${e.costoInvito}` : ''}</Badge>
               </p>
             )}
             <p className="mt-1 text-xs text-muted num">{fmtDateTime(e.inizio)}</p>
@@ -367,13 +474,14 @@ export function CardEvento({
             </Badge>
           )}
         </div>
+      </Link>
 
-        {/* un invito di un'altra squadra non ha ancora presenze: al loro
-            posto, nel piede, la risposta da dare */}
-        {e.status !== 'INVITATA' && (
-        <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-line pt-3">
+      {/* un invito di un'altra squadra non ha ancora presenze: al loro
+          posto, nel piede, la risposta da dare */}
+      {e.status !== 'INVITATA' && (
+        <div className="mx-4 mb-4 flex flex-wrap items-center gap-3 border-t border-line pt-3">
           {/* dopo l'appello, chi c'è davvero al posto delle risposte */}
-          {appello ? <ContoAppello e={e} /> : <ContoAdesioni e={e} />}
+          <ChiHaRisposto e={e} appello={appello} />
           {terminata || segnato ? (
             // finita, o fatto l'appello: niente più pulsanti, la mia presenza
             // la dice un badge. Dopo l'appello vale quello che ha segnato,
@@ -389,18 +497,19 @@ export function CardEvento({
                 <Badge tono="neutro">Non hai risposto</Badge>
               )}
             </span>
-          ) : !e.adesioniAperte && (
-            <span className="ml-auto">
-              {e.mioStato ? (
-                <Badge tono={tonoRsvp[e.mioStato] ?? 'neutro'}>{umanizza(e.mioStato)}</Badge>
-              ) : (
-                <Badge tono="neutro">Da rispondere</Badge>
-              )}
-            </span>
+          ) : (
+            !e.adesioniAperte && (
+              <span className="ml-auto">
+                {e.mioStato ? (
+                  <Badge tono={tonoRsvp[e.mioStato] ?? 'neutro'}>{umanizza(e.mioStato)}</Badge>
+                ) : (
+                  <Badge tono="neutro">Da rispondere</Badge>
+                )}
+              </span>
+            )
           )}
         </div>
-        )}
-      </Link>
+      )}
 
       {/* Dove si va e quanto costa: sono cose da leggere, e stanno in una
           fascia loro. Il «Ci sei?» non c'è più — i tre pulsanti qui sotto la
@@ -473,8 +582,9 @@ export function CardEvento({
                 {e.appelloIl ? (
                   <>
                     <span className="text-nvg">
-                      Appello fatto · {e.presentiAppello ?? 0}{' '}
-                      {e.presentiAppello === 1 ? 'presente' : 'presenti'}
+                      Appello alle <span className="num">{fmtTime(e.appelloIl)}</span> ·{' '}
+                      {e.presentiAppello ?? 0} {e.presentiAppello === 1 ? 'presente' : 'presenti'}{' '}
+                      su {e.presenti} {e.presenti === 1 ? 'atteso' : 'attesi'}
                     </span>
                     <span className="block">È finita: chiudila, così passa fra le concluse.</span>
                   </>
@@ -559,10 +669,7 @@ export function RigaStorico({ e }: { e: EventoLista }) {
   return (
     <tr>
       <td>
-        <Link
-          href={`/calendario/${e.id}`}
-          className="font-medium hover:text-nvg"
-        >
+        <Link href={`/calendario/${e.id}`} className="font-medium hover:text-nvg">
           {e.titolo}
         </Link>
         <p className="text-[11px] font-semibold uppercase tracking-[0.06em]">
@@ -570,9 +677,7 @@ export function RigaStorico({ e }: { e: EventoLista }) {
         </p>
         {e.organizzatore && <BadgeOrganizzatore organizzatore={e.organizzatore} />}
         {e.motivoAnnullamento && (
-          <p className="mt-0.5 text-[11px] text-danger">
-            Annullata: {e.motivoAnnullamento}
-          </p>
+          <p className="mt-0.5 text-[11px] text-danger">Annullata: {e.motivoAnnullamento}</p>
         )}
       </td>
       <td className="whitespace-nowrap text-muted num">{fmtDateTime(e.inizio)}</td>
@@ -581,8 +686,11 @@ export function RigaStorico({ e }: { e: EventoLista }) {
         {e.appelloFatto ? (
           <span className="num">
             <span className="font-semibold text-nvg">{e.presenze}</span>
-            <span className="text-muted"> presenti</span>
-            {e.mancati > 0 && <span className="text-muted"> · {e.mancati} mancati</span>}
+            <span className="text-muted">
+              {' '}
+              {e.presenze === 1 ? 'presente' : 'presenti'} su {e.presenti}{' '}
+              {e.presenti === 1 ? 'atteso' : 'attesi'}
+            </span>
           </span>
         ) : (
           <span className="num text-muted">{e.presenti} adesioni · appello non fatto</span>
@@ -641,8 +749,11 @@ export function CardStorico({ e }: { e: EventoLista }) {
         {e.appelloFatto ? (
           <span className="num">
             <span className="font-semibold text-nvg">{e.presenze}</span>
-            <span className="text-muted"> presenti</span>
-            {e.mancati > 0 && <span className="text-muted"> · {e.mancati} mancati</span>}
+            <span className="text-muted">
+              {' '}
+              {e.presenze === 1 ? 'presente' : 'presenti'} su {e.presenti}{' '}
+              {e.presenti === 1 ? 'atteso' : 'attesi'}
+            </span>
           </span>
         ) : (
           <span className="num text-muted">{e.presenti} adesioni · appello non fatto</span>
@@ -672,7 +783,5 @@ const tinta = (colore?: string | null) =>
  */
 export function TipoColorato({ tipo, colore }: { tipo: string; colore?: string | null }) {
   const c = (colore && COLORI_TIPOLOGIA[colore]) || COLORI_TIPOLOGIA.grigio;
-  return (
-    <span className={`badge uppercase tracking-[0.06em] ${c?.bordo ?? ''}`}>{tipo}</span>
-  );
+  return <span className={`badge uppercase tracking-[0.06em] ${c?.bordo ?? ''}`}>{tipo}</span>;
 }

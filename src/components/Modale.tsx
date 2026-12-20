@@ -40,6 +40,7 @@ export function BottoneModale({
   larga = false,
   compatto = false,
   soloIcona = false,
+  faccia,
 }: {
   etichetta: string;
   icona?: NomeIcona;
@@ -62,6 +63,11 @@ export function BottoneModale({
    * sopra col mouse e per chi legge lo schermo con la voce.
    */
   soloIcona?: boolean;
+  /**
+   * Quello che si vede sul pulsante, quando non basta una scritta: i conteggi
+   * delle risposte nella card di un'attività. L'etichetta resta per la voce.
+   */
+  faccia?: ReactNode;
 }) {
   const [aperto, setAperto] = useState(false);
   return (
@@ -70,10 +76,10 @@ export function BottoneModale({
         type="button"
         onClick={() => setAperto(true)}
         className={className}
-        {...(compatto || soloIcona ? { 'aria-label': etichetta, title: etichetta } : {})}
+        {...(compatto || soloIcona || faccia ? { 'aria-label': etichetta, title: etichetta } : {})}
       >
-        {icona && <Icona nome={icona} size={15} />}
-        {soloIcona ? null : compatto ? (
+        {faccia ?? (icona && <Icona nome={icona} size={15} />)}
+        {faccia || soloIcona ? null : compatto ? (
           <span className="hidden sm:inline">{etichetta}</span>
         ) : (
           etichetta

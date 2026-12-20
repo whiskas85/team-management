@@ -5,6 +5,21 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.109.0 — 20 dicembre 2026
+
+### Nuovo
+
+- **Chi ha risposto, dalla card.** Toccando i conteggi nella card di
+  un'attività si apre una finestra semplice con i nick: prima dell'appello
+  Sì, Forse e No; dopo l'appello chi c'era e chi aveva detto sì ma non è
+  risultato presente. Il resto della card apre l'attività come prima.
+
+### Cambiato
+
+- **Dopo l'appello la card dice l'ora e il confronto.** «3 presenti su 6
+  attesi · appello alle 10:00»: quanti c'erano davvero a fronte di quanti
+  avevano detto sì. I «no» non si contano più lì.
+
 ## 3.108.1 — 20 dicembre 2026
 
 ### Corretto
