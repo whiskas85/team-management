@@ -3762,3 +3762,24 @@ model InvioSafeguarding {
 
   @@index([il])
 }
+
+/// Un effetto delle feste: per qualche secondo, a ogni apertura dell'app, la
+/// neve a Natale, i fuochi a Capodanno, le uova a Pasqua. Nel suo periodo
+/// può anche prendere il posto del logo nell'intestazione.
+model EffettoFesta {
+  id           String   @id @default(cuid())
+  nome         String
+  /// NEVE, FUOCHI, UOVA, CORIANDOLI, CUORI, ZUCCHE
+  tipo         String
+  /// Il periodo, compresi i due giorni. Con «ogni anno» conta solo giorno e mese.
+  dal          DateTime @db.Date
+  al           DateTime @db.Date
+  ogniAnno     Boolean  @default(true)
+  /// Quanti secondi dura, da 2 a 5.
+  durata       Int      @default(4)
+  attivo       Boolean  @default(false)
+  /// Il logo delle feste, al posto di quello della squadra nel periodo.
+  logoPath     String?
+  creatoIl     DateTime @default(now())
+  aggiornatoIl DateTime @updatedAt
+}

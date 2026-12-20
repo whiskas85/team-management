@@ -5,6 +5,27 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.111.0 — 20 dicembre 2026
+
+### Nuovo
+
+- **Effetti delle feste.** Nel periodo scelto, chi apre l'app vede per qualche
+  secondo (da 2 a 5) la festa: la neve che scende e si posa sul menu in fondo,
+  i fuochi d'artificio, le uova di Pasqua che cadono e rimbalzano, i
+  coriandoli, i cuori, le zucche. Una volta a ogni apertura: cambiando pagina
+  non riparte. La tela non prende i tocchi, e chi sul telefono ha chiesto meno
+  animazioni non la vede.
+- **La pagina «Effetti delle feste»** (menu di comando): ogni effetto ha nome,
+  tipo, primo e ultimo giorno, «ogni anno» (conta solo giorno e mese, anche a
+  cavallo dell'anno), durata, acceso o spento con un tocco, e «Prova» per
+  vederlo subito. Se due periodi si sovrappongono vale il più corto.
+- **Il logo delle feste.** Ogni effetto può avere il suo logo, che nel periodo
+  prende il posto di quello della squadra in cima all'app.
+- Già pronti: Natale (neve, dall'8 al 30 dicembre) e Capodanno (fuochi, dal 31
+  dicembre al 6 gennaio) accesi; Carnevale, San Valentino, Pasqua e Halloween
+  da accendere (Pasqua e Carnevale cambiano data: vanno sistemate ogni anno).
+- Permesso nuovo «Effetti delle feste», di fabbrica solo all'admin.
+
 ## 3.110.1 — 20 dicembre 2026
 
 ### Cambiato

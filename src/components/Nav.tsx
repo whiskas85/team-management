@@ -419,6 +419,7 @@ export function Nav({
         // una griglia fissa da cinque lascerebbe tre buchi e il pulsante del
         // menu a metà schermo
         style={{ gridTemplateColumns: `repeat(${rapide.length + 1}, minmax(0, 1fr))` }}
+        data-menu-basso
         className={`fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-surface/97 pb-[env(safe-area-inset-bottom)] backdrop-blur transition-transform duration-200 md:hidden ${
           nascoste ? 'translate-y-full' : 'translate-y-0'
         }`}

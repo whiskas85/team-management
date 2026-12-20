@@ -1,4 +1,6 @@
 import { puo, type ChiavePermesso } from '@/lib/permessi';
+import { effettoDiOggi, logoFesta } from '@/lib/feste';
+import { EffettoAllApertura } from '@/components/EffettiFesta';
 import { FasciaVediCome } from '@/components/VediCome';
 import { BadgeApp } from '@/components/BadgeApp';
 import { assicurazioniValide } from '@/lib/mie-assicurazioni';
@@ -856,6 +858,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     ['sistema.posta', { href: '/admin/posta', label: 'Posta', icona: 'email', gruppo: 'comando' }],
     // la chiave di Google per cercare i posti come su Maps (facoltativa)
     ['sistema.mappe', { href: '/admin/mappe', label: 'Mappe', icona: 'naviga', gruppo: 'comando' }],
+    // neve, fuochi, uova: qualche secondo di festa a ogni apertura
+    [
+      'squadra.feste',
+      { href: '/admin/feste', label: 'Effetti delle feste', icona: 'tutti', gruppo: 'comando' },
+    ],
     [
       'squadra.statistiche',
       { href: '/admin/statistiche', label: 'Statistiche', icona: 'grafici', gruppo: 'comando' },
@@ -931,6 +938,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const messiDaParte = new Set(preferiti);
   for (const v of voci) v.preferito = messiDaParte.has(v.href);
 
+  // la festa di oggi: l'effetto all'apertura e, se c'è, il logo delle feste
+  const festa = await effettoDiOggi();
+
   return (
     /* 100dvh e non 100vh: su iPhone il vh conta anche la parte coperta dalle
        barre del browser, così la pagina risulta più alta dello schermo e la
@@ -940,7 +950,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         notte={temaDiPagina.t.scuro}
         levetta={temaDiPagina.levetta}
         voci={voci}
-        marchio={await marchio()}
+        marchio={
+          festa?.logoPath ? { ...(await marchio()), logoUrl: logoFesta(festa) } : await marchio()
+        }
         preferiti={preferiti}
         utente={{
           id: utente.id,
@@ -960,6 +972,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         demo={inDemo ? { contatto: CONTATTO_SVILUPPATORE } : undefined}
       />
 
+      {/* la festa di oggi, se ce n'è una accesa: qualche secondo a ogni apertura */}
+      {festa && <EffettoAllApertura id={festa.id} tipo={festa.tipo} durata={festa.durata} />}
       <ContenitoreToast />
       <ContenitoreBenvenuto />
       {/* tiene il diario di bordo e raccoglie i guasti che nessuno vedrebbe */}

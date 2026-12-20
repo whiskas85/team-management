@@ -544,6 +544,12 @@ export const CATALOGO: Area[] = [
             preset: [A],
           },
           {
+            chiave: 'squadra.feste',
+            titolo: 'Effetti delle feste',
+            spiega: 'Neve, fuochi, uova: quali accendere, in che periodo, e il logo delle feste.',
+            preset: [A],
+          },
+          {
             chiave: 'squadra.statistiche',
             titolo: 'Statistiche: la scheda Cassa',
             spiega: 'Incassato, da incassare, noleggi e incassi per voce.',
