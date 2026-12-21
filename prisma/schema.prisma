@@ -2894,6 +2894,10 @@ model ModelloIscrizione {
   /// Il ringraziamento che si legge a iscrizione completata (Markdown, coi
   /// segnaposto). Vuoto: «Fatto: sei in squadra per il {anno}.»
   messaggioFine  String?
+  /// La causale del bonifico per le quote di questa iscrizione (coi
+  /// segnaposto: «Quota {anno} {nomeCompleto}»). Vale solo per queste quote:
+  /// accanto all'IBAN compare la causale da copiare. Vuota: nessuna.
+  causale        String?
   creatoIl     DateTime      @default(now())
   aggiornatoIl DateTime      @updatedAt
 

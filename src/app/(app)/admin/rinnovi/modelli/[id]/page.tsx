@@ -16,7 +16,7 @@ import { Invia } from '@/components/Bottone';
 import { AzioneBottone } from '@/components/AzioneBottone';
 import { ElencoOrdinabile } from '@/components/ElencoOrdinabile';
 import { STRUMENTI_EMAIL } from '@/components/EditoreMarkdown';
-import { EditoreConDati } from '@/components/EditoreConDati';
+import { CampoConDati, EditoreConDati } from '@/components/EditoreConDati';
 import { FormPasso } from '@/components/FormPasso';
 import {
   eliminaModello,
@@ -374,8 +374,8 @@ export default async function ModelloPage({ params }: { params: Promise<{ id: st
                 <FormAzione azione={salvaArticoliModello}>
                   <input type="hidden" name="modelloId" value={m.id} />
                   <p className="mb-3 text-sm text-muted">
-                    Spunta quello che chi si iscrive potrà ordinare. Non è obbligatorio per
-                    nessuno: chi non spunta niente non paga niente in più.
+                    Spunta quello che chi si iscrive potrà ordinare. Non è obbligatorio per nessuno:
+                    chi non spunta niente non paga niente in più.
                   </p>
                   <div className="space-y-4">
                     {[...new Set(vetrina.map((v) => v.annuncio.titolo))].map((art) => (
@@ -524,6 +524,22 @@ export default async function ModelloPage({ params }: { params: Promise<{ id: st
                 />
               </Campo>
             </div>
+          </div>
+
+          <div className="card space-y-3">
+            <p className="titolo-sezione">Causale del bonifico</p>
+            <p className="text-[11px] text-muted">
+              Vale solo per le quote di questa iscrizione: chi paga con bonifico la trova accanto
+              all’IBAN, già compilata, con «Copia causale». Con «Inserisci un dato» ci metti nome e
+              cognome, anno e gli altri dati di chi paga. Vuota: nessuna causale.
+            </p>
+            <CampoConDati
+              nome="causale"
+              valore={m.causale ?? ''}
+              segnaposti={SEGNAPOSTI}
+              maxLength={140}
+              segnaposto="Quota associativa {anno} {nomeCompleto}"
+            />
           </div>
 
           <div className="card space-y-3">

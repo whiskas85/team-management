@@ -173,6 +173,17 @@ export async function valoriSegnaposti(
 }
 
 /**
+ * La causale del bonifico: i segnaposto riempiti, quelli senza dato tolti
+ * (in una causale una riga da scrivere a mano non serve), spazi in ordine.
+ */
+export function compilaCausale(testo: string, valori: Record<string, string>) {
+  return testo
+    .replace(/\{([a-zA-Z]+)\}/g, (tutto, k: string) => (k in valori ? valori[k] : tutto))
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
  * Il testo coi segnaposto riempiti. Un dato che manca diventa una riga da
  * scrivere a mano, così il documento si legge lo stesso.
  */

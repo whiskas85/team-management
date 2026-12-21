@@ -2,8 +2,90 @@
 
 import { useRef, useState, type ReactNode } from 'react';
 import { EditoreMarkdown } from './EditoreMarkdown';
+import { TendinaCerca } from './TendinaCerca';
 
 type Segnaposto = { chiave: string; spiega: string };
+
+/**
+ * «+ Inserisci un dato»: la tendina con la ricerca dei segnaposto. Scelto un
+ * dato, torna vuota, pronta per il prossimo.
+ */
+export function ScegliDato({
+  segnaposti,
+  onScegli,
+}: {
+  segnaposti: readonly Segnaposto[];
+  onScegli: (chiave: string) => void;
+}) {
+  return (
+    <TendinaCerca
+      value=""
+      onChange={(v) => v && onScegli(v)}
+      opzioni={segnaposti.map((s) => ({
+        valore: s.chiave,
+        etichetta: s.spiega,
+        sotto: `{${s.chiave}}`,
+      }))}
+      segnaposto="+ Inserisci un dato…"
+      cerca="Cerca un dato…"
+      aria-label="Inserisci un dato"
+      className="w-auto"
+    />
+  );
+}
+
+/**
+ * Una casella di una riga (la causale di un bonifico) con «+ Inserisci un
+ * dato»: il segnaposto va dove sta il cursore.
+ */
+export function CampoConDati({
+  nome,
+  valore = '',
+  segnaposti,
+  segnaposto,
+  maxLength,
+}: {
+  nome: string;
+  valore?: string;
+  segnaposti: readonly Segnaposto[];
+  segnaposto?: string;
+  maxLength?: number;
+}) {
+  const [testo, setTesto] = useState(valore);
+  const casella = useRef<HTMLInputElement>(null);
+  const inserisci = (chiave: string) => {
+    const el = casella.current;
+    const s = `{${chiave}}`;
+    const da = el?.selectionStart ?? testo.length;
+    const a = el?.selectionEnd ?? da;
+    // fra due parole ci vuole lo spazio: chi sceglie un dato dopo l'altro
+    // non deve andare a metterlo a mano
+    const prima = da > 0 && !/\s$/.test(testo.slice(0, da)) ? ' ' : '';
+    const dopo = a < testo.length && !/^\s/.test(testo.slice(a)) ? ' ' : '';
+    const pezzo = prima + s + dopo;
+    setTesto(testo.slice(0, da) + pezzo + testo.slice(a));
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(da + pezzo.length, da + pezzo.length);
+    });
+  };
+  return (
+    <div className="space-y-1.5">
+      <div className="flex justify-end">
+        <ScegliDato segnaposti={segnaposti} onScegli={inserisci} />
+      </div>
+      <input
+        ref={casella}
+        name={nome}
+        value={testo}
+        onChange={(e) => setTesto(e.target.value)}
+        maxLength={maxLength}
+        className="input"
+        placeholder={segnaposto}
+      />
+    </div>
+  );
+}
 
 /**
  * L'editor Markdown con in più «+ Inserisci un dato»: mette il segnaposto
@@ -53,19 +135,7 @@ export function EditoreConDati({
   return (
     <div>
       <div className="mb-1.5 flex flex-wrap items-center justify-end gap-2">
-        <select
-          value=""
-          onChange={(e) => e.target.value && inserisci(e.target.value)}
-          className="input h-8 w-auto py-0 text-xs"
-          aria-label="Inserisci un dato"
-        >
-          <option value="">+ Inserisci un dato…</option>
-          {segnaposti.map((s) => (
-            <option key={s.chiave} value={s.chiave}>
-              {s.spiega} {`{${s.chiave}}`}
-            </option>
-          ))}
-        </select>
+        <ScegliDato segnaposti={segnaposti} onScegli={inserisci} />
         {azioni}
       </div>
       <EditoreMarkdown

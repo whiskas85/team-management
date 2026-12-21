@@ -27,6 +27,7 @@ export function Dichiara({
   nonServe,
   persone,
   inline = false,
+  causale = null,
 }: {
   pagamento: {
     id: string;
@@ -64,6 +65,8 @@ export function Dichiara({
    * (il «Paga» delle card dell'attività, con tutte le quote dell'attività).
    */
   inline?: boolean;
+  /** La causale del bonifico, solo per le quote che ne hanno una (il rinnovo). */
+  causale?: string | null;
 }) {
   // quota già versata: se non serve più si tiene come credito, oppure si
   // chiede indietro la parte pagata in contanti
@@ -164,19 +167,25 @@ export function Dichiara({
   // i metodi di sempre e la segnalazione: da soli, o come alternativa al credito
   const AltriMetodi = () => (
     <>
-        {!giaSegnalato && (
+      {!giaSegnalato && (
         <div>
           <p className="titolo-sezione">Come pagare</p>
           <p className="mb-2 mt-0.5 text-[11px] text-muted">
             Tocca il metodo con cui paghi: lo trovi già scelto qui sotto.
           </p>
-          <MetodiPagamento metodi={comePagare} campoMetodo={`metodo-${pagamento.id}`} />
+          <MetodiPagamento
+            metodi={comePagare}
+            campoMetodo={`metodo-${pagamento.id}`}
+            causale={causale}
+          />
         </div>
       )}
 
       <FormAzione azione={dichiaraPagamento} className="space-y-4 border-t border-line pt-4">
         <input type="hidden" name="id" value={pagamento.id} />
-        <p className="titolo-sezione">{giaSegnalato ? 'La tua segnalazione' : 'Hai pagato? Segnalalo'}</p>
+        <p className="titolo-sezione">
+          {giaSegnalato ? 'La tua segnalazione' : 'Hai pagato? Segnalalo'}
+        </p>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Campo label="Con quale metodo *">
@@ -226,8 +235,8 @@ export function Dichiara({
 
         <Invia icona="incassa">Segnala il pagamento</Invia>
         <p className="text-xs text-muted">
-          La quota risulterà saldata quando{' '}
-          {cassa ? `chi gestisce «${cassa}»` : 'la segreteria'} avrà verificato l’incasso.
+          La quota risulterà saldata quando {cassa ? `chi gestisce «${cassa}»` : 'la segreteria'}{' '}
+          avrà verificato l’incasso.
         </p>
       </FormAzione>
       {/* sbagliato tutto, non c'è niente da correggere: la segnalazione si
@@ -259,35 +268,35 @@ export function Dichiara({
    * premerlo per scoprire come si fa.
    */
   const corpo = (
-      <div className="space-y-5 text-left">
-        <div>
-          <p className="titolo-sezione">Da pagare</p>
-          <p className="num mt-1 text-2xl font-semibold text-ink">
-            {fmtEuro(Number(pagamento.importo) - Number(pagamento.pagato))}
+    <div className="space-y-5 text-left">
+      <div>
+        <p className="titolo-sezione">Da pagare</p>
+        <p className="num mt-1 text-2xl font-semibold text-ink">
+          {fmtEuro(Number(pagamento.importo) - Number(pagamento.pagato))}
+        </p>
+        {Number(pagamento.pagato) > 0 && (
+          <p className="text-xs text-muted">
+            su {fmtEuro(Number(pagamento.importo))}: {fmtEuro(Number(pagamento.pagato))} già versati
           </p>
-          {Number(pagamento.pagato) > 0 && (
-            <p className="text-xs text-muted">
-              su {fmtEuro(Number(pagamento.importo))}: {fmtEuro(Number(pagamento.pagato))} già versati
-            </p>
-          )}
-        </div>
-
-        {credito > 0 && !giaSegnalato ? (
-          <SceltaPagamento
-            paymentId={pagamento.id}
-            credito={credito}
-            daPagare={Number(pagamento.importo) - Number(pagamento.pagato)}
-          >
-            {metodi.length > 0 ? (
-              <AltriMetodi />
-            ) : (
-              <p className="text-sm text-muted">Il resto si salda con {cassa ?? 'la segreteria'}.</p>
-            )}
-          </SceltaPagamento>
-        ) : (
-          <AltriMetodi />
         )}
       </div>
+
+      {credito > 0 && !giaSegnalato ? (
+        <SceltaPagamento
+          paymentId={pagamento.id}
+          credito={credito}
+          daPagare={Number(pagamento.importo) - Number(pagamento.pagato)}
+        >
+          {metodi.length > 0 ? (
+            <AltriMetodi />
+          ) : (
+            <p className="text-sm text-muted">Il resto si salda con {cassa ?? 'la segreteria'}.</p>
+          )}
+        </SceltaPagamento>
+      ) : (
+        <AltriMetodi />
+      )}
+    </div>
   );
   if (inline) return corpo;
 

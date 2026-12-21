@@ -116,6 +116,7 @@ export async function salvaModello(_p: StatoForm, fd: FormData): Promise<StatoFo
     inoltroTesto: strOpt(fd, 'inoltroTesto'),
     ...(fd.has('messaggioFine') ? { messaggioFine: strOpt(fd, 'messaggioFine') } : {}),
     ...(fd.has('intestazione') ? { intestazione: strOpt(fd, 'intestazione') } : {}),
+    ...(fd.has('causale') ? { causale: strOpt(fd, 'causale') } : {}),
     ...(logo ?? {}),
   };
   const email = /^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/;
@@ -176,6 +177,7 @@ export async function duplicaModello(_p: StatoForm, fd: FormData): Promise<Stato
       logoPath,
       intestazione: m.intestazione,
       messaggioFine: m.messaggioFine,
+      causale: m.causale,
       passi: {
         create: m.passi.map((p, i) => ({
           ordine: p.ordine,
@@ -651,7 +653,9 @@ export async function salvaArticoliModello(_p: StatoForm, fd: FormData): Promise
   ]);
   revalidatePath(`/admin/rinnovi/modelli/${modelloId}`);
   return {
-    ok: ok.length ? `Proposti ${ok.length} articoli del merchandising.` : 'Nessun articolo proposto.',
+    ok: ok.length
+      ? `Proposti ${ok.length} articoli del merchandising.`
+      : 'Nessun articolo proposto.',
   };
 }
 

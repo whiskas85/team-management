@@ -40,8 +40,11 @@ export type MetodoDaMostrare = {
 export function MetodiPagamento({
   metodi,
   campoMetodo,
+  causale,
 }: {
   metodi: MetodoDaMostrare[];
+  /** La causale del bonifico di questa quota, se ne ha una: accanto all'IBAN. */
+  causale?: string | null;
   /** L'id del menu «Con quale metodo» del modulo da compilare, se c'è. */
   campoMetodo?: string;
 }) {
@@ -73,12 +76,12 @@ export function MetodiPagamento({
     menu.dispatchEvent(new Event('change', { bubbles: true }));
   };
 
-  const copia = async (id: string, iban: string) => {
+  const copia = async (id: string, testo: string, chiave = id) => {
     scegli(id);
     try {
-      await navigator.clipboard.writeText(iban);
-      setCopiato(id);
-      setTimeout(() => setCopiato((c) => (c === id ? null : c)), 2000);
+      await navigator.clipboard.writeText(testo);
+      setCopiato(chiave);
+      setTimeout(() => setCopiato((c) => (c === chiave ? null : c)), 2000);
     } catch {
       /* il browser non lascia copiare: l'IBAN resta scritto, si seleziona a mano */
     }
@@ -124,6 +127,11 @@ export function MetodiPagamento({
                 {m.istruzioni}
               </p>
             )}
+            {m.iban && causale && (
+              <p className="mt-1 break-words text-xs text-ink [overflow-wrap:anywhere]">
+                <span className="text-muted">Causale:</span> {causale}
+              </p>
+            )}
           </div>
           {(m.link || m.iban) && (
             <div className="mt-2.5 flex flex-wrap gap-2 sm:mt-0 sm:shrink-0 sm:flex-col sm:items-stretch">
@@ -146,6 +154,15 @@ export function MetodiPagamento({
                   className="btn-ghost btn-sm flex-1 justify-center sm:flex-none"
                 >
                   {copiato === m.id ? 'IBAN copiato' : 'Copia IBAN'}
+                </button>
+              )}
+              {m.iban && causale && (
+                <button
+                  type="button"
+                  onClick={() => copia(m.id, causale, `${m.id}:causale`)}
+                  className="btn-ghost btn-sm flex-1 justify-center sm:flex-none"
+                >
+                  {copiato === `${m.id}:causale` ? 'Causale copiata' : 'Copia causale'}
                 </button>
               )}
             </div>

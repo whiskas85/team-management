@@ -3,6 +3,7 @@ import { quotaDaMostrare, vistaArchivio } from '@/lib/archivio';
 import { SceltaArchivio } from '@/components/SceltaArchivio';
 import Link from 'next/link';
 import { Dichiara } from '@/components/PagaQuota';
+import { SELEZIONE_SEGNAPOSTI, compilaCausale, valoriSegnaposti } from '@/lib/rinnovi';
 import { requireUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { tonoPagamento } from '@/lib/domain';
@@ -49,7 +50,13 @@ export default async function MieiPagamentiPage({
         },
         rimborso: { select: { id: true, status: true } },
         // la stagione della quota d'iscrizione, per l'archivio
-        pratica: { select: { stagioneId: true } },
+        pratica: {
+          select: {
+            stagioneId: true,
+            stagione: { select: { nome: true } },
+            modello: { select: { causale: true } },
+          },
+        },
         crediti: { select: { importo: true } },
       },
     }),
@@ -83,11 +90,18 @@ export default async function MieiPagamentiPage({
 
   // Dove si può versare a credito: le casse con almeno un metodo usabile da
   // soli, il club per primo. Ognuna col suo modulo e i suoi metodi.
-  const nomeCassa = (id: string | null) => (id ? (casse.find((c) => c.id === id)?.nome ?? 'Cassa') : 'Il club');
+  const nomeCassa = (id: string | null) =>
+    id ? (casse.find((c) => c.id === id)?.nome ?? 'Cassa') : 'Il club';
   const casseVersamento = [...new Set(metodi.map((m) => m.cassaId))]
     .filter((id) => id === null || casse.some((c) => c.id === id))
-    .sort((a, b) => (a === null ? -1 : b === null ? 1 : nomeCassa(a).localeCompare(nomeCassa(b), 'it')))
-    .map((cassaId) => ({ cassaId, nome: nomeCassa(cassaId), metodi: metodi.filter((m) => m.cassaId === cassaId) }));
+    .sort((a, b) =>
+      a === null ? -1 : b === null ? 1 : nomeCassa(a).localeCompare(nomeCassa(b), 'it'),
+    )
+    .map((cassaId) => ({
+      cassaId,
+      nome: nomeCassa(cassaId),
+      metodi: metodi.filter((m) => m.cassaId === cassaId),
+    }));
 
   // il credito, cassa per cassa: soldi versati e non ancora usati
   const perCassa = new Map<string, { cassaId: string | null; nome: string; credito: number }>();
@@ -103,6 +117,18 @@ export default async function MieiPagamentiPage({
   }
   const crediti = [...perCassa.values()].filter((c) => c.credito > 0.001);
   const credito = crediti.reduce((t, c) => t + c.credito, 0);
+  // la causale del bonifico: solo le quote di un'iscrizione il cui modello ne
+  // ha una, compilata coi dati di chi paga e l'anno della sua stagione
+  const causali = new Map<string, string>();
+  const conCausale = pagamenti.filter((p) => p.pratica?.modello.causale?.trim());
+  if (conCausale.length > 0) {
+    const io = await prisma.user.findUnique({ where: { id: me.id }, select: SELEZIONE_SEGNAPOSTI });
+    if (io)
+      for (const p of conCausale) {
+        const valori = await valoriSegnaposti(io, p.pratica!.stagione.nome);
+        causali.set(p.id, compilaCausale(p.pratica!.modello.causale!, valori));
+      }
+  }
   // a chi si può passare il proprio credito: Pippo non viene e lo lascia a Pluto
   const altri: PersonaScelta[] = (
     await prisma.user.findMany({
@@ -200,8 +226,8 @@ export default async function MieiPagamentiPage({
               <div className="space-y-4 text-left">
                 <p className="text-sm text-muted">
                   Paghi in anticipo in una cassa: i soldi restano tuoi come credito e li usi quando
-                  paghi le prossime quote di quella cassa. Diventano credito quando chi la tiene
-                  ha verificato che sono arrivati.
+                  paghi le prossime quote di quella cassa. Diventano credito quando chi la tiene ha
+                  verificato che sono arrivati.
                 </p>
                 <SceltaCassa
                   casse={casseVersamento.map((c) => {
@@ -248,7 +274,13 @@ export default async function MieiPagamentiPage({
                                 />
                               </Campo>
                               <Campo label="Con quale metodo *">
-                                <select id={campo} name="metodoId" required className="input" defaultValue="">
+                                <select
+                                  id={campo}
+                                  name="metodoId"
+                                  required
+                                  className="input"
+                                  defaultValue=""
+                                >
                                   <option value="">— seleziona —</option>
                                   {c.metodi.map((m) => (
                                     <option key={m.id} value={m.id}>
@@ -288,8 +320,8 @@ export default async function MieiPagamentiPage({
             </BottoneModale>
           )}
         </div>
-          {crediti.length > 0 ? (
-            <>
+        {crediti.length > 0 ? (
+          <>
             <p className="text-sm">
               {crediti.map((c, i) => (
                 <span key={c.nome}>
@@ -302,93 +334,96 @@ export default async function MieiPagamentiPage({
                 Quando paghi una quota di quella cassa te lo proponiamo per primo: basta un tocco.
               </span>
             </p>
-              <div className="mt-2">
-                <BottoneModale
-                  etichetta="Passalo a un altro"
-                  icona="invita"
-                  titolo="Passa il tuo credito"
+            <div className="mt-2">
+              <BottoneModale
+                etichetta="Passalo a un altro"
+                icona="invita"
+                titolo="Passa il tuo credito"
+                className="btn-ghost btn-sm"
+              >
+                <FormAzione azione={cediCredito}>
+                  <p className="text-sm text-muted">
+                    Il credito passa a un’altra persona, nella stessa cassa: lo userà lei per le sue
+                    quote. Riceve un avviso.
+                  </p>
+                  <SceltaCassa
+                    etichetta="Da quale cassa"
+                    casse={crediti.map((c) => ({
+                      id: c.cassaId ?? '',
+                      nome: `${c.nome} · ${fmtEuro(c.credito)}`,
+                      contenuto: (
+                        <div className="space-y-4">
+                          <input type="hidden" name="cassaId" value={c.cassaId ?? ''} />
+                          <Campo label="Quanto (€)">
+                            <input
+                              name="importo"
+                              type="number"
+                              step="0.01"
+                              min="0.01"
+                              max={c.credito}
+                              defaultValue={Math.round(c.credito * 100) / 100}
+                              className="input"
+                            />
+                          </Campo>
+                        </div>
+                      ),
+                    }))}
+                  />
+                  <Campo label="A chi *">
+                    <ScegliPersona persone={altri} />
+                  </Campo>
+                  <Invia icona="invita">Passa il credito</Invia>
+                </FormAzione>
+              </BottoneModale>
+            </div>
+          </>
+        ) : (
+          <p className="text-sm text-muted">
+            {movimentiCredito.length > 0
+              ? 'Il credito che avevi versato è stato tutto usato.'
+              : 'Non hai credito. Puoi versare in anticipo in una cassa: i soldi restano tuoi e pagano le prossime quote.'}
+          </p>
+        )}
+        {versamentiInAttesa.length > 0 && (
+          <ul className="mt-3 space-y-2">
+            {versamentiInAttesa.map((v) => (
+              <li
+                key={v.id}
+                className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-info/40 bg-info/10 px-3 py-2 text-sm"
+              >
+                <span className="num font-semibold text-ink">{fmtEuro(Number(v.importo))}</span>
+                <span className="min-w-0 flex-1 text-xs text-muted">
+                  con {v.metodo.nome} il {fmtDate(v.quando)} · {v.cassa?.nome ?? 'il club'} ·{' '}
+                  <span className="text-info">in attesa di conferma</span>
+                  {v.allegatoPath && (
+                    <>
+                      {' · '}
+                      <a
+                        href={linkVedi(
+                          `/api/credito/versamenti/${v.id}/allegato`,
+                          v.allegatoTitolo ?? 'Ricevuta',
+                        )}
+                        className="text-nvg hover:underline"
+                      >
+                        {v.allegatoTitolo ?? 'allegato'}
+                      </a>
+                    </>
+                  )}
+                </span>
+                <AzioneBottone
+                  azione={annullaVersamentoCredito}
+                  valori={{ id: v.id }}
+                  icona="annulla"
                   className="btn-ghost btn-sm"
+                  conferma="Ritirare la segnalazione di questo versamento?"
                 >
-                  <FormAzione azione={cediCredito}>
-                    <p className="text-sm text-muted">
-                      Il credito passa a un’altra persona, nella stessa cassa: lo userà lei per le
-                      sue quote. Riceve un avviso.
-                    </p>
-                    <SceltaCassa
-                      etichetta="Da quale cassa"
-                      casse={crediti.map((c) => ({
-                        id: c.cassaId ?? '',
-                        nome: `${c.nome} · ${fmtEuro(c.credito)}`,
-                        contenuto: (
-                          <div className="space-y-4">
-                            <input type="hidden" name="cassaId" value={c.cassaId ?? ''} />
-                            <Campo label="Quanto (€)">
-                              <input
-                                name="importo"
-                                type="number"
-                                step="0.01"
-                                min="0.01"
-                                max={c.credito}
-                                defaultValue={Math.round(c.credito * 100) / 100}
-                                className="input"
-                              />
-                            </Campo>
-                          </div>
-                        ),
-                      }))}
-                    />
-                    <Campo label="A chi *">
-                      <ScegliPersona persone={altri} />
-                    </Campo>
-                    <Invia icona="invita">Passa il credito</Invia>
-                  </FormAzione>
-                </BottoneModale>
-              </div>
-            </>
-          ) : (
-            <p className="text-sm text-muted">
-              {movimentiCredito.length > 0
-                ? 'Il credito che avevi versato è stato tutto usato.'
-                : 'Non hai credito. Puoi versare in anticipo in una cassa: i soldi restano tuoi e pagano le prossime quote.'}
-            </p>
-          )}
-          {versamentiInAttesa.length > 0 && (
-            <ul className="mt-3 space-y-2">
-              {versamentiInAttesa.map((v) => (
-                <li
-                  key={v.id}
-                  className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-info/40 bg-info/10 px-3 py-2 text-sm"
-                >
-                  <span className="num font-semibold text-ink">{fmtEuro(Number(v.importo))}</span>
-                  <span className="min-w-0 flex-1 text-xs text-muted">
-                    con {v.metodo.nome} il {fmtDate(v.quando)} · {v.cassa?.nome ?? 'il club'} ·{' '}
-                    <span className="text-info">in attesa di conferma</span>
-                    {v.allegatoPath && (
-                      <>
-                        {' · '}
-                        <a
-                          href={linkVedi(`/api/credito/versamenti/${v.id}/allegato`, v.allegatoTitolo ?? 'Ricevuta')}
-                          className="text-nvg hover:underline"
-                        >
-                          {v.allegatoTitolo ?? 'allegato'}
-                        </a>
-                      </>
-                    )}
-                  </span>
-                  <AzioneBottone
-                    azione={annullaVersamentoCredito}
-                    valori={{ id: v.id }}
-                    icona="annulla"
-                    className="btn-ghost btn-sm"
-                    conferma="Ritirare la segnalazione di questo versamento?"
-                  >
-                    Ritira
-                  </AzioneBottone>
-                </li>
-              ))}
-            </ul>
-          )}
-          {movimentiCredito.length > 0 && (
+                  Ritira
+                </AzioneBottone>
+              </li>
+            ))}
+          </ul>
+        )}
+        {movimentiCredito.length > 0 && (
           <ul className="mt-3 divide-y divide-line border-t border-line text-sm">
             {movimentiCredito.slice(0, 12).map((m) => (
               <li
@@ -403,13 +438,13 @@ export default async function MieiPagamentiPage({
                     ? 'Versamento'
                     : m.tipo === 'DA_QUOTA'
                       ? `Tenuto come credito da «${m.descrizione}»`
-                    : m.tipo === 'USO'
-                      ? `Usato per «${m.descrizione}»`
-                      : m.tipo === 'RIPRESO'
-                        ? `Tornato da «${m.descrizione}»`
-                        : m.tipo === 'CEDUTO'
-                          ? m.descrizione
-                          : 'Restituito'}
+                      : m.tipo === 'USO'
+                        ? `Usato per «${m.descrizione}»`
+                        : m.tipo === 'RIPRESO'
+                          ? `Tornato da «${m.descrizione}»`
+                          : m.tipo === 'CEDUTO'
+                            ? m.descrizione
+                            : 'Restituito'}
                   {m.cassa && <span className="text-xs text-muted"> · {m.cassa.nome}</span>}
                   {creditoArrivato(m) && (
                     <>
@@ -427,7 +462,7 @@ export default async function MieiPagamentiPage({
               </li>
             ))}
           </ul>
-          )}
+        )}
       </div>
 
       {aperti.some((p) => p.eventId) && (
@@ -460,9 +495,7 @@ export default async function MieiPagamentiPage({
                   </p>
                   <h3 className="mt-1 break-words font-medium">{p.descrizione}</h3>
                   {/* non tutto si paga al club: il corso si paga a chi lo tiene */}
-                  {p.cassa && (
-                    <p className="text-xs text-nvg/80">da pagare a {p.cassa.nome}</p>
-                  )}
+                  {p.cassa && <p className="text-xs text-nvg/80">da pagare a {p.cassa.nome}</p>}
                   {/* una quota sola, composta da più voci: qui c'è lo spaccato */}
                   {p.note && <p className="text-xs text-muted">{p.note}</p>}
                   {p.event && (
@@ -493,6 +526,7 @@ export default async function MieiPagamentiPage({
                   credito={creditoPer(p)}
                   nonServe={nonServe(p)}
                   persone={altri}
+                  causale={causali.get(p.id) ?? null}
                 />
               </div>
             </div>
@@ -555,13 +589,14 @@ export default async function MieiPagamentiPage({
                     </td>
                     <td className="whitespace-nowrap text-right">
                       <Dichiara
-                  pagamento={p}
-                  metodi={metodi.filter((m) => m.cassaId === p.cassaId)}
-                  cassa={p.cassa?.nome ?? null}
-                  credito={creditoPer(p)}
-                  nonServe={nonServe(p)}
-                  persone={altri}
-                />
+                        pagamento={p}
+                        metodi={metodi.filter((m) => m.cassaId === p.cassaId)}
+                        cassa={p.cassa?.nome ?? null}
+                        credito={creditoPer(p)}
+                        nonServe={nonServe(p)}
+                        persone={altri}
+                        causale={causali.get(p.id) ?? null}
+                      />
                     </td>
                   </tr>
                 ))}
@@ -584,7 +619,10 @@ function StatoQuota({
 }: {
   pagamento: { status: string; dichiaratoIl: Date | null; pagatoIl: Date | null };
 }) {
-  if ((pagamento.status === 'DA_PAGARE' || pagamento.status === 'PARZIALE') && pagamento.dichiaratoIl) {
+  if (
+    (pagamento.status === 'DA_PAGARE' || pagamento.status === 'PARZIALE') &&
+    pagamento.dichiaratoIl
+  ) {
     return (
       <span className="text-right">
         <Badge tono="info">In verifica</Badge>
@@ -597,9 +635,7 @@ function StatoQuota({
 
   return (
     <span className="text-right">
-      <Badge tono={tonoPagamento[pagamento.status] ?? 'neutro'}>
-        {umanizza(pagamento.status)}
-      </Badge>
+      <Badge tono={tonoPagamento[pagamento.status] ?? 'neutro'}>{umanizza(pagamento.status)}</Badge>
       {pagamento.pagatoIl && (
         <span className="num mt-0.5 block text-[11px] text-muted">
           il {fmtDate(pagamento.pagatoIl)}

@@ -5,6 +5,18 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.121.0 — 21 dicembre 2026
+
+### Nuovo
+
+- **La causale del bonifico del rinnovo.** Nel modello d'iscrizione c'è
+  «Causale del bonifico», coi dati di chi paga (es. «Quota associativa
+  {anno} {nomeCompleto}»). Vale solo per le quote di quel rinnovo: chi paga con
+  bonifico la trova accanto all'IBAN già compilata col suo nome e l'anno, con
+  «Copia causale». Le altre quote restano come sono.
+- **«Inserisci un dato» si cerca.** Nei modelli dei rinnovi la tendina dei dati
+  ha la ricerca in cima: si scrive «cogn» e compare Cognome.
+
 ## 3.120.0 — 21 dicembre 2026
 
 ### Nuovo
