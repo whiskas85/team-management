@@ -606,10 +606,11 @@ export default async function ModelloPage({ params }: { params: Promise<{ id: st
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-end gap-3">
             <AzioneBottone
               azione={eliminaModello}
               valori={{ id: m.id }}
+              nelModulo
               conferma={
                 m._count.pratiche > 0
                   ? 'Ha già delle pratiche: lo disattivo invece di cancellarlo. Procedo?'

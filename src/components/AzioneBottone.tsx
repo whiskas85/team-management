@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useEffect, type ReactNode } from 'react';
+import { startTransition, useActionState, useEffect, type ReactNode } from 'react';
 import { useFormStatus } from 'react-dom';
 import { Icona, type NomeIcona } from './Icona';
 import { mostraToast } from './Toast';
@@ -24,6 +24,7 @@ export function AzioneBottone({
   conferma,
   disabilitato = false,
   attesa,
+  nelModulo = false,
 }: {
   azione: Azione;
   valori: Record<string, string>;
@@ -34,8 +35,15 @@ export function AzioneBottone({
   conferma?: string;
   disabilitato?: boolean;
   attesa?: string;
+  /**
+   * Il pulsante sta dentro un altro modulo (es. «Cancella» accanto a «Salva»):
+   * un `<form>` dentro un `<form>` non è HTML valido e rompe l'idratazione.
+   * Così diventa un semplice pulsante che manda solo i suoi `valori`, senza
+   * inviare né azzerare il modulo che lo contiene.
+   */
+  nelModulo?: boolean;
 }) {
-  const [stato, action] = useActionState(azione, {} as StatoForm);
+  const [stato, action, inCorso] = useActionState(azione, {} as StatoForm);
 
   // L'esito non si scrive dentro la riga: il testo la allargherebbe, e per far
   // posto si accorcerebbe il nome della persona. Va nella pila di avvisi in
@@ -44,6 +52,25 @@ export function AzioneBottone({
     if (stato.errore) mostraToast(stato.errore, 'errore');
     else if (stato.ok) mostraToast(stato.ok, 'ok');
   }, [stato]);
+
+  if (nelModulo) {
+    return (
+      <button
+        type="button"
+        disabled={disabilitato || inCorso}
+        className={className}
+        onClick={() => {
+          if (conferma && !window.confirm(conferma)) return;
+          const dati = new FormData();
+          for (const [nome, valore] of Object.entries(valori)) dati.set(nome, valore);
+          startTransition(() => action(dati));
+        }}
+      >
+        {icona && <Icona nome={icona} size={15} />}
+        {inCorso && attesa ? attesa : children}
+      </button>
+    );
+  }
 
   return (
     <form action={action} className="contents">
@@ -59,7 +86,6 @@ export function AzioneBottone({
       >
         {children}
       </Bottone>
-
     </form>
   );
 }
