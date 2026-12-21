@@ -5,6 +5,13 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.122.2 — 21 dicembre 2026
+
+### Corretto
+
+- Il contorno dei badge dei dati sta attorno alla sola parola, centrato, con
+  lo stesso margine sopra, sotto e ai lati.
+
 ## 3.122.1 — 21 dicembre 2026
 
 ### Corretto

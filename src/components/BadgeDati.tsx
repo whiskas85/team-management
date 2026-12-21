@@ -129,14 +129,24 @@ export function BadgeDati({
     pezzi.push(
       <span
         key={i}
-        className={`rounded ${noto ? 'text-nvg' : 'text-danger'}`}
-        // solo il contorno: un'ombra di un pixel non sposta le lettere come un bordo
-        style={{ boxShadow: `inset 0 0 0 1px rgb(var(--c-${noto ? 'nvg' : 'danger'}) / .7)` }}
+        className={noto ? 'text-nvg' : 'text-danger'}
         title={noto ? undefined : 'Questo dato l’app non lo conosce'}
       >
-        {/* le graffe restano, invisibili: fanno da margine al badge */}
+        {/* le graffe restano, invisibili: tengono il posto e le lettere attorno
+            non si spostano */}
         <span className="text-transparent">{'{'}</span>
-        {m[1]}
+        <span className="relative">
+          {m[1]}
+          {/* il contorno attorno alla sola parola, con lo stesso margine sopra,
+              sotto e ai lati: disegnato sopra, non sposta niente */}
+          <span
+            className="absolute rounded-[0.3em] border"
+            style={{
+              inset: '-0.12em -0.28em',
+              borderColor: `rgb(var(--c-${noto ? 'nvg' : 'danger'}) / .75)`,
+            }}
+          />
+        </span>
         <span className="text-transparent">{'}'}</span>
       </span>,
     );
