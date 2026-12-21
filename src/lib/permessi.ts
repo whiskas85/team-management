@@ -501,6 +501,24 @@ export const CATALOGO: Area[] = [
         ],
       },
       {
+        chiave: 'comunicazione.biglietti',
+        titolo: 'Biglietti di auguri',
+        azioni: [
+          {
+            chiave: 'biglietti.usa',
+            titolo: 'Personalizzare e scaricare i biglietti di auguri',
+            spiega: 'Scegliere un biglietto, cambiarne la dedica e scaricarlo o condividerlo.',
+            preset: [A, AM, SE, TL, MO, AT],
+          },
+          {
+            chiave: 'biglietti.gestisci',
+            titolo: 'Creare i biglietti di auguri',
+            spiega: 'Caricare gli sfondi, mettere i testi, provarli, accenderli e spegnerli.',
+            preset: [A, AM, SE],
+          },
+        ],
+      },
+      {
         chiave: 'comunicazione.mercatino',
         titolo: 'Mercatino',
         azioni: [

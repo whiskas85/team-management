@@ -578,6 +578,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (vedeAttivitaSquadra(utente.stato)) {
     voci.push({ href: '/statuto', label: 'Statuto', icona: 'bozza', gruppo: 'regolamenti' });
   }
+  // i biglietti di auguri da personalizzare e mandare
+  if (puo(utente, 'biglietti.usa') || puo(utente, 'biglietti.gestisci')) {
+    voci.push({
+      href: '/biglietti',
+      label: 'Biglietti di auguri',
+      icona: 'invita',
+      gruppo: 'principale',
+    });
+  }
+
   // il modello contro abusi e discriminazioni e il Responsabile: la legge
   // chiede che li conosca ogni tesserato, quindi li vede chiunque entri
   voci.push({

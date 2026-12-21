@@ -52,8 +52,8 @@ export default async function FestePage() {
       />
 
       <div className="card">
-        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
             <p className="titolo-sezione">Gli effetti</p>
             <p className="mt-1 text-xs text-muted">
               {effetti.length === 0

@@ -3783,3 +3783,20 @@ model EffettoFesta {
   creatoIl     DateTime @default(now())
   aggiornatoIl DateTime @updatedAt
 }
+
+/// Un biglietto di auguri: un modello SVG con dei segnaposto ({{nome}},
+/// {{dedica=Buone feste}}). Chi gestisce lo carica; ogni operatore compila i
+/// campi e lo scarica in JPEG da condividere. Senza campi è «generico».
+model BigliettoAuguri {
+  id           String   @id @default(cuid())
+  nome         String
+  /// Il file SVG caricato.
+  modelloPath  String
+  larghezza    Int
+  altezza      Int
+  /// I campi da compilare, letti dai segnaposto del modello.
+  campi        Json     @default("[]")
+  attivo       Boolean  @default(false)
+  creatoIl     DateTime @default(now())
+  aggiornatoIl DateTime @updatedAt
+}

@@ -29,6 +29,7 @@ import { aggiungiTesti } from '@/actions/messaggi';
 import { pubblicaMessaggio, salvaMessaggio } from '@/actions/bacheche';
 import { etichettaPubblico, filtroBacheche, scriveInBacheca, vedeBacheca } from '../bacheche';
 import { salvaEffetto } from '@/actions/feste';
+import { registraBiglietto } from '../biglietti-server';
 import { TIPI_EFFETTO, giornoIso, nelPeriodo, type TipoEffetto } from '../feste';
 
 /**
@@ -1752,6 +1753,33 @@ const logoFestaMcp: Strumento = {
   },
 };
 
+const caricaBiglietto: Strumento = {
+  nome: 'carica_biglietto',
+  descrizione:
+    'Carica un biglietto di auguri da un modello SVG (il testo del file). I segnaposto fra doppie graffe diventano i campi da compilare: {{nome}}, {{dedica=testo proposto}}, {{a_chi:Etichetta=testo proposto}}; {{logo}}, {{squadra}} e {{anno}} li riempie l’app. Caratteri: "Great Vibes", "Cinzel", "Montserrat". Niente script, foreignObject, attributi on… o collegamenti esterni. Nasce spento, a meno di accendi=true.',
+  permesso: (me) => puo(me, 'biglietti.gestisci'),
+  scrive: true,
+  parametri: {
+    type: 'object',
+    properties: {
+      nome: { type: 'string', description: 'Il nome del biglietto, es. «Natale 2026».' },
+      svg: { type: 'string', description: 'Il testo completo del file SVG.' },
+      accendi: { type: 'boolean', description: 'Vero per renderlo subito visibile a tutti.' },
+    },
+    required: ['nome', 'svg'],
+  },
+  async esegui(_me, arg) {
+    const svg = typeof arg.svg === 'string' ? arg.svg : '';
+    const b = await registraBiglietto(testo(arg, 'nome'), svg, arg.accendi === true);
+    const campi = (b.campi as { etichetta: string }[]).map((c) => c.etichetta);
+    return {
+      fatto: `Biglietto «${b.nome}» caricato${b.attivo ? ' e acceso' : ', spento'}.`,
+      misure: `${b.larghezza}×${b.altezza}`,
+      campi: campi.length ? campi : 'nessuno: è generico',
+    };
+  },
+};
+
 export const STRUMENTI: Strumento[] = [
   chiSono,
   attivitaInProgramma,
@@ -1784,6 +1812,7 @@ export const STRUMENTI: Strumento[] = [
   rilasciaInBacheca,
   effettiFeste,
   logoFestaMcp,
+  caricaBiglietto,
 ];
 
 /**

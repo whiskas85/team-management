@@ -1,0 +1,8 @@
+Caratteri usati dai biglietti di auguri, tutti con licenza SIL Open Font License 1.1
+(liberi da usare, incorporare e ridistribuire):
+
+- Great Vibes — Rob Leuschke (TypeSETit)
+- Cinzel — Natanael Gama
+- Montserrat — Julieta Ulanovsky e collaboratori
+
+Testo della licenza: https://openfontlicense.org

@@ -5,6 +5,29 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.117.0 — 21 dicembre 2026
+
+### Nuovo
+
+- **Biglietti di auguri.** Una pagina nuova, per tutti: si sceglie un
+  biglietto, si compilano i suoi campi («Buone feste Vittorio») guardando
+  l'anteprima, e lo si scarica in JPEG o, dal telefono, lo si condivide dritto
+  su WhatsApp o Instagram. I testi troppo lunghi si rimpiccioliscono da soli.
+- **I modelli sono file SVG con dei segnaposto.** `{{nome}}` diventa il campo
+  «Nome», `{{dedica=Buone feste}}` un campo col testo già proposto,
+  `{{a_chi:A chi è dedicato}}` un campo con l'etichetta scelta; `{{logo}}`,
+  `{{squadra}}` e `{{anno}}` li riempie l'app. Senza segnaposto il biglietto è
+  «generico» e si scarica così com'è. L'app legge i campi al caricamento.
+- **Il prompt per l'intelligenza artificiale.** Nella finestra di caricamento
+  c'è il testo da copiare in qualsiasi IA (Claude, ChatGPT, Gemini…) perché
+  prepari un modello esattamente nel formato giusto.
+- Chi gestisce i biglietti (permesso nuovo «Creare i biglietti di auguri»:
+  amministrazione e segreteria) li carica, li prova, li accende e li spegne;
+  un modello con script, gestori di eventi o collegamenti esterni viene
+  rifiutato al caricamento.
+- Nel collegamento MCP lo strumento `carica_biglietto`, per caricare un
+  modello dall'assistente.
+
 ## 3.116.0 — 21 dicembre 2026
 
 ### Nuovo
