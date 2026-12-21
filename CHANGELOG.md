@@ -5,6 +5,18 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.115.1 — 21 dicembre 2026
+
+### Corretto
+
+- **Reimpostare la password non sforma più la pagina della persona.** Sul
+  telefono, dopo «Genera una nuova password», il riquadro con utente, link e
+  password allargava la pagina (da 390 a quasi 700 pixel) e tutto scivolava
+  di lato: il link lungo non andava a capo e la colonna si allargava per
+  contenerlo. Ora il riquadro sta nella larghezza dello schermo; il link si
+  accorcia coi puntini (il pulsante «copia» lo copia intero), mentre utente e
+  password si leggono sempre interi, per poterli dettare.
+
 ## 3.115.0 — 20 dicembre 2026
 
 ### Nuovo

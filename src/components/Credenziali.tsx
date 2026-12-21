@@ -89,12 +89,26 @@ export function Credenziali({
     }
   };
 
-  const Riga = ({ etichetta, valore }: { etichetta: string; valore: string }) => (
+  const Riga = ({
+    etichetta,
+    valore,
+    tronca = false,
+  }: {
+    etichetta: string;
+    valore: string;
+    /** Solo il link si accorcia coi puntini: utente e password si leggono interi. */
+    tronca?: boolean;
+  }) => (
     <div className="flex items-center gap-2">
-      <span className="w-20 shrink-0 text-[11px] uppercase tracking-[0.06em] text-muted">
+      <span className="w-16 shrink-0 text-[11px] uppercase tracking-[0.06em] text-muted">
         {etichetta}
       </span>
-      <code className="num min-w-0 flex-1 select-all truncate rounded bg-surface2 px-2 py-1 text-sm text-ink">
+      {/* w-0 e flex-1: prende lo spazio che c'è e non uno di più. Con il solo
+          min-w-0 il link lungo allargava lo stesso la colonna che lo contiene,
+          e sul telefono la pagina usciva di lato */}
+      <code
+        className={`num w-0 min-w-0 flex-1 select-all ${tronca ? 'truncate' : 'break-all'} rounded bg-surface2 px-2 py-1 text-sm text-ink`}
+      >
         {valore}
       </code>
       <button
@@ -109,7 +123,7 @@ export function Credenziali({
   );
 
   return (
-    <div className="space-y-2 rounded-md border border-nvg/40 bg-nvg/5 p-3">
+    <div className="min-w-0 space-y-2 rounded-md border border-nvg/40 bg-nvg/5 p-3">
       {/* il benvenuto si legge prima di mandarlo: è quello che riceverà */}
       {benvenuto && (
         <pre className="max-h-72 overflow-y-auto whitespace-pre-wrap break-words rounded bg-surface2 p-3 font-sans text-xs leading-relaxed text-ink">
@@ -117,7 +131,7 @@ export function Credenziali({
         </pre>
       )}
       <Riga etichetta="Utente" valore={utente} />
-      {link && <Riga etichetta="Link" valore={link} />}
+      {link && <Riga etichetta="Link" valore={link} tronca />}
       {/* La password resta qui sotto, ma fuori dal messaggio: serve a dettarla
           a voce se il link non arriva o se la persona è davanti a te. */}
       <Riga etichetta="Password" valore={password} />

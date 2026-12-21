@@ -449,7 +449,9 @@ export default async function SchedaOperatorePage({ params }: { params: Promise<
         <div className="mt-8">
           {gestione && (
             <Fisarmonica titolo="Ruoli, stato e accesso">
-              <div className="grid gap-6 md:grid-cols-2">
+              {/* grid-cols-1 anche sul telefono: senza, la colonna si allarga
+                  quanto il contenuto più lungo (il link delle credenziali) */}
+              <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                 {puoRuoli ? (
                   <FormAzione azione={aggiornaAccesso}>
                     <input type="hidden" name="userId" value={utente.id} />
