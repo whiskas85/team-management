@@ -19,6 +19,8 @@ export type DatiBiglietto = {
   campi: CampoBiglietto[];
   /** Cambia quando cambia il modello: l'indirizzo non resta vecchio. */
   versione: number;
+  /** L'anno da scrivere al posto di {{anno}}: quello della prossima festa. */
+  anno: number;
 };
 
 /* ----------------------------------------------------- ingredienti */
@@ -125,7 +127,7 @@ async function svgFinito(b: DatiBiglietto, valori: Record<string, string>, squad
   const pieno = riempi(modello, {
     ...valori,
     squadra,
-    anno: String(new Date().getFullYear()),
+    anno: String(b.anno),
     logo,
   });
   const doc = new DOMParser().parseFromString(pieno, 'image/svg+xml');

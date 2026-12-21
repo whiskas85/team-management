@@ -1,6 +1,6 @@
 import { revalidatePath } from 'next/cache';
 import { prisma } from './db';
-import { MAX_MODELLO, campiDi, misureDi, problemiDi } from './biglietti';
+import { MAX_MODELLO, campiDi, festaDi, misureDi, problemiDi } from './biglietti';
 import { eliminaAllegato, salvaAllegato, type RegoleFile } from './storage';
 
 /*
@@ -25,7 +25,14 @@ export async function salvaModello(svg: string) {
   const misure = misureDi(svg)!;
   const file = new File([svg], 'modello.svg', { type: 'image/svg+xml' });
   const salvato = await salvaAllegato(file, 'biglietti', REGOLE_SVG);
-  return { modelloPath: salvato.filePath, ...misure, campi: campiDi(svg) };
+  const festa = festaDi(svg);
+  return {
+    modelloPath: salvato.filePath,
+    ...misure,
+    campi: campiDi(svg),
+    // il giorno della festa, se il modello lo dice; altrimenti resta com'era
+    ...(festa ? { giornoFesta: festa.giorno, meseFesta: festa.mese } : {}),
+  };
 }
 
 /**
@@ -40,19 +47,25 @@ export async function registraBiglietto(
 ) {
   if (!nome.trim()) throw new Error('Dai un nome al biglietto: «Natale 2026», «Pasqua»…');
   const modello = await salvaModello(svg);
-  // con «sostituisci», un biglietto con lo stesso nome prende il modello nuovo
-  // invece di averne un doppione accanto
-  const prima = sostituisci
-    ? await prisma.bigliettoAuguri.findFirst({
+  // con «sostituisci», il biglietto con lo stesso nome prende il modello nuovo
+  // invece di averne un doppione accanto; e i doppioni già fatti si tolgono
+  const omonimi = sostituisci
+    ? await prisma.bigliettoAuguri.findMany({
         where: { nome: { equals: nome.trim(), mode: 'insensitive' } },
+        orderBy: { creatoIl: 'asc' },
       })
-    : null;
+    : [];
+  const [prima, ...doppioni] = omonimi;
   const b = prima
     ? await prisma.bigliettoAuguri.update({ where: { id: prima.id }, data: { ...modello, attivo } })
     : await prisma.bigliettoAuguri.create({
         data: { nome: nome.trim().slice(0, 60), ...modello, attivo },
       });
   if (prima) await eliminaAllegato(prima.modelloPath);
+  for (const d of doppioni) {
+    await prisma.bigliettoAuguri.delete({ where: { id: d.id } });
+    await eliminaAllegato(d.modelloPath);
+  }
   revalidatePath('/biglietti');
   return b;
 }

@@ -2,7 +2,7 @@ import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { puo } from '@/lib/permessi';
 import { marchio } from '@/lib/mia-squadra';
-import { PROMPT_IA, type CampoBiglietto } from '@/lib/biglietti';
+import { PROMPT_IA, annoDelBiglietto, prossimaFesta, type CampoBiglietto } from '@/lib/biglietti';
 import { Badge, Campo, Intestazione, Vuoto } from '@/components/ui';
 import { FormAzione, Fisarmonica } from '@/components/Form';
 import { BottoneModale } from '@/components/Modale';
@@ -30,10 +30,14 @@ export default async function BigliettiPage() {
     prisma.bigliettoAuguri.findMany({
       // chi li prepara vede anche gli spenti; gli altri solo quelli accesi
       where: gestisce ? {} : { attivo: true },
-      orderBy: [{ attivo: 'desc' }, { creatoIl: 'desc' }],
+      orderBy: { creatoIl: 'desc' },
     }),
     marchio(),
   ]);
+  // in fila dalla festa che arriva prima; quelli senza giorno in fondo
+  const quando = (r: (typeof righe)[number]) =>
+    r.giornoFesta && r.meseFesta ? prossimaFesta(r.giornoFesta, r.meseFesta).getTime() : Infinity;
+  righe.sort((a, b) => quando(a) - quando(b));
   const biglietti = righe.map((r) => ({
     riga: r,
     dati: {
@@ -43,6 +47,7 @@ export default async function BigliettiPage() {
       altezza: r.altezza,
       campi: (r.campi as CampoBiglietto[]) ?? [],
       versione: r.aggiornatoIl.getTime(),
+      anno: annoDelBiglietto(r),
     } satisfies DatiBiglietto,
   }));
   const accesi = righe.filter((r) => r.attivo).length;
@@ -125,6 +130,15 @@ export default async function BigliettiPage() {
                     )}
                     {gestisce && !riga.attivo && <Badge tono="warn">spento</Badge>}
                   </p>
+                  {riga.giornoFesta && riga.meseFesta && (
+                    <p className="mt-0.5 text-xs text-muted">
+                      {prossimaFesta(riga.giornoFesta, riga.meseFesta).toLocaleDateString('it-IT', {
+                        day: 'numeric',
+                        month: 'long',
+                        year: 'numeric',
+                      })}
+                    </p>
+                  )}
                   {dati.campi.length > 0 && (
                     <p className="mt-0.5 truncate text-xs text-muted">
                       Da compilare:{' '}
@@ -159,6 +173,18 @@ export default async function BigliettiPage() {
                               defaultValue={riga.nome}
                               className="input"
                               required
+                            />
+                          </Campo>
+                          <Campo label="Giorno della festa (vale ogni anno)">
+                            <input
+                              name="festa"
+                              type="date"
+                              defaultValue={
+                                riga.giornoFesta && riga.meseFesta
+                                  ? `${new Date().getFullYear()}-${String(riga.meseFesta).padStart(2, '0')}-${String(riga.giornoFesta).padStart(2, '0')}`
+                                  : ''
+                              }
+                              className="input"
                             />
                           </Campo>
                           <Campo label="Sostituisci il modello (facoltativo)">

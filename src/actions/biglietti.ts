@@ -53,9 +53,16 @@ export async function salvaBiglietto(_p: StatoForm, fd: FormData): Promise<Stato
   try {
     const svg = await testoDel(fd);
     const modello = svg ? await salvaModello(svg) : null;
+    // il giorno della festa scelto qui vale più di quello scritto nel modello:
+    // Pasqua e Carnevale cambiano ogni anno
+    const festa = str(fd, 'festa').match(/^\d{4}-(\d{2})-(\d{2})$/);
     await prisma.bigliettoAuguri.update({
       where: { id },
-      data: { nome: (str(fd, 'nome') || prima.nome).slice(0, 60), ...(modello ?? {}) },
+      data: {
+        nome: (str(fd, 'nome') || prima.nome).slice(0, 60),
+        ...(modello ?? {}),
+        ...(festa ? { meseFesta: Number(festa[1]), giornoFesta: Number(festa[2]) } : {}),
+      },
     });
     if (modello) await eliminaAllegato(prima.modelloPath);
   } catch (e) {

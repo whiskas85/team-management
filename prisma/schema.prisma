@@ -3796,6 +3796,10 @@ model BigliettoAuguri {
   altezza      Int
   /// I campi da compilare, letti dai segnaposto del modello.
   campi        Json     @default("[]")
+  /// Il giorno della festa (ogni anno): {{anno}} è l'anno della prossima volta
+  /// che arriva, e i biglietti si mettono in fila in quest'ordine.
+  giornoFesta  Int?
+  meseFesta    Int?
   attivo       Boolean  @default(false)
   creatoIl     DateTime @default(now())
   aggiornatoIl DateTime @updatedAt

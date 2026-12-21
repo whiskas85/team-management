@@ -5,6 +5,20 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.119.0 — 21 dicembre 2026
+
+### Nuovo
+
+- **L'anno giusto su ogni biglietto.** Un modello può scrivere `{{anno}}`:
+  è l'anno della festa che arriva. Il Natale di quest'anno dice 2026, il
+  Capodanno che viene dice 2027; passata la festa (con una settimana di
+  margine) il biglietto passa da solo all'anno dopo.
+- **I biglietti in ordine di festa.** Nella pagina compaiono dalla festa più
+  vicina alla più lontana, con la data sotto il nome. Il giorno della festa si
+  legge da `data-festa="MM-GG"` nel modello o si sceglie in «Modifica»
+  (vale ogni anno; per Pasqua e Carnevale si aggiorna).
+- Ricaricare un modello con lo stesso nome lo sostituisce e toglie i doppioni.
+
 ## 3.118.0 — 21 dicembre 2026
 
 ### Nuovo

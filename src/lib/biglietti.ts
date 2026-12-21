@@ -19,7 +19,10 @@
  * impaginazioni, con il nome e senza.
  *
  * Tre li riempie l'app da sola: {{logo}} (il logo della squadra, da mettere in
- * un <image href="{{logo}}">), {{squadra}} (il nome) e {{anno}}.
+ * un <image href="{{logo}}">), {{squadra}} (il nome) e {{anno}}: l'anno della
+ * prossima volta che arriva la festa, scritta sul tag <svg> come
+ * data-festa="12-25" (mese-giorno). Con la stessa data i biglietti si mettono
+ * in fila, dalla festa più vicina.
  *
  * Senza campi da compilare il biglietto è «generico»: si scarica così com'è.
  */
@@ -145,10 +148,49 @@ Regole del formato (obbligatorie):
    - {{nome?:Nome della persona}} → campo FACOLTATIVO: chi manda il biglietto sceglie con un interruttore se metterlo o no
    Le chiavi sono parole senza spazi (usa _ al posto dello spazio).
    Per un campo facoltativo puoi preparare due impaginazioni: un elemento (o un <g>) con data-se="nome" compare solo quando il nome c'è, uno con data-se-non="nome" solo quando non c'è (es. il titolo più in alto quando sotto c'è il nome).
-5. Segnaposto che l'app riempie da sola: {{logo}} è il logo della squadra (usalo così: <image href="{{logo}}" x="…" y="…" width="…" height="…"/>), {{squadra}} è il nome della squadra, {{anno}} l'anno in corso.
+5. Segnaposto che l'app riempie da sola: {{logo}} è il logo della squadra (usalo così: <image href="{{logo}}" x="…" y="…" width="…" height="…"/>), {{squadra}} è il nome della squadra, {{anno}} l'anno della festa.
+   Sul tag <svg> scrivi il giorno della festa come data-festa="MM-GG" (es. data-festa="12-25" per Natale): l'app ne ricava l'anno da scrivere (quello della prossima volta che arriva) e l'ordine dei biglietti.
 6. Per un testo che può diventare lungo, aggiungi al <text> l'attributo data-larghezza-max="900" (in pixel): se il testo scritto è più largo, l'app rimpicciolisce il carattere fino a farlo stare. Usa text-anchor="middle" per centrarlo e scrivi font-size, font-family e font-weight come attributi del <text>.
 7. Lascia lo spazio per i testi: lo sfondo non deve avere scritte sotto i segnaposto.
 
 Il biglietto che voglio: [descrivi qui la festa, i colori, lo stile, cosa c'è scritto e quali testi devono essere modificabili].
 
 Rispondi solo con il codice SVG completo.`;
+
+/* ------------------------------------------------- il giorno della festa */
+
+/**
+ * Il giorno della festa scritto nel modello, sul tag <svg>:
+ * data-festa="12-25" (mese-giorno). Vale ogni anno.
+ */
+export function festaDi(svg: string): { giorno: number; mese: number } | null {
+  const testa = svg.match(/<svg\b[^>]*>/i)?.[0] ?? '';
+  const m = testa.match(/data-festa\s*=\s*["']\s*(\d{1,2})\s*-\s*(\d{1,2})\s*["']/i);
+  if (!m) return null;
+  const [mese, giorno] = [Number(m[1]), Number(m[2])];
+  return mese >= 1 && mese <= 12 && giorno >= 1 && giorno <= 31 ? { giorno, mese } : null;
+}
+
+/**
+ * Quanti giorni dopo la festa la si considera ancora «questa»: a Santo
+ * Stefano un biglietto di Natale è ancora del Natale appena passato.
+ */
+const DOPO_LA_FESTA = 7;
+
+/** La prossima volta che arriva la festa (o quella appena passata, da poco). */
+export function prossimaFesta(giorno: number, mese: number, oggi = new Date()) {
+  const inizio = new Date(oggi.getFullYear(), oggi.getMonth(), oggi.getDate());
+  const limite = new Date(inizio);
+  limite.setDate(limite.getDate() - DOPO_LA_FESTA);
+  const questa = new Date(inizio.getFullYear(), mese - 1, giorno);
+  return questa >= limite ? questa : new Date(inizio.getFullYear() + 1, mese - 1, giorno);
+}
+
+/** L'anno da scrivere sul biglietto: quello della prossima festa. */
+export const annoDelBiglietto = (
+  b: { giornoFesta: number | null; meseFesta: number | null },
+  oggi = new Date(),
+) =>
+  b.giornoFesta && b.meseFesta
+    ? prossimaFesta(b.giornoFesta, b.meseFesta, oggi).getFullYear()
+    : oggi.getFullYear();

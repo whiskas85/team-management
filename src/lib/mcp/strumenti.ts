@@ -1756,7 +1756,7 @@ const logoFestaMcp: Strumento = {
 const caricaBiglietto: Strumento = {
   nome: 'carica_biglietto',
   descrizione:
-    'Carica un biglietto di auguri da un modello SVG (il testo del file). I segnaposto fra doppie graffe diventano i campi da compilare: {{nome}}, {{dedica=testo proposto}}, {{a_chi:Etichetta=testo proposto}}, {{nome?:Etichetta}} facoltativo (con data-se="nome" / data-se-non="nome" sugli elementi che compaiono solo con o senza); {{logo}}, {{squadra}} e {{anno}} li riempie l’app. Caratteri: "Great Vibes", "Cinzel", "Montserrat". Niente script, foreignObject, attributi on… o collegamenti esterni. Nasce spento, a meno di accendi=true.',
+    'Carica un biglietto di auguri da un modello SVG (il testo del file). I segnaposto fra doppie graffe diventano i campi da compilare: {{nome}}, {{dedica=testo proposto}}, {{a_chi:Etichetta=testo proposto}}, {{nome?:Etichetta}} facoltativo (con data-se="nome" / data-se-non="nome" sugli elementi che compaiono solo con o senza); {{logo}}, {{squadra}} e {{anno}} li riempie l’app. Caratteri: "Great Vibes", "Cinzel", "Montserrat". Niente script, foreignObject, attributi on… o collegamenti esterni. Il giorno della festa va sul tag svg come data-festa="MM-GG": dà l’anno di {{anno}} e l’ordine. Un biglietto con lo stesso nome viene sostituito. Nasce spento, a meno di accendi=true.',
   permesso: (me) => puo(me, 'biglietti.gestisci'),
   scrive: true,
   parametri: {
@@ -1768,7 +1768,7 @@ const caricaBiglietto: Strumento = {
       sostituisci: {
         type: 'boolean',
         description:
-          'Vero per mettere il modello al posto di quello di un biglietto con lo stesso nome, invece di crearne un altro.',
+          'Di solito vero: il modello prende il posto di quello del biglietto con lo stesso nome. Falso per crearne comunque un altro.',
       },
     },
     required: ['nome', 'svg'],
@@ -1779,7 +1779,9 @@ const caricaBiglietto: Strumento = {
       testo(arg, 'nome'),
       svg,
       arg.accendi === true,
-      arg.sostituisci === true,
+      // dall'assistente un biglietto con lo stesso nome si sostituisce sempre:
+      // ricaricarlo non deve lasciare doppioni
+      arg.sostituisci !== false,
     );
     const campi = (b.campi as { etichetta: string }[]).map((c) => c.etichetta);
     return {
