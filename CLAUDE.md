@@ -58,3 +58,12 @@ Indicazioni fisse di chi gestisce il gestionale: valgono per ogni modifica.
   di pulsanti (un riquadro, una card, un piede) si allineano a destra; quello
   che conferma o accetta («Accetta l'iscrizione», «Firma», «Salva») è
   l'ultimo, il più a destra. Rifiuta, Annulla, «No» vengono prima.
+- **«Modifica» non si scrive mai: è la matita.** Il pulsante che apre la
+  modifica è solo l'icona `modifica` (mdi:pencil, piena), con il nome come
+  `aria-label`/`title`. `BottoneModale` lo fa da sé quando l'etichetta comincia
+  per «Modifica»; un link o un pulsante fatto a mano usa la stessa icona, senza
+  scritta. Nei testi d'aiuto si dice «la matita».
+- **Nelle righe di una card i pulsanti stanno sempre nello stesso posto.**
+  Togli (cestino) e matita in alto a destra, sulla riga del titolo; l'azione
+  principale («Manda ora», «Accetta») in basso a destra. Non vanno a capo
+  insieme al testo, così non cambiano posto da una riga all'altra.

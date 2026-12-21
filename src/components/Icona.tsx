@@ -113,7 +113,9 @@ const PATHS: Record<NomeIcona, string> = {
   scarica: 'M12 4v12M8 12l4 4 4-4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3',
   salva: 'M5 4h11l3 3v13H5zM8 4v5h7M8 13h8v7H8z',
   aggiungi: 'M12 5v14M5 12h14',
-  modifica: 'M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4 11.5-11.5Z',
+  // mdi:pencil, piena (vedi PIENE)
+  modifica:
+    'M20.71 7.04c.39-.39.39-1.04 0-1.41l-2.34-2.34c-.37-.39-1.02-.39-1.41 0l-1.84 1.83 3.75 3.75M3 17.25V21h3.75L17.81 9.93l-3.75-3.75L3 17.25Z',
   apri: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
   cerca: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM16.5 16.5 21 21',
   chiave: 'M15.5 8.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0ZM10.5 11.5 4 18v2h2l1-1h2v-2h2l1.5-1.5',
@@ -173,6 +175,12 @@ const PATHS: Record<NomeIcona, string> = {
 /** Se un nome scritto altrove (i testi dell'aiuto) è un'icona che esiste. */
 export const eIcona = (nome: string): nome is NomeIcona => Object.hasOwn(PATHS, nome);
 
+/**
+ * Le icone disegnate piene (prese da Material Design Icons) invece che di
+ * contorno: la matita di «Modifica» è mdi:pencil.
+ */
+const PIENE = new Set<NomeIcona>(['modifica']);
+
 export function Icona({
   nome,
   size = 20,
@@ -187,13 +195,14 @@ export function Icona({
   size?: number;
   riempi?: boolean;
 }) {
+  const piena = PIENE.has(nome);
   return (
     <svg
       width={size}
       height={size}
       viewBox="0 0 24 24"
-      fill={riempi ? 'currentColor' : 'none'}
-      stroke="currentColor"
+      fill={riempi || piena ? 'currentColor' : 'none'}
+      stroke={piena ? 'none' : 'currentColor'}
       strokeWidth="1.7"
       strokeLinecap="round"
       strokeLinejoin="round"

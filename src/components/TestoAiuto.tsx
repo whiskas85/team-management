@@ -32,6 +32,13 @@ const ADESIONE: Record<string, { testo: string; icona: NomeIcona; classe: string
 };
 
 function Pulsante({ classe, icona, testo }: { classe: string; icona?: string; testo: string }) {
+  // «Modifica» non si scrive: nella guida come sulla pagina è la sola matita
+  if (/^Modifica\b/.test(testo))
+    return (
+      <span className={`${classe} btn-sm px-2 ${IN_RIGA}`} title={testo}>
+        <Icona nome="modifica" size={14} />
+      </span>
+    );
   return (
     <span className={`${classe} btn-sm ${IN_RIGA}`}>
       {icona && eIcona(icona) && <Icona nome={icona} size={14} />}
@@ -61,7 +68,10 @@ function Figura({ tipo, arg, testo }: { tipo: string; arg?: string; testo?: stri
       // la versione della card: solo l'icona, accesa
       const a = ADESIONE[tipo];
       return (
-        <span className={`inline-flex rounded-md border p-1 ${a.classe} ${IN_RIGA}`} title={a.testo}>
+        <span
+          className={`inline-flex rounded-md border p-1 ${a.classe} ${IN_RIGA}`}
+          title={a.testo}
+        >
           <Icona nome={a.icona} size={14} />
         </span>
       );

@@ -5,6 +5,17 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.123.1 — 21 dicembre 2026
+
+### Cambiato
+
+- **«Modifica» è la matita, ovunque.** Il pulsante per modificare non ha più
+  la scritta: è solo l'icona della matita (mdi:pencil), col nome per chi passa
+  sopra col mouse o legge con la voce. Vale in tutte le pagine e nella guida.
+- **Invii programmati: i pulsanti stanno fermi.** Cestino e matita in alto a
+  destra di ogni invio, «Manda ora» in basso a destra, qualunque sia la
+  lunghezza dell'elenco dei nomi.
+
 ## 3.123.0 — 21 dicembre 2026
 
 ### Nuovo

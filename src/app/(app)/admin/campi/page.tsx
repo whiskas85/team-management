@@ -138,8 +138,13 @@ function ElencoCampi({ campi }: { campi: CampoElenco[] }) {
             >
               <Icona nome="campi" size={15} /> Mappa
             </a>
-            <Link href={`/admin/campi/${c.id}`} className="btn-ghost btn-sm">
-              <Icona nome="modifica" size={15} /> Modifica
+            <Link
+              href={`/admin/campi/${c.id}`}
+              className="btn-ghost btn-sm px-2"
+              aria-label={`Modifica ${c.nome}`}
+              title="Modifica"
+            >
+              <Icona nome="modifica" size={15} />
             </Link>
           </div>
         </div>
@@ -186,8 +191,13 @@ function ElencoCampi({ campi }: { campi: CampoElenco[] }) {
                     >
                       <Icona nome="campi" size={15} /> Mappa
                     </a>
-                    <Link href={`/admin/campi/${c.id}`} className="btn-ghost btn-sm">
-                      <Icona nome="modifica" size={15} /> Modifica
+                    <Link
+                      href={`/admin/campi/${c.id}`}
+                      className="btn-ghost btn-sm px-2"
+                      aria-label={`Modifica ${c.nome}`}
+                      title="Modifica"
+                    >
+                      <Icona nome="modifica" size={15} />
                     </Link>
                   </div>
                 </td>

@@ -300,7 +300,7 @@ export default async function SquadraPage({ params }: { params: Promise<{ id: st
             <p className="titolo-sezione mb-3">Contatti</p>
             {contatti.length === 0 ? (
               <p className="text-sm text-muted">
-                Nessuna persona segnata. Da «Modifica» aggiungi presidente, vicepresidente,
+                Nessuna persona segnata. Con la matita aggiungi presidente, vicepresidente,
                 segretario o chi vuoi.
               </p>
             ) : (

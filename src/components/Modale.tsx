@@ -70,16 +70,21 @@ export function BottoneModale({
   faccia?: ReactNode;
 }) {
   const [aperto, setAperto] = useState(false);
+  // «Modifica» non si scrive mai: è la matita, da sola (regola del progetto).
+  // Il nome resta per chi passa sopra col mouse e per chi legge con la voce
+  const matita = !faccia && /^Modifica\b/.test(etichetta);
+  const solo = soloIcona || matita;
+  const simbolo = matita ? 'modifica' : icona;
   return (
     <>
       <button
         type="button"
         onClick={() => setAperto(true)}
         className={className}
-        {...(compatto || soloIcona || faccia ? { 'aria-label': etichetta, title: etichetta } : {})}
+        {...(compatto || solo || faccia ? { 'aria-label': etichetta, title: etichetta } : {})}
       >
-        {faccia ?? (icona && <Icona nome={icona} size={15} />)}
-        {faccia || soloIcona ? null : compatto ? (
+        {faccia ?? (simbolo && <Icona nome={simbolo} size={15} />)}
+        {faccia || solo ? null : compatto ? (
           <span className="hidden sm:inline">{etichetta}</span>
         ) : (
           etichetta

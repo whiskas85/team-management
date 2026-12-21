@@ -652,7 +652,7 @@ function RigaVoce({
 
       {/* Chi vende ha la sua riga, sotto e staccata: comprare e amministrare
           sono due gesti diversi. Il cestino non è qui ma in alto a destra,
-          lontano sia dal carrello sia da «Modifica». */}
+          lontano sia dal carrello sia dalla matita. */}
       {mio && (
         <div className="piede">
           {magazzino && (

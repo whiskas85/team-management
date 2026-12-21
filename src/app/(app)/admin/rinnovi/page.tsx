@@ -652,7 +652,9 @@ async function SchedaInvia({
               const c = candidati(i.id);
               return (
                 <li key={i.id} className="py-3">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
+                  {/* in alto a destra togli e matita, in basso a destra «Manda ora»:
+                      sempre allo stesso posto, qualunque sia la lunghezza dei nomi */}
+                  <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="font-medium text-ink">{fmtDateTime(i.quando)}</p>
                       <p className="text-xs text-muted">
@@ -671,7 +673,7 @@ async function SchedaInvia({
                           .join(', ')}
                       </p>
                     </div>
-                    <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                    <div className="flex shrink-0 items-center gap-2">
                       <BottoneElimina
                         azione={eliminaInvioProgrammato}
                         valori={{ id: i.id }}
@@ -701,16 +703,18 @@ async function SchedaInvia({
                           }}
                         />
                       </BottoneModale>
-                      <AzioneBottone
-                        azione={mandaOraInvio}
-                        valori={{ id: i.id }}
-                        icona="invita"
-                        className="btn-primary btn-sm"
-                        conferma={`Mandare adesso le ${quanti} pratiche, invece del ${fmtDateTime(i.quando)}?`}
-                      >
-                        Manda ora
-                      </AzioneBottone>
                     </div>
+                  </div>
+                  <div className="mt-2 flex justify-end">
+                    <AzioneBottone
+                      azione={mandaOraInvio}
+                      valori={{ id: i.id }}
+                      icona="invita"
+                      className="btn-primary btn-sm"
+                      conferma={`Mandare adesso le ${quanti} pratiche, invece del ${fmtDateTime(i.quando)}?`}
+                    >
+                      Manda ora
+                    </AzioneBottone>
                   </div>
                 </li>
               );

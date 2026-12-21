@@ -270,7 +270,7 @@ export default async function SafeguardingPage() {
                   </FormAzione>
                 ) : (
                   <p className="text-sm text-warn">
-                    Prima scrivi il modello e nome ed email del Responsabile, con «Modifica» in cima
+                    Prima scrivi il modello e nome ed email del Responsabile, con la matita in cima
                     alla pagina: sono quello che l&apos;email fa conoscere.
                   </p>
                 )}
@@ -327,7 +327,7 @@ export default async function SafeguardingPage() {
             <Vuoto
               testo={
                 gestisce
-                  ? 'Il modello non è ancora scritto: aprilo con «Modifica» e incollalo.'
+                  ? 'Il modello non è ancora scritto: aprilo con la matita e incollalo.'
                   : 'Il modello non è ancora stato pubblicato.'
               }
             />
