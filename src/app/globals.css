@@ -675,3 +675,11 @@ html[data-avviato] .avvio * {
   .lingotto::before,
   .lingotto::after { animation: none; }
 }
+
+/* Una casella coi dati come badge (BadgeDati): il testo lo disegna il velo
+   sopra, qui resta invisibile anche quando lo si seleziona. */
+.testo-velato::selection {
+  background: rgb(var(--c-nvg) / 0.3);
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}

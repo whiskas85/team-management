@@ -31,8 +31,9 @@ const STILI = [
  * «nome», così si vede subito cosa riempie l'app e cosa è testo.
  *
  * Il testo nella casella resta quello di sempre, con le graffe: è quello che
- * si salva. Sopra c'è un velo che ripete il testo invisibile, lettera per
- * lettera nella stessa posizione, e sui segnaposto mette il badge. Il velo non
+ * si salva. Ma lì è trasparente (restano cursore e selezione): lo disegna un
+ * velo sopra, lettera per lettera nella stessa posizione, che sui segnaposto
+ * mette il badge, solo contornato. Il velo non
  * si tocca (si scrive sotto) e segue la casella quando scorre. Un dato che
  * l'app non conosce si vede in giallo: è scritto male.
  *
@@ -87,6 +88,29 @@ export function BadgeDati({
     };
   }, [campo]);
 
+  // Il testo lo disegna il velo: nella casella restano solo il cursore e la
+  // selezione, così il badge può essere un contorno senza coprire niente. A
+  // casella vuota no: si deve leggere il suo testo d'esempio.
+  const vuoto = testo === '';
+  useLayoutEffect(() => {
+    const el = campo.current;
+    const v = velo.current;
+    if (!el || !v || vuoto) return;
+    const colore = getComputedStyle(el).color;
+    v.style.color = colore;
+    el.style.color = 'transparent';
+    el.style.setProperty('-webkit-text-fill-color', 'transparent');
+    el.style.caretColor = colore;
+    // anche nella selezione: lì il browser rimette il colore del testo
+    el.classList.add('testo-velato');
+    return () => {
+      el.classList.remove('testo-velato');
+      el.style.color = '';
+      el.style.removeProperty('-webkit-text-fill-color');
+      el.style.caretColor = '';
+    };
+  }, [campo, vuoto]);
+
   // dopo ogni battuta il testo può aver fatto scorrere la casella
   useLayoutEffect(() => {
     const el = campo.current;
@@ -106,12 +130,8 @@ export function BadgeDati({
       <span
         key={i}
         className={`rounded ${noto ? 'text-nvg' : 'text-danger'}`}
-        style={{
-          // opaco: copre le lettere della casella che stanno sotto
-          background: `linear-gradient(rgb(var(--c-${noto ? 'nvg' : 'danger'}) / .2), rgb(var(--c-${
-            noto ? 'nvg' : 'danger'
-          }) / .2)), rgb(var(--c-surface2))`,
-        }}
+        // solo il contorno: un'ombra di un pixel non sposta le lettere come un bordo
+        style={{ boxShadow: `inset 0 0 0 1px rgb(var(--c-${noto ? 'nvg' : 'danger'}) / .7)` }}
         title={noto ? undefined : 'Questo dato l’app non lo conosce'}
       >
         {/* le graffe restano, invisibili: fanno da margine al badge */}
@@ -128,7 +148,7 @@ export function BadgeDati({
     <div
       ref={velo}
       aria-hidden
-      className="pointer-events-none absolute overflow-hidden border-solid border-transparent text-transparent"
+      className="pointer-events-none absolute overflow-hidden border-solid border-transparent"
       style={{
         whiteSpace: riga ? 'pre' : 'pre-wrap',
         overflowWrap: riga ? 'normal' : 'break-word',
