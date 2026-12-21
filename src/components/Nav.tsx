@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Logo } from './Logo';
+import { TestoCheSta } from './TestoCheSta';
 import { Icona, type NomeIcona } from './Icona';
 import { ElencoPreferiti } from './Preferiti';
 import { MenuUtente } from './MenuUtente';
@@ -225,10 +226,15 @@ export function Nav({
           <span className="-my-1.5 shrink-0">
             <Logo size={48} src={marchio.logoUrl} />
           </span>
-          <div className="-my-1.5 min-w-0 leading-tight">
-            <p className="num truncate text-[19px] font-bold uppercase leading-none tracking-tight text-ink">
+          <div className="-my-1.5 min-w-0 flex-1 leading-tight">
+            {/* un nome lungo si rimpicciolisce invece di finire coi puntini */}
+            <TestoCheSta
+              max={19}
+              min={12}
+              className="num font-bold uppercase leading-none tracking-tight text-ink"
+            >
               {marchio.nomeGestionale}
-            </p>
+            </TestoCheSta>
             <p className="num mt-1 truncate text-[9.5px] uppercase leading-[12px] tracking-[0.1em] text-nvg">
               {marchio.motto}
             </p>
@@ -385,9 +391,15 @@ export function Nav({
             {/* il nome e, sotto, la versione: impilati stanno nell'altezza del
                 logo, e il nome si prende tutta la riga */}
             <span className="-my-[5px] flex min-w-0 flex-col items-start gap-0.5">
-              <span className="num w-full truncate text-[20px] font-bold uppercase leading-none tracking-tight">
+              {/* grande se c'è spazio; su un telefono stretto o con un nome
+                  lungo si rimpicciolisce per non finire sotto il nick */}
+              <TestoCheSta
+                max={20}
+                min={11}
+                className="num font-bold uppercase leading-none tracking-tight"
+              >
                 {marchio.nomeGestionale}
-              </span>
+              </TestoCheSta>
               <span className="rounded border border-nvg/40 bg-nvg/10 px-1 text-[9px] font-semibold leading-[13px] text-nvg">
                 v{VERSIONE}
               </span>
@@ -420,7 +432,14 @@ export function Nav({
           {/* Fuori dal flusso, agganciata al bordo destro: dentro alla fila
               rubava larghezza alla colonna e le spostava il centro, così la
               barra cadeva un po' più a sinistra del contenuto. */}
-          <div data-giro="avatar" className="absolute right-4 top-1/2 -translate-y-1/2 md:right-8">
+          {/* Sul telefono invece sta nella fila, in fondo a destra: occupa il
+              suo posto, e il nome della squadra sa fin dove può arrivare
+              (fuori dal flusso gli finiva sotto). L'altezza fissa la tiene
+              nella riga senza allungare la barra. */}
+          <div
+            data-giro="avatar"
+            className="ml-auto flex h-[30px] shrink-0 items-center md:absolute md:right-8 md:top-1/2 md:ml-0 md:h-auto md:-translate-y-1/2"
+          >
             <MenuUtente utente={utente} esci={esci} notte={notte} levetta={levetta} />
           </div>
         </div>

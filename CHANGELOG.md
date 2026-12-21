@@ -5,6 +5,18 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.115.2 — 21 dicembre 2026
+
+### Corretto
+
+- **Il nome della squadra non finisce più sotto il nick.** Sui telefoni
+  stretti, con un nome lungo («ZERO DARK OPS») e un nick lungo, il nome
+  passava sotto il nick in alto a destra. Ora il nick occupa il suo posto
+  nella riga e il nome rimpicciolisce il carattere quanto serve per starci
+  (da 20 fino a 11 pixel); solo sotto il minimo si accorcia coi puntini.
+  Stessa cosa nella colonna a sinistra del computer, dove un nome lungo veniva
+  tagliato. Le barre restano alte com'erano.
+
 ## 3.115.1 — 21 dicembre 2026
 
 ### Corretto
