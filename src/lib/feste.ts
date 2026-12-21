@@ -76,6 +76,20 @@ export const effettoDiOggi = cache(async () => {
   }
 });
 
+/**
+ * Il logo delle feste per un giorno («2027-01-06»): quello dell'effetto il cui
+ * periodo lo contiene, il più preciso se sono più d'uno. Conta anche un
+ * effetto spento: il logo è della festa, non dell'animazione.
+ */
+export function logoDelGiorno<T extends Periodo & { logoPath: string | null }>(
+  effetti: T[],
+  giorno: string,
+) {
+  const validi = effetti.filter((e) => e.logoPath && nelPeriodo(e, giorno));
+  validi.sort((a, b) => giorni(a) - giorni(b));
+  return validi[0] ?? null;
+}
+
 /** Dove si prende il logo delle feste: cambia quando cambia, per non vedere il vecchio. */
 export const logoFesta = (e: { id: string; aggiornatoIl: Date }) =>
   `/api/feste/logo?id=${encodeURIComponent(e.id)}&v=${e.aggiornatoIl.getTime()}`;

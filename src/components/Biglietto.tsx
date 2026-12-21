@@ -21,6 +21,8 @@ export type DatiBiglietto = {
   versione: number;
   /** L'anno da scrivere al posto di {{anno}}: quello della prossima festa. */
   anno: number;
+  /** Il logo della festa, se c'è; se no quello della squadra. */
+  logo?: string;
 };
 
 /* ----------------------------------------------------- ingredienti */
@@ -51,10 +53,14 @@ const modelloDi = (b: DatiBiglietto) =>
     return r.text();
   });
 
-/** Il logo della squadra, incorporato: un'immagine SVG non va a prenderlo fuori. */
-const logoSquadra = () =>
-  unaVolta('logo', async () => {
-    const r = await fetch('/api/squadra/logo');
+/**
+ * Il logo, incorporato: un'immagine SVG non va a prenderlo fuori. Quello della
+ * festa se il biglietto ne ha uno, se no quello della squadra.
+ */
+const logoDi = (b: DatiBiglietto) =>
+  unaVolta(`logo:${b.logo ?? ''}`, async () => {
+    const festa = b.logo ? await fetch(b.logo).catch(() => null) : null;
+    const r = festa?.ok ? festa : await fetch('/api/squadra/logo');
     return r.ok ? inDataUrl(await r.blob()) : '';
   });
 
@@ -119,11 +125,7 @@ function stringiTesti(doc: Document) {
 
 /** Il SVG finito, coi valori dentro: pronto da mostrare o da fare JPEG. */
 async function svgFinito(b: DatiBiglietto, valori: Record<string, string>, squadra: string) {
-  const [modello, logo, caratteri] = await Promise.all([
-    modelloDi(b),
-    logoSquadra(),
-    stileCaratteri(),
-  ]);
+  const [modello, logo, caratteri] = await Promise.all([modelloDi(b), logoDi(b), stileCaratteri()]);
   const pieno = riempi(modello, {
     ...valori,
     squadra,

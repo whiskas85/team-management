@@ -2,6 +2,7 @@ import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { puo } from '@/lib/permessi';
 import { marchio } from '@/lib/mia-squadra';
+import { logoDelGiorno, logoFesta } from '@/lib/feste';
 import { PROMPT_IA, annoDelBiglietto, prossimaFesta, type CampoBiglietto } from '@/lib/biglietti';
 import { Badge, Campo, Intestazione, Vuoto } from '@/components/ui';
 import { FormAzione, Fisarmonica } from '@/components/Form';
@@ -26,14 +27,24 @@ import {
 export default async function BigliettiPage() {
   const me = await requirePermesso((u) => puo(u, 'biglietti.usa') || puo(u, 'biglietti.gestisci'));
   const gestisce = puo(me, 'biglietti.gestisci');
-  const [righe, { nome: squadra }] = await Promise.all([
+  const [righe, { nome: squadra }, effetti] = await Promise.all([
     prisma.bigliettoAuguri.findMany({
       // chi li prepara vede anche gli spenti; gli altri solo quelli accesi
       where: gestisce ? {} : { attivo: true },
       orderBy: { creatoIl: 'desc' },
     }),
     marchio(),
+    prisma.effettoFesta.findMany({ where: { logoPath: { not: null } } }),
   ]);
+  // il logo della festa, se in «Effetti delle feste» ce n'è uno per quel giorno
+  const logoDi = (r: (typeof righe)[number]) => {
+    if (!r.giornoFesta || !r.meseFesta) return undefined;
+    const d = prossimaFesta(r.giornoFesta, r.meseFesta);
+    const due = (n: number) => String(n).padStart(2, '0');
+    const giorno = `${d.getFullYear()}-${due(d.getMonth() + 1)}-${due(d.getDate())}`;
+    const e = logoDelGiorno(effetti, giorno);
+    return e ? logoFesta(e) : undefined;
+  };
   // in fila dalla festa che arriva prima; quelli senza giorno in fondo
   const quando = (r: (typeof righe)[number]) =>
     r.giornoFesta && r.meseFesta ? prossimaFesta(r.giornoFesta, r.meseFesta).getTime() : Infinity;
@@ -48,6 +59,7 @@ export default async function BigliettiPage() {
       campi: (r.campi as CampoBiglietto[]) ?? [],
       versione: r.aggiornatoIl.getTime(),
       anno: annoDelBiglietto(r),
+      logo: logoDi(r),
     } satisfies DatiBiglietto,
   }));
   const accesi = righe.filter((r) => r.attivo).length;

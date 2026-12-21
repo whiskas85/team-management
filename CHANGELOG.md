@@ -5,6 +5,15 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.120.0 — 21 dicembre 2026
+
+### Nuovo
+
+- **I biglietti col logo della festa.** Se in «Effetti delle feste» c'è un
+  logo per il giorno della festa del biglietto (il logo natalizio per Natale,
+  quello di Capodanno per il 1° gennaio…), il biglietto usa quello al posto del
+  logo della squadra. Se non c'è, resta il logo della squadra.
+
 ## 3.119.0 — 21 dicembre 2026
 
 ### Nuovo
