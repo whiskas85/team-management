@@ -1,6 +1,7 @@
 import type { ScatenanteMessaggio } from '@prisma/client';
 import { fmtDateTime } from '@/lib/format';
 import { SCATENANTI } from '@/lib/messaggi';
+import { TestoConDati } from '@/components/EditoreConDati';
 import { Badge, Campo, Vuoto } from '@/components/ui';
 import { FormAzione } from '@/components/Form';
 import { BottoneModale } from '@/components/Modale';
@@ -354,6 +355,10 @@ function CampiModello({
 }
 
 /** I segnaposto che quel tipo di messaggio sa riempire, da tenere sott'occhio mentre si scrive. */
+/** I segnaposto di un momento, per «Inserisci un dato» e i badge. */
+const datiDi = (s: ScatenanteMessaggio) =>
+  SCATENANTI[s].segnaposto.map((chiave) => ({ chiave, spiega: chiave }));
+
 function Segnaposto({ scatenante }: { scatenante: ScatenanteMessaggio }) {
   return (
     <span className="mt-1 block text-[11px] text-muted">
@@ -374,11 +379,11 @@ function CampiTesti({ scatenante }: { scatenante: ScatenanteMessaggio }) {
   return (
     <div className="grid grid-cols-1 gap-4">
       <Campo label="Testi">
-        <textarea
-          name="testo"
-          rows={10}
-          className="input"
-          placeholder={
+        <TestoConDati
+          nome="testo"
+          righe={10}
+          segnaposti={datiDi(scatenante)}
+          segnaposto={
             'Tanti auguri {nome}! 🎂\nBuon compleanno {callsign}, e che siano {anni} bene spesi.'
           }
         />
@@ -418,7 +423,7 @@ function CampiTesto({
   return (
     <div className="grid grid-cols-1 gap-4">
       <Campo label="Testo">
-        <textarea name="testo" rows={5} defaultValue={testo.testo} className="input" />
+        <TestoConDati nome="testo" righe={5} valore={testo.testo} segnaposti={datiDi(scatenante)} />
         <Segnaposto scatenante={scatenante} />
       </Campo>
 

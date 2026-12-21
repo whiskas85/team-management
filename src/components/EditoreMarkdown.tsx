@@ -1,5 +1,6 @@
 'use client';
 
+import { BadgeDati, cancellaDatoIntero } from './BadgeDati';
 import { useRef, useState, type RefObject } from 'react';
 import { Icona } from './Icona';
 import { Markdown, type Menzioni } from './Markdown';
@@ -112,6 +113,7 @@ export function EditoreMarkdown({
   senzaAnteprima = false,
   areaRef,
   onFocus,
+  dati,
 }: {
   /** Nome del campo nel form. */
   nome: string;
@@ -132,6 +134,8 @@ export function EditoreMarkdown({
   /** La casella, per chi deve scriverci dentro da fuori (i segnaposto). */
   areaRef?: RefObject<HTMLTextAreaElement | null>;
   onFocus?: () => void;
+  /** I segnaposto che l'app riempie ({nome}, {anno}…): nel testo si vedono come badge. */
+  dati?: readonly string[];
 }) {
   const [interno, setInterno] = useState(valore);
   const testo = controllato ? controllato.valore : interno;
@@ -386,6 +390,7 @@ export function EditoreMarkdown({
             onClick={(e) => forseUnaChiocciola(testo, e.currentTarget.selectionStart)}
             onFocus={onFocus}
             onKeyDown={(e) => {
+              if (dati && cancellaDatoIntero(e, dati, setTesto)) return;
               if (e.key === 'Escape' && cerca) {
                 e.preventDefault();
                 setCerca(null);
@@ -407,6 +412,7 @@ export function EditoreMarkdown({
             onBlur={() => setTimeout(() => setCerca(null), 150)}
             className="input font-mono text-xs leading-relaxed"
           />
+          {dati && <BadgeDati campo={area} testo={testo} chiavi={dati} />}
 
           {proposte.length > 0 && (
             <div className="absolute left-2 right-2 top-full z-20 mt-1 overflow-hidden rounded-md border border-line bg-surface shadow-lg sm:w-72">

@@ -3,6 +3,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { EditoreMarkdown } from './EditoreMarkdown';
 import { TendinaCerca } from './TendinaCerca';
+import { BadgeDati, cancellaDatoIntero } from './BadgeDati';
 
 type Segnaposto = { chiave: string; spiega: string };
 
@@ -53,6 +54,7 @@ export function CampoConDati({
 }) {
   const [testo, setTesto] = useState(valore);
   const casella = useRef<HTMLInputElement>(null);
+  const chiavi = segnaposti.map((s) => s.chiave);
   const inserisci = (chiave: string) => {
     const el = casella.current;
     const s = `{${chiave}}`;
@@ -74,15 +76,19 @@ export function CampoConDati({
       <div className="flex justify-end">
         <ScegliDato segnaposti={segnaposti} onScegli={inserisci} />
       </div>
-      <input
-        ref={casella}
-        name={nome}
-        value={testo}
-        onChange={(e) => setTesto(e.target.value)}
-        maxLength={maxLength}
-        className="input"
-        placeholder={segnaposto}
-      />
+      <div className="relative">
+        <input
+          ref={casella}
+          name={nome}
+          value={testo}
+          onChange={(e) => setTesto(e.target.value)}
+          onKeyDown={(e) => cancellaDatoIntero(e, chiavi, setTesto)}
+          maxLength={maxLength}
+          className="input"
+          placeholder={segnaposto}
+        />
+        <BadgeDati campo={casella} testo={testo} chiavi={chiavi} riga />
+      </div>
     </div>
   );
 }
@@ -145,7 +151,61 @@ export function EditoreConDati({
         strumenti={strumenti}
         controllato={{ valore: testo, onChange: setTesto }}
         segnaposto={segnaposto}
+        dati={segnaposti.map((s) => s.chiave)}
       />
+    </div>
+  );
+}
+
+/**
+ * Una casella di testo semplice, senza Markdown (un messaggio WhatsApp), con
+ * i segnaposto come badge e «+ Inserisci un dato».
+ */
+export function TestoConDati({
+  nome,
+  valore = '',
+  segnaposti,
+  righe = 5,
+  segnaposto,
+}: {
+  nome: string;
+  valore?: string;
+  segnaposti: readonly Segnaposto[];
+  righe?: number;
+  segnaposto?: string;
+}) {
+  const [testo, setTesto] = useState(valore);
+  const area = useRef<HTMLTextAreaElement>(null);
+  const chiavi = segnaposti.map((s) => s.chiave);
+  const inserisci = (chiave: string) => {
+    const el = area.current;
+    const s = `{${chiave}}`;
+    const da = el?.selectionStart ?? testo.length;
+    const a = el?.selectionEnd ?? da;
+    setTesto(testo.slice(0, da) + s + testo.slice(a));
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(da + s.length, da + s.length);
+    });
+  };
+  return (
+    <div className="space-y-1.5">
+      <div className="flex justify-end">
+        <ScegliDato segnaposti={segnaposti} onScegli={inserisci} />
+      </div>
+      <div className="relative">
+        <textarea
+          ref={area}
+          name={nome}
+          rows={righe}
+          value={testo}
+          onChange={(e) => setTesto(e.target.value)}
+          onKeyDown={(e) => cancellaDatoIntero(e, chiavi, setTesto)}
+          className="input"
+          placeholder={segnaposto}
+        />
+        <BadgeDati campo={area} testo={testo} chiavi={chiavi} />
+      </div>
     </div>
   );
 }

@@ -5,6 +5,21 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.122.0 — 21 dicembre 2026
+
+### Nuovo
+
+- **I dati come badge.** Nei campi in cui si scrivono i dati che l'app riempie
+  ({nome}, {anno}, {nomeCompleto}…) ora si vedono come etichette colorate:
+  «nome», «anno». Il testo salvato non cambia, le graffe restano. Un dato
+  che l'app non conosce (scritto male) si vede in rosso.
+- **Un badge si cancella intero:** Backspace subito dopo, o Canc subito prima,
+  lo toglie tutto insieme.
+- Vale nei modelli dei rinnovi (documenti, causale, intestazione, ringraziamento,
+  inoltro), nelle email dei certificati, nell'email del safeguarding e nei
+  testi dei messaggi WhatsApp, che ora hanno anche «Inserisci un dato» con la
+  ricerca.
+
 ## 3.121.0 — 21 dicembre 2026
 
 ### Nuovo

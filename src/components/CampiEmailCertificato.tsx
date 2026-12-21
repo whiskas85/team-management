@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from 'react';
 import { Campo } from './ui';
+import { BadgeDati, cancellaDatoIntero } from './BadgeDati';
 import { EditoreMarkdown, STRUMENTI_EMAIL } from './EditoreMarkdown';
 import {
   FORMATI,
@@ -89,6 +90,7 @@ export function CampiEmailCertificato({
   const [conStile, setConStile] = useState(valori ? valori.stileSquadra : true);
   const [allaPersona, setAllaPersona] = useState(valori?.allInteressato ?? false);
   const campoTesto = useRef<HTMLTextAreaElement>(null);
+  const chiavi = useMemo(() => Object.keys(segnaposto), [segnaposto]);
   const campoOggetto = useRef<HTMLInputElement>(null);
   const ultimo = useRef<'oggetto' | 'testo'>('testo');
 
@@ -255,19 +257,23 @@ export function CampiEmailCertificato({
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <div className="min-w-0 space-y-4">
           <Campo label="Oggetto">
-            <input
-              ref={campoOggetto}
-              name="oggetto"
-              required
-              maxLength={200}
-              value={oggetto}
-              onFocus={() => (ultimo.current = 'oggetto')}
-              onChange={(e) => {
-                setOggetto(e.target.value);
-                setToccato(true);
-              }}
-              className="input"
-            />
+            <div className="relative">
+              <input
+                ref={campoOggetto}
+                name="oggetto"
+                required
+                maxLength={200}
+                value={oggetto}
+                onFocus={() => (ultimo.current = 'oggetto')}
+                onChange={(e) => {
+                  setOggetto(e.target.value);
+                  setToccato(true);
+                }}
+                onKeyDown={(e) => cancellaDatoIntero(e, chiavi, setOggetto)}
+                className="input"
+              />
+              <BadgeDati campo={campoOggetto} testo={oggetto} chiavi={chiavi} riga />
+            </div>
           </Campo>
 
           <div>
@@ -351,22 +357,27 @@ export function CampiEmailCertificato({
                 }}
                 areaRef={campoTesto}
                 onFocus={() => (ultimo.current = 'testo')}
+                dati={chiavi}
               />
             ) : (
-              <textarea
-                ref={campoTesto}
-                name="testo"
-                required
-                rows={formato === 'HTML' ? 18 : 12}
-                spellCheck={formato !== 'HTML'}
-                value={testo}
-                onFocus={() => (ultimo.current = 'testo')}
-                onChange={(e) => {
-                  setTesto(e.target.value);
-                  setToccato(true);
-                }}
-                className={`input ${formato === 'HTML' ? 'num text-xs leading-relaxed' : ''}`}
-              />
+              <div className="relative">
+                <textarea
+                  ref={campoTesto}
+                  name="testo"
+                  required
+                  rows={formato === 'HTML' ? 18 : 12}
+                  spellCheck={formato !== 'HTML'}
+                  value={testo}
+                  onFocus={() => (ultimo.current = 'testo')}
+                  onChange={(e) => {
+                    setTesto(e.target.value);
+                    setToccato(true);
+                  }}
+                  onKeyDown={(e) => cancellaDatoIntero(e, chiavi, setTesto)}
+                  className={`input ${formato === 'HTML' ? 'num text-xs leading-relaxed' : ''}`}
+                />
+                <BadgeDati key={formato} campo={campoTesto} testo={testo} chiavi={chiavi} />
+              </div>
             )}
             <p className="mt-1 text-[11px] text-muted">{FORMATI[formato].spiega}</p>
             {formato !== 'TESTO' && (

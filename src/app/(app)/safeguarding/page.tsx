@@ -17,6 +17,7 @@ import { FormAzione } from '@/components/Form';
 import { Invia } from '@/components/Bottone';
 import { PiedeFinestra } from '@/components/PiedeFinestra';
 import { EditoreMarkdown, STRUMENTI_EMAIL } from '@/components/EditoreMarkdown';
+import { CampoConDati, EditoreConDati } from '@/components/EditoreConDati';
 import { Icona } from '@/components/Icona';
 import { inviaSafeguarding, salvaSafeguarding } from '@/actions/safeguarding';
 
@@ -134,7 +135,9 @@ export default async function SafeguardingPage() {
                       nome="modello"
                       valore={sg?.modello}
                       righe={22}
-                      segnaposto={'# MODELLO ORGANIZZATIVO E DI CONTROLLO\n\nIncolla qui il testo del modello…'}
+                      segnaposto={
+                        '# MODELLO ORGANIZZATIVO E DI CONTROLLO\n\nIncolla qui il testo del modello…'
+                      }
                     />
                   </Campo>
                 </div>
@@ -196,8 +199,8 @@ export default async function SafeguardingPage() {
             </div>
           )}
           <p className="mt-3 text-[11px] text-muted">
-            Puoi rivolgerti al Responsabile per qualsiasi abuso, molestia o discriminazione che
-            hai subito o visto, a voce o per email: la segnalazione resta riservata.
+            Puoi rivolgerti al Responsabile per qualsiasi abuso, molestia o discriminazione che hai
+            subito o visto, a voce o per email: la segnalazione resta riservata.
           </p>
         </div>
 
@@ -232,20 +235,21 @@ export default async function SafeguardingPage() {
                         </select>
                       </Campo>
                       <Campo label="Oggetto">
-                        <input
-                          name="oggetto"
-                          defaultValue={sg?.emailOggetto || OGGETTO_PARTENZA}
-                          className="input"
+                        <CampoConDati
+                          nome="oggetto"
+                          valore={sg?.emailOggetto || OGGETTO_PARTENZA}
+                          segnaposti={SEGNAPOSTI_SAFEGUARDING}
                           maxLength={200}
                         />
                       </Campo>
                     </div>
                     <div className="mt-3">
                       <Campo label="Testo" span>
-                        <EditoreMarkdown
+                        <EditoreConDati
                           nome="testo"
                           valore={sg?.emailTesto || TESTO_PARTENZA}
                           righe={14}
+                          segnaposti={SEGNAPOSTI_SAFEGUARDING}
                           strumenti={STRUMENTI_EMAIL}
                         />
                       </Campo>
@@ -266,8 +270,8 @@ export default async function SafeguardingPage() {
                   </FormAzione>
                 ) : (
                   <p className="text-sm text-warn">
-                    Prima scrivi il modello e nome ed email del Responsabile, con «Modifica» in
-                    cima alla pagina: sono quello che l&apos;email fa conoscere.
+                    Prima scrivi il modello e nome ed email del Responsabile, con «Modifica» in cima
+                    alla pagina: sono quello che l&apos;email fa conoscere.
                   </p>
                 )}
               </BottoneModale>

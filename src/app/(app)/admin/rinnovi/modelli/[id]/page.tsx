@@ -16,7 +16,7 @@ import { Invia } from '@/components/Bottone';
 import { AzioneBottone } from '@/components/AzioneBottone';
 import { ElencoOrdinabile } from '@/components/ElencoOrdinabile';
 import { STRUMENTI_EMAIL } from '@/components/EditoreMarkdown';
-import { CampoConDati, EditoreConDati } from '@/components/EditoreConDati';
+import { CampoConDati, EditoreConDati, TestoConDati } from '@/components/EditoreConDati';
 import { FormPasso } from '@/components/FormPasso';
 import {
   eliminaModello,
@@ -513,12 +513,12 @@ export default async function ModelloPage({ params }: { params: Promise<{ id: st
                 />
               </div>
               <Campo label="Righe accanto al logo">
-                <textarea
-                  name="intestazione"
-                  rows={4}
-                  defaultValue={m.intestazione ?? ''}
-                  className="input"
-                  placeholder={
+                <TestoConDati
+                  nome="intestazione"
+                  righe={4}
+                  valore={m.intestazione ?? ''}
+                  segnaposti={SEGNAPOSTI}
+                  segnaposto={
                     'A.S.D. La Tua Associazione\nVia Roma 1 · 00100 Roma (RM)\ninfo@associazione.it · Tel. 333 123 4567'
                   }
                 />
@@ -582,11 +582,11 @@ export default async function ModelloPage({ params }: { params: Promise<{ id: st
               </Campo>
             </div>
             <Campo label="Oggetto">
-              <input
-                name="inoltroOggetto"
-                defaultValue={m.inoltroOggetto ?? ''}
-                className="input"
-                placeholder="Documenti di {nomeCompleto} · {anno}"
+              <CampoConDati
+                nome="inoltroOggetto"
+                valore={m.inoltroOggetto ?? ''}
+                segnaposti={SEGNAPOSTI}
+                segnaposto="Documenti di {nomeCompleto} · {anno}"
               />
             </Campo>
             <div>
