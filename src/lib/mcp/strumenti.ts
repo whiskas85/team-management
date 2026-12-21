@@ -1756,7 +1756,7 @@ const logoFestaMcp: Strumento = {
 const caricaBiglietto: Strumento = {
   nome: 'carica_biglietto',
   descrizione:
-    'Carica un biglietto di auguri da un modello SVG (il testo del file). I segnaposto fra doppie graffe diventano i campi da compilare: {{nome}}, {{dedica=testo proposto}}, {{a_chi:Etichetta=testo proposto}}; {{logo}}, {{squadra}} e {{anno}} li riempie l’app. Caratteri: "Great Vibes", "Cinzel", "Montserrat". Niente script, foreignObject, attributi on… o collegamenti esterni. Nasce spento, a meno di accendi=true.',
+    'Carica un biglietto di auguri da un modello SVG (il testo del file). I segnaposto fra doppie graffe diventano i campi da compilare: {{nome}}, {{dedica=testo proposto}}, {{a_chi:Etichetta=testo proposto}}, {{nome?:Etichetta}} facoltativo (con data-se="nome" / data-se-non="nome" sugli elementi che compaiono solo con o senza); {{logo}}, {{squadra}} e {{anno}} li riempie l’app. Caratteri: "Great Vibes", "Cinzel", "Montserrat". Niente script, foreignObject, attributi on… o collegamenti esterni. Nasce spento, a meno di accendi=true.',
   permesso: (me) => puo(me, 'biglietti.gestisci'),
   scrive: true,
   parametri: {
@@ -1765,12 +1765,22 @@ const caricaBiglietto: Strumento = {
       nome: { type: 'string', description: 'Il nome del biglietto, es. «Natale 2026».' },
       svg: { type: 'string', description: 'Il testo completo del file SVG.' },
       accendi: { type: 'boolean', description: 'Vero per renderlo subito visibile a tutti.' },
+      sostituisci: {
+        type: 'boolean',
+        description:
+          'Vero per mettere il modello al posto di quello di un biglietto con lo stesso nome, invece di crearne un altro.',
+      },
     },
     required: ['nome', 'svg'],
   },
   async esegui(_me, arg) {
     const svg = typeof arg.svg === 'string' ? arg.svg : '';
-    const b = await registraBiglietto(testo(arg, 'nome'), svg, arg.accendi === true);
+    const b = await registraBiglietto(
+      testo(arg, 'nome'),
+      svg,
+      arg.accendi === true,
+      arg.sostituisci === true,
+    );
     const campi = (b.campi as { etichetta: string }[]).map((c) => c.etichetta);
     return {
       fatto: `Biglietto «${b.nome}» caricato${b.attivo ? ' e acceso' : ', spento'}.`,

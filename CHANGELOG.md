@@ -5,6 +5,21 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.118.0 — 21 dicembre 2026
+
+### Nuovo
+
+- **Biglietti col nome, se vuoi.** Un modello può avere un campo facoltativo
+  (`{{nome?:Nome della persona}}`): chi manda il biglietto sceglie con un
+  interruttore «Personalizza con il nome» se metterlo o no. Spento, il
+  biglietto resta generico; acceso, compare il nome.
+- **Due impaginazioni nello stesso modello.** Un elemento con
+  `data-se="nome"` compare solo quando il nome c'è, uno con
+  `data-se-non="nome"` solo quando non c'è: il titolo può alzarsi per fare
+  posto al nome. Il prompt per l'IA lo spiega.
+- Lo strumento MCP `carica_biglietto` può sostituire il modello di un
+  biglietto con lo stesso nome invece di crearne un doppione.
+
 ## 3.117.0 — 21 dicembre 2026
 
 ### Nuovo

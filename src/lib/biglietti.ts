@@ -11,6 +11,12 @@
  *   {{dedica=Buone feste a tutti}}   campo «Dedica», col testo già proposto
  *   {{a_chi:A chi è dedicato}}       campo con un'etichetta scelta
  *   {{firma:Firma=dalla squadra}}    etichetta e testo proposto
+ *   {{nome?:Nome della persona}}     facoltativo: chi lo manda sceglie con un
+ *                                    interruttore se metterlo o no
+ *
+ * Un elemento con data-se="nome" compare solo se il nome c'è; uno con
+ * data-se-non="nome" solo se non c'è: così un biglietto può avere due
+ * impaginazioni, con il nome e senza.
  *
  * Tre li riempie l'app da sola: {{logo}} (il logo della squadra, da mettere in
  * un <image href="{{logo}}">), {{squadra}} (il nome) e {{anno}}.
@@ -30,9 +36,11 @@ export type CampoBiglietto = {
   chiave: string;
   etichetta: string;
   proposto: string;
+  /** Con il punto di domanda: chi lo manda sceglie se metterlo o no. */
+  facoltativo?: boolean;
 };
 
-const SEGNAPOSTO = /\{\{\s*([a-zA-Z][a-zA-Z0-9_]*)\s*(?::([^=}]*))?(?:=([^}]*))?\}\}/g;
+const SEGNAPOSTO = /\{\{\s*([a-zA-Z][a-zA-Z0-9_]*)\s*(\?)?\s*(?::([^=}]*))?(?:=([^}]*))?\}\}/g;
 
 const etichettaDa = (chiave: string) => {
   const t = chiave.replace(/_/g, ' ').trim();
@@ -46,12 +54,14 @@ export function campiDi(svg: string): CampoBiglietto[] {
     const chiave = m[1].toLowerCase();
     if ((AUTOMATICI as readonly string[]).includes(chiave)) continue;
     const giaVisto = visti.get(chiave);
-    const etichetta = m[2]?.trim() || giaVisto?.etichetta || etichettaDa(chiave);
-    const proposto = m[3] ?? giaVisto?.proposto ?? '';
+    // m[2] è il punto di domanda dei facoltativi, m[3] l'etichetta, m[4] il proposto
+    const etichetta = m[3]?.trim() || giaVisto?.etichetta || etichettaDa(chiave);
+    const proposto = m[4] ?? giaVisto?.proposto ?? '';
     visti.set(chiave, {
       chiave,
       etichetta: etichetta.slice(0, 50),
       proposto: proposto.slice(0, 200),
+      facoltativo: !!m[2] || !!giaVisto?.facoltativo,
     });
   }
   return [...visti.values()].slice(0, 12);
@@ -132,7 +142,9 @@ Regole del formato (obbligatorie):
    - {{nome}} → crea il campo «Nome»
    - {{dedica=Buone feste a tutti}} → campo «Dedica» con il testo già proposto
    - {{a_chi:A chi è dedicato=a tutti voi}} → etichetta scelta e testo proposto
+   - {{nome?:Nome della persona}} → campo FACOLTATIVO: chi manda il biglietto sceglie con un interruttore se metterlo o no
    Le chiavi sono parole senza spazi (usa _ al posto dello spazio).
+   Per un campo facoltativo puoi preparare due impaginazioni: un elemento (o un <g>) con data-se="nome" compare solo quando il nome c'è, uno con data-se-non="nome" solo quando non c'è (es. il titolo più in alto quando sotto c'è il nome).
 5. Segnaposto che l'app riempie da sola: {{logo}} è il logo della squadra (usalo così: <image href="{{logo}}" x="…" y="…" width="…" height="…"/>), {{squadra}} è il nome della squadra, {{anno}} l'anno in corso.
 6. Per un testo che può diventare lungo, aggiungi al <text> l'attributo data-larghezza-max="900" (in pixel): se il testo scritto è più largo, l'app rimpicciolisce il carattere fino a farlo stare. Usa text-anchor="middle" per centrarlo e scrivi font-size, font-family e font-weight come attributi del <text>.
 7. Lascia lo spazio per i testi: lo sfondo non deve avere scritte sotto i segnaposto.

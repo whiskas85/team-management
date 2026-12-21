@@ -1,7 +1,7 @@
 import { revalidatePath } from 'next/cache';
 import { prisma } from './db';
 import { MAX_MODELLO, campiDi, misureDi, problemiDi } from './biglietti';
-import { salvaAllegato, type RegoleFile } from './storage';
+import { eliminaAllegato, salvaAllegato, type RegoleFile } from './storage';
 
 /*
  * Il salvataggio dei modelli dei biglietti, fuori dal file delle azioni: lì
@@ -32,12 +32,27 @@ export async function salvaModello(svg: string) {
  * Un biglietto nuovo da un modello SVG. Lo usa anche l'assistente (strumento
  * MCP carica_biglietto): stessi controlli, stesso posto.
  */
-export async function registraBiglietto(nome: string, svg: string, attivo: boolean) {
+export async function registraBiglietto(
+  nome: string,
+  svg: string,
+  attivo: boolean,
+  sostituisci = false,
+) {
   if (!nome.trim()) throw new Error('Dai un nome al biglietto: «Natale 2026», «Pasqua»…');
   const modello = await salvaModello(svg);
-  const b = await prisma.bigliettoAuguri.create({
-    data: { nome: nome.trim().slice(0, 60), ...modello, attivo },
-  });
+  // con «sostituisci», un biglietto con lo stesso nome prende il modello nuovo
+  // invece di averne un doppione accanto
+  const prima = sostituisci
+    ? await prisma.bigliettoAuguri.findFirst({
+        where: { nome: { equals: nome.trim(), mode: 'insensitive' } },
+      })
+    : null;
+  const b = prima
+    ? await prisma.bigliettoAuguri.update({ where: { id: prima.id }, data: { ...modello, attivo } })
+    : await prisma.bigliettoAuguri.create({
+        data: { nome: nome.trim().slice(0, 60), ...modello, attivo },
+      });
+  if (prima) await eliminaAllegato(prima.modelloPath);
   revalidatePath('/biglietti');
   return b;
 }

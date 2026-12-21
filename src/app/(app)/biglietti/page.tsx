@@ -127,7 +127,10 @@ export default async function BigliettiPage() {
                   </p>
                   {dati.campi.length > 0 && (
                     <p className="mt-0.5 truncate text-xs text-muted">
-                      Da compilare: {dati.campi.map((c) => c.etichetta).join(', ')}
+                      Da compilare:{' '}
+                      {dati.campi
+                        .map((c) => (c.facoltativo ? `${c.etichetta} (se vuoi)` : c.etichetta))
+                        .join(', ')}
                     </p>
                   )}
                 </div>
@@ -221,6 +224,12 @@ function GuidaModello() {
           <li>
             <code className="text-ink">{'{{a_chi:A chi è dedicato}}'}</code> un campo con
             l’etichetta che scegli tu;
+          </li>
+          <li>
+            <code className="text-ink">{'{{nome?:Nome della persona}}'}</code> un campo facoltativo:
+            chi lo manda sceglie con un interruttore se metterlo. Un elemento con{' '}
+            <code className="text-ink">data-se=&quot;nome&quot;</code> compare solo col nome, uno
+            con <code className="text-ink">data-se-non=&quot;nome&quot;</code> solo senza;
           </li>
           <li>
             <code className="text-ink">{'{{logo}}'}</code>,{' '}

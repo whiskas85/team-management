@@ -130,6 +130,12 @@ async function svgFinito(b: DatiBiglietto, valori: Record<string, string>, squad
   });
   const doc = new DOMParser().parseFromString(pieno, 'image/svg+xml');
   if (doc.querySelector('parsererror')) throw new Error('Il modello ha un errore e non si legge.');
+  // le due impaginazioni: con il campo compilato e senza
+  const pieno_ = (k: string | null) => !!k && !!valori[k.toLowerCase()]?.trim();
+  for (const el of doc.querySelectorAll('[data-se]'))
+    if (!pieno_(el.getAttribute('data-se'))) el.remove();
+  for (const el of doc.querySelectorAll('[data-se-non]'))
+    if (pieno_(el.getAttribute('data-se-non'))) el.remove();
   stringiTesti(doc);
   const svg = doc.documentElement;
   const NS = 'http://www.w3.org/2000/svg';
@@ -252,7 +258,22 @@ export function AnteprimaBiglietto({ b, squadra }: { b: DatiBiglietto; squadra: 
  * risultato, lo scarica o lo condivide — dal telefono, dritto su WhatsApp.
  */
 export function PersonalizzaBiglietto({ b, squadra }: { b: DatiBiglietto; squadra: string }) {
-  const [valori, setValori] = useState<Record<string, string>>(() => proposti(b));
+  const [scritti, setScritti] = useState<Record<string, string>>(() => proposti(b));
+  // i campi facoltativi accesi: partono accesi solo se hanno un testo proposto
+  const [accesi, setAccesi] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(b.campi.filter((c) => c.facoltativo).map((c) => [c.chiave, !!c.proposto])),
+  );
+  // quello che va sul biglietto: un facoltativo spento è come vuoto
+  const valori = useMemo(
+    () =>
+      Object.fromEntries(
+        b.campi.map((c) => [
+          c.chiave,
+          c.facoltativo && !accesi[c.chiave] ? '' : (scritti[c.chiave] ?? ''),
+        ]),
+      ),
+    [b, scritti, accesi],
+  );
   const [lavoro, setLavoro] = useState<'fermo' | 'scarico' | 'condivido'>('fermo');
 
   const scarica = async () => {
@@ -297,21 +318,48 @@ export function PersonalizzaBiglietto({ b, squadra }: { b: DatiBiglietto; squadr
           </p>
         ) : (
           <>
-            {b.campi.map((c) => (
-              <label key={c.chiave} className="block">
-                <span className="mb-1 block text-xs text-muted">{c.etichetta}</span>
-                <input
-                  value={valori[c.chiave] ?? ''}
-                  maxLength={120}
-                  onChange={(e) => setValori((v) => ({ ...v, [c.chiave]: e.target.value }))}
-                  className="input"
-                  placeholder={c.proposto || c.etichetta}
-                />
-              </label>
-            ))}
+            {b.campi.map((c) =>
+              c.facoltativo ? (
+                <div key={c.chiave} className="space-y-2">
+                  {/* sì o no, poi il campo: spento, il biglietto resta generico */}
+                  <label className="flex items-center justify-between gap-3 text-sm">
+                    <span>Personalizza con {c.etichetta.toLowerCase()}</span>
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      checked={!!accesi[c.chiave]}
+                      onChange={(e) => setAccesi((v) => ({ ...v, [c.chiave]: e.target.checked }))}
+                      className="h-5 w-5 accent-nvg"
+                    />
+                  </label>
+                  {accesi[c.chiave] && (
+                    <input
+                      value={scritti[c.chiave] ?? ''}
+                      maxLength={120}
+                      onChange={(e) => setScritti((v) => ({ ...v, [c.chiave]: e.target.value }))}
+                      className="input"
+                      placeholder={c.etichetta}
+                      aria-label={c.etichetta}
+                      autoFocus
+                    />
+                  )}
+                </div>
+              ) : (
+                <label key={c.chiave} className="block">
+                  <span className="mb-1 block text-xs text-muted">{c.etichetta}</span>
+                  <input
+                    value={scritti[c.chiave] ?? ''}
+                    maxLength={120}
+                    onChange={(e) => setScritti((v) => ({ ...v, [c.chiave]: e.target.value }))}
+                    className="input"
+                    placeholder={c.proposto || c.etichetta}
+                  />
+                </label>
+              ),
+            )}
             <button
               type="button"
-              onClick={() => setValori(proposti(b))}
+              onClick={() => setScritti(proposti(b))}
               className="text-xs text-muted underline hover:text-ink"
             >
               Rimetti i testi proposti
