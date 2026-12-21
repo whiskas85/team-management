@@ -5,6 +5,26 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.123.0 — 21 dicembre 2026
+
+### Nuovo
+
+- **Iscrizioni programmate.** In «Rinnovi e iscrizioni → Invia», sotto le
+  persone spuntate, si sceglie «Adesso» o «Programma»: con «Programma» si mette
+  giorno e ora, e le pratiche partono da sole (notifica ed email comprese).
+- **Gli invii programmati si gestiscono dopo.** In cima alla scheda c'è la card
+  «Invii programmati»: per ognuno quando parte, quante persone, con che modello
+  e chi. Si può togliere, modificare (giorno, ora, persone, modello) o mandare
+  subito con «Manda ora».
+- Chi è già in un invio programmato si vede nell'elenco («In un invio
+  programmato: 10 gen, 09:00») e non parte spuntato. Chi nel frattempo ha
+  già ricevuto la pratica dell'anno non la riceve due volte.
+
+### Corretto
+
+- La scheda Invia passava al browser i modelli interi: ora solo quello che
+  serve (spariscono gli avvisi in console).
+
 ## 3.122.2 — 21 dicembre 2026
 
 ### Corretto

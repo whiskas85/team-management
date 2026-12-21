@@ -2,7 +2,16 @@ import { linkVedi } from '@/lib/vedi';
 import Link from 'next/link';
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { fmtDate, fmtEuro, inputDate, nomeCompleto } from '@/lib/format';
+import {
+  fmtDate,
+  fmtDateTime,
+  fmtEuro,
+  inputDate,
+  inputDateTime,
+  nomeCompleto,
+} from '@/lib/format';
+import { gruppiDi } from '@/lib/rinnovi-invio';
+import { BottoneElimina } from '@/components/CardRiga';
 import {
   ETICHETTA_TAPPA,
   avanzamento,
@@ -22,6 +31,8 @@ import { SceltaAnno } from '@/components/SceltaAnno';
 import {
   impostaAnnoIscrizioni,
   duplicaModello,
+  eliminaInvioProgrammato,
+  mandaOraInvio,
   rimandaPratica,
   salvaModello,
   togliPratica,
@@ -213,7 +224,9 @@ export default async function RinnoviPage({
         <SchedaInvia
           stagioneId={stagione.id}
           anno={stagione.nome}
-          modelli={modelli.filter((m) => m.attivo)}
+          modelli={modelli
+            .filter((m) => m.attivo)
+            .map((m) => ({ id: m.id, nome: m.nome, tipo: m.tipo }))}
           gia={new Set(pratiche.map((p) => p.userId))}
         />
       )}
@@ -572,29 +585,155 @@ async function SchedaInvia({
     _count: { _all: true },
   });
   const quante = new Map(giocate.map((g) => [g.userId, g._count._all]));
-  const candidato = (p: (typeof persone)[number]): Candidato => ({
-    id: p.id,
-    nome: nomeCompleto(p),
-    sotto: p.stato === 'DA_RICONFERMARE' ? 'Da riconfermare' : p.email,
-    giocate: quante.get(p.id) ?? 0,
-    gia: gia.has(p.id),
-  });
-  const squadra = persone
-    .filter((p) => p.stato === 'SQUADRA' || p.stato === 'DA_RICONFERMARE')
-    .map(candidato)
-    .sort((a, b) => a.nome.localeCompare(b.nome));
-  const nuovi = persone
-    .filter((p) => p.stato !== 'SQUADRA' && p.stato !== 'DA_RICONFERMARE')
-    .map(candidato)
-    .sort((a, b) => b.giocate - a.giocate || a.nome.localeCompare(b.nome));
+
+  // gli invii programmati che non sono ancora partiti, dal più vicino
+  const invii = (
+    await prisma.invioIscrizioni.findMany({
+      where: { inviatoIl: null },
+      orderBy: { quando: 'asc' },
+    })
+  ).map((i) => ({ ...i, gruppi: gruppiDi(i.gruppi) }));
+  const nomeDi = new Map(persone.map((p) => [p.id, nomeCompleto(p)]));
+  const nomeModello = new Map(modelli.map((m) => [m.id, m.nome]));
+
+  // chi è già in un invio programmato (tolto quello che si sta cambiando)
+  const programmati = (escludi?: string) => {
+    const m = new Map<string, string>();
+    for (const i of invii)
+      if (i.id !== escludi)
+        for (const g of i.gruppi)
+          for (const u of g.persone) if (!m.has(u)) m.set(u, fmtDateTime(i.quando));
+    return m;
+  };
+  const candidati = (escludi?: string) => {
+    const prog = programmati(escludi);
+    const candidato = (p: (typeof persone)[number]): Candidato => ({
+      id: p.id,
+      nome: nomeCompleto(p),
+      sotto: p.stato === 'DA_RICONFERMARE' ? 'Da riconfermare' : p.email,
+      giocate: quante.get(p.id) ?? 0,
+      gia: gia.has(p.id),
+      programmato: prog.get(p.id) ?? null,
+    });
+    return {
+      squadra: persone
+        .filter((p) => p.stato === 'SQUADRA' || p.stato === 'DA_RICONFERMARE')
+        .map(candidato)
+        .sort((a, b) => a.nome.localeCompare(b.nome)),
+      nuovi: persone
+        .filter((p) => p.stato !== 'SQUADRA' && p.stato !== 'DA_RICONFERMARE')
+        .map(candidato)
+        .sort((a, b) => b.giocate - a.giocate || a.nome.localeCompare(b.nome)),
+    };
+  };
+  const tutti = candidati();
+  const minimo = inputDateTime(new Date());
+  const personeInvii = invii.reduce(
+    (t, i) => t + i.gruppi.reduce((u, g) => u + g.persone.length, 0),
+    0,
+  );
 
   return (
-    <div className="card">
-      <p className="titolo-sezione">Manda le iscrizioni del {anno}</p>
-      <p className="mb-4 mt-0.5 text-[11px] text-muted">
-        Ognuno la trova nel riquadro d’oro della sua pagina iniziale, e gli arriva la notifica.
-      </p>
-      <InvioPratiche squadra={squadra} nuovi={nuovi} modelli={modelli} anno={anno} />
+    <div className="space-y-4">
+      {invii.length > 0 && (
+        <div className="card">
+          <p className="titolo-sezione">Invii programmati</p>
+          <p className="mt-0.5 text-[11px] text-muted">
+            {invii.length} {invii.length === 1 ? 'invio' : 'invii'} · {personeInvii}{' '}
+            {personeInvii === 1 ? 'persona' : 'persone'}: partono da soli all’ora scelta. Chi nel
+            frattempo ha già la pratica non la riceve due volte.
+          </p>
+          <ul className="mt-3 divide-y divide-line">
+            {invii.map((i) => {
+              const quanti = i.gruppi.reduce((t, g) => t + g.persone.length, 0);
+              // i due gruppi del modulo: la squadra e i nuovi, ognuno col suo modello
+              const sq = i.gruppi.find((g) => g.gruppo === 'squadra');
+              const nu = i.gruppi.find((g) => g.gruppo === 'nuovi');
+              const c = candidati(i.id);
+              return (
+                <li key={i.id} className="py-3">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-medium text-ink">{fmtDateTime(i.quando)}</p>
+                      <p className="text-xs text-muted">
+                        {quanti} {quanti === 1 ? 'persona' : 'persone'} ·{' '}
+                        {i.gruppi
+                          .map(
+                            (g) =>
+                              `${nomeModello.get(g.modelloId) ?? 'modello tolto'} (${g.persone.length})`,
+                          )
+                          .join(' · ')}
+                      </p>
+                      <p className="mt-1 text-[11px] text-muted">
+                        {i.gruppi
+                          .flatMap((g) => g.persone)
+                          .map((u) => nomeDi.get(u) ?? 'uscito dal gestionale')
+                          .join(', ')}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+                      <BottoneElimina
+                        azione={eliminaInvioProgrammato}
+                        valori={{ id: i.id }}
+                        etichetta={`Togli l’invio del ${fmtDateTime(i.quando)}`}
+                        conferma="Togliere questo invio programmato? Le pratiche non partiranno."
+                      />
+                      <BottoneModale
+                        etichetta="Modifica"
+                        icona="modifica"
+                        titolo={`Invio del ${fmtDateTime(i.quando)}`}
+                        className="btn-ghost btn-sm"
+                        larga="molto"
+                      >
+                        <InvioPratiche
+                          squadra={c.squadra}
+                          nuovi={c.nuovi}
+                          modelli={modelli}
+                          anno={anno}
+                          minimo={minimo}
+                          modifica={{
+                            id: i.id,
+                            quando: inputDateTime(i.quando),
+                            squadra: sq?.persone ?? [],
+                            nuovi: nu?.persone ?? [],
+                            modelloSquadra: sq?.modelloId,
+                            modelloNuovi: nu?.modelloId,
+                          }}
+                        />
+                      </BottoneModale>
+                      <AzioneBottone
+                        azione={mandaOraInvio}
+                        valori={{ id: i.id }}
+                        icona="invita"
+                        className="btn-primary btn-sm"
+                        conferma={`Mandare adesso le ${quanti} pratiche, invece del ${fmtDateTime(i.quando)}?`}
+                      >
+                        Manda ora
+                      </AzioneBottone>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+      <div className="card">
+        <p className="titolo-sezione">Manda le iscrizioni del {anno}</p>
+        <p className="mb-4 mt-0.5 text-[11px] text-muted">
+          Ognuno la trova nel riquadro d’oro della sua pagina iniziale, e gli arriva la notifica.
+          Puoi mandarle adesso o programmarle per un giorno e un’ora.
+        </p>
+        <InvioPratiche
+          // un invio programmato, cambiato o tolto: il modulo riparte pulito
+          key={invii.map((i) => i.id).join()}
+          squadra={tutti.squadra}
+          nuovi={tutti.nuovi}
+          modelli={modelli}
+          anno={anno}
+          minimo={minimo}
+        />
+      </div>
     </div>
   );
 }

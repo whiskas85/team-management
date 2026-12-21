@@ -1,3 +1,4 @@
+import { inviiIscrizioniDaFare } from '@/lib/rinnovi-invio';
 import { NextResponse } from 'next/server';
 import { assicuraInAnticipo, avvisaCertificatiInScadenza } from '@/lib/lavori';
 import { emailScadenzaCertificati } from '@/lib/email-certificati';
@@ -37,22 +38,32 @@ export async function POST(req: Request) {
      * non sarebbe un buon motivo per non avvisare nessuno della sua visita
      * medica.
      */
-    const [assicurazioni, certificati, sondaggi, polizze, viaggi, emailCertificati, sistema] =
-      await Promise.allSettled([
-        assicuraInAnticipo(),
-        avvisaCertificatiInScadenza(),
-        // i sondaggi scaduti: l'avviso con il risultato a chi li ha ricevuti
-        avvisaSondaggiScaduti(),
-        // le polizze prova rilette dal portale alle 14 e alle 19: se ne sono
-        // arrivate, l'avviso a chi segue i nuovi
-        leggiPolizzeProgrammata(),
-        // gli indirizzi delle macchinate, una settimana dopo l'attività
-        dimenticaIndirizziViaggi(),
-        // le email prima della scadenza dei certificati, regola per regola
-        emailScadenzaCertificati(),
-        // «sono passato di qui» per la pagina Sistema, e la misura del giorno
-        segnaLavori(),
-      ]);
+    const [
+      assicurazioni,
+      certificati,
+      sondaggi,
+      polizze,
+      viaggi,
+      emailCertificati,
+      iscrizioni,
+      sistema,
+    ] = await Promise.allSettled([
+      assicuraInAnticipo(),
+      avvisaCertificatiInScadenza(),
+      // i sondaggi scaduti: l'avviso con il risultato a chi li ha ricevuti
+      avvisaSondaggiScaduti(),
+      // le polizze prova rilette dal portale alle 14 e alle 19: se ne sono
+      // arrivate, l'avviso a chi segue i nuovi
+      leggiPolizzeProgrammata(),
+      // gli indirizzi delle macchinate, una settimana dopo l'attività
+      dimenticaIndirizziViaggi(),
+      // le email prima della scadenza dei certificati, regola per regola
+      emailScadenzaCertificati(),
+      // le iscrizioni programmate la cui ora è arrivata
+      inviiIscrizioniDaFare(),
+      // «sono passato di qui» per la pagina Sistema, e la misura del giorno
+      segnaLavori(),
+    ]);
 
     const letto = <T>(r: PromiseSettledResult<T>) =>
       r.status === 'fulfilled' ? r.value : { errore: String(r.reason) };
@@ -65,6 +76,7 @@ export async function POST(req: Request) {
       polizze: letto(polizze),
       viaggi: letto(viaggi),
       emailCertificati: letto(emailCertificati),
+      iscrizioni: letto(iscrizioni),
       sistema: letto(sistema),
     });
   } catch (e) {

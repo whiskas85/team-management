@@ -8,6 +8,7 @@ import { after } from 'next/server';
 import { redirect } from 'next/navigation';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db';
+import { fmtDateTime } from '@/lib/format';
 import { requireUser } from '@/lib/auth';
 import { puo } from '@/lib/permessi';
 import { bool, data, enumVal, num, str, strOpt, type StatoForm } from '@/lib/form';
@@ -33,6 +34,7 @@ import {
 import { campiDelPdf, markdownDaDocx } from '@/lib/rinnovi-pdf';
 import { creaOrdineIscrizione, scelteDaForm, verificaScelte } from '@/lib/merch-iscrizione';
 import { pdfDelPasso } from '@/lib/rinnovi-documento';
+import { creaPratiche, partiInvio, testoEsito, type GruppoInvio } from '@/lib/rinnovi-invio';
 
 const GESTIONE = 'nuovi.iscrizioni' as const;
 
@@ -399,14 +401,19 @@ export async function campiPdfPasso(passoId: string): Promise<string[]> {
 
 // ------------------------------------------------------------------ invio
 
-/** Manda le pratiche: chi è spuntato, ognuno col modello del suo gruppo. */
-export async function inviaPratiche(_p: StatoForm, fd: FormData): Promise<StatoForm> {
-  const me = await gestore();
-  if (!me) return { errore: 'Le iscrizioni le manda chi le gestisce.' };
-  const stagione = await stagioneIscrizioni();
+/** I due gruppi del modulo d'invio: chi è spuntato, ognuno col modello del suo gruppo. */
+async function gruppiDalModulo(fd: FormData): Promise<{ gruppi?: GruppoInvio[]; errore?: string }> {
   const gruppi = [
-    { modelloId: str(fd, 'modelloSquadra'), persone: fd.getAll('squadra').map(String) },
-    { modelloId: str(fd, 'modelloNuovi'), persone: fd.getAll('nuovi').map(String) },
+    {
+      gruppo: 'squadra' as const,
+      modelloId: str(fd, 'modelloSquadra'),
+      persone: fd.getAll('squadra').map(String),
+    },
+    {
+      gruppo: 'nuovi' as const,
+      modelloId: str(fd, 'modelloNuovi'),
+      persone: fd.getAll('nuovi').map(String),
+    },
   ].filter((g) => g.persone.length > 0);
   if (gruppi.length === 0) return { errore: 'Spunta almeno una persona.' };
   for (const g of gruppi)
@@ -415,43 +422,102 @@ export async function inviaPratiche(_p: StatoForm, fd: FormData): Promise<StatoF
       !(await prisma.modelloIscrizione.findFirst({ where: { id: g.modelloId, attivo: true } }))
     )
       return { errore: 'Scegli il modello per ogni gruppo con persone spuntate.' };
+  return { gruppi };
+}
 
-  const gia = new Set(
-    (
-      await prisma.praticaIscrizione.findMany({
-        where: { stagioneId: stagione.id },
-        select: { userId: true },
-      })
-    ).map((p) => p.userId),
-  );
-  let mandate = 0;
-  const avvisati: string[] = [];
-  for (const g of gruppi) {
-    for (const userId of g.persone) {
-      if (gia.has(userId)) continue;
-      gia.add(userId);
-      const creata = await prisma.praticaIscrizione.create({
-        data: {
-          modelloId: g.modelloId,
-          userId,
-          stagioneId: stagione.id,
-          inviataDaId: me.id,
-          eventi: { create: { cosa: 'INVIATA', chiId: me.id } },
-        },
-      });
-      mandate++;
-      avvisati.push(creata.id);
-    }
+/** L'ora dell'invio programmato: dev'essere più avanti di adesso. */
+function quandoDalModulo(fd: FormData): { quando?: Date; errore?: string } {
+  const quando = data(fd, 'quando');
+  if (!quando || isNaN(quando.getTime())) return { errore: 'Scegli il giorno e l’ora dell’invio.' };
+  if (quando.getTime() < Date.now() + 60_000)
+    return {
+      errore:
+        'L’invio programmato va messo più avanti di adesso. Per mandarle ora scegli «Adesso».',
+    };
+  if (quando.getFullYear() > new Date().getFullYear() + 2)
+    return { errore: `L’anno ${quando.getFullYear()} non sembra giusto: controlla la data.` };
+  return { quando };
+}
+
+/**
+ * Manda le pratiche, subito o a una data: «Adesso» le crea qui, «Programma»
+ * mette l'invio in calendario e partono da sole all'ora scelta.
+ */
+export async function inviaPratiche(_p: StatoForm, fd: FormData): Promise<StatoForm> {
+  const me = await gestore();
+  if (!me) return { errore: 'Le iscrizioni le manda chi le gestisce.' };
+  const stagione = await stagioneIscrizioni();
+  const { gruppi, errore } = await gruppiDalModulo(fd);
+  if (!gruppi) return { errore };
+
+  if (str(fd, 'modo') === 'programma') {
+    const q = quandoDalModulo(fd);
+    if (!q.quando) return { errore: q.errore };
+    await prisma.invioIscrizioni.create({
+      data: {
+        stagioneId: stagione.id,
+        quando: q.quando,
+        gruppi: gruppi as Prisma.InputJsonValue,
+        creatoDaId: me.id,
+      },
+    });
+    aggiorna();
+    const quante = gruppi.reduce((t, g) => t + g.persone.length, 0);
+    return {
+      ok: `Programmato: ${quante} ${quante === 1 ? 'pratica partirà' : 'pratiche partiranno'} il ${fmtDateTime(q.quando)}.`,
+    };
   }
+
+  const esito = await creaPratiche(stagione.id, gruppi, me.id);
   // la notifica e l'email a ognuno: dopo la risposta, chi gestisce non aspetta
-  after(() => avvisaInvito(avvisati).catch(() => null));
+  after(() => avvisaInvito(esito.avvisati).catch(() => null));
   aggiorna();
   return {
     ok:
-      mandate === 0
+      esito.mandate === 0
         ? 'Avevano già tutti una pratica per quest’anno.'
-        : `${mandate} ${mandate === 1 ? 'pratica mandata' : 'pratiche mandate'} per il ${stagione.nome}.`,
+        : `${testoEsito(esito)} per il ${stagione.nome}.`,
   };
+}
+
+/** Un invio programmato si cambia finché non è partito: quando, chi, con che modello. */
+export async function salvaInvioProgrammato(_p: StatoForm, fd: FormData): Promise<StatoForm> {
+  const me = await gestore();
+  if (!me) return { errore: 'Le iscrizioni le gestisce chi ne ha il permesso.' };
+  const id = str(fd, 'invioId');
+  const { gruppi, errore } = await gruppiDalModulo(fd);
+  if (!gruppi) return { errore };
+  const q = quandoDalModulo(fd);
+  if (!q.quando) return { errore: q.errore };
+  const fatto = await prisma.invioIscrizioni.updateMany({
+    where: { id, inviatoIl: null },
+    data: { quando: q.quando, gruppi: gruppi as Prisma.InputJsonValue },
+  });
+  if (fatto.count === 0) return { errore: 'Questo invio è già partito: non si cambia più.' };
+  aggiorna();
+  return { ok: `Invio aggiornato: parte il ${fmtDateTime(q.quando)}.` };
+}
+
+/** «Manda ora»: l'invio programmato parte adesso, invece che alla sua ora. */
+export async function mandaOraInvio(_p: StatoForm, fd: FormData): Promise<StatoForm> {
+  const me = await gestore();
+  if (!me) return { errore: 'Le iscrizioni le manda chi le gestisce.' };
+  const esito = await partiInvio(str(fd, 'id'));
+  aggiorna();
+  if (!esito) return { errore: 'Questo invio è già partito.' };
+  return { ok: testoEsito(esito) + '.' };
+}
+
+/** Toglie un invio programmato che non è ancora partito. */
+export async function eliminaInvioProgrammato(_p: StatoForm, fd: FormData): Promise<StatoForm> {
+  const me = await gestore();
+  if (!me) return { errore: 'Le iscrizioni le gestisce chi ne ha il permesso.' };
+  const tolto = await prisma.invioIscrizioni.deleteMany({
+    where: { id: str(fd, 'id'), inviatoIl: null },
+  });
+  aggiorna();
+  if (tolto.count === 0) return { errore: 'Questo invio è già partito.' };
+  return { ok: 'Invio programmato tolto: non partirà.' };
 }
 
 /**

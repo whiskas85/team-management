@@ -2929,6 +2929,28 @@ model VoceQuotaModello {
   @@index([modelloId, ordine])
 }
 
+/// Un invio delle iscrizioni messo in calendario: a quella data e ora le
+/// pratiche partono da sole (il giro di `/api/lavori`). Finché non è partito
+/// si cambia (quando, chi, con che modello), si manda subito o si toglie.
+model InvioIscrizioni {
+  id           String    @id @default(cuid())
+  /// L'anno delle iscrizioni scelto quando lo si è programmato.
+  stagioneId   String
+  quando       DateTime
+  /// I gruppi, ognuno col suo modello: [{ modelloId, persone: [userId] }].
+  gruppi       Json
+  /// Chi l'ha programmato: le pratiche partono a suo nome.
+  creatoDaId   String?
+  /// Quando è partito davvero (o è stato preso dal giro): vuoto, in attesa.
+  inviatoIl    DateTime?
+  /// Com'è andata: «12 pratiche mandate, 1 aveva già la sua».
+  esito        String?
+  creatoIl     DateTime  @default(now())
+  aggiornatoIl DateTime  @updatedAt
+
+  @@index([inviatoIl, quando])
+}
+
 /// Un articolo del merchandising proposto dal modello: chi si iscrive lo può
 /// spuntare quando accetta o a iscrizione finita, e ne nasce un ordine vero
 /// (con la sua quota), come dal carrello. Le quote del modello invece sono

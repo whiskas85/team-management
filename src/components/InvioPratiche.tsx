@@ -3,7 +3,8 @@
 import { useMemo, useState } from 'react';
 import { FormAzione } from './Form';
 import { Invia } from './Bottone';
-import { inviaPratiche } from '@/actions/rinnovi';
+import { PiedeFinestra } from './PiedeFinestra';
+import { inviaPratiche, salvaInvioProgrammato } from '@/actions/rinnovi';
 
 export type Candidato = {
   id: string;
@@ -12,6 +13,19 @@ export type Candidato = {
   giocate: number;
   /** Ha già una pratica per l'anno: non si rimanda. */
   gia: boolean;
+  /** È già in un invio programmato: quando («sab 10 gen, 09:00»). */
+  programmato?: string | null;
+};
+
+/** Un invio programmato da cambiare: chi c'è, con che modello, quando. */
+export type InvioDaModificare = {
+  id: string;
+  /** Per il campo data e ora: «2027-01-10T09:00». */
+  quando: string;
+  squadra: string[];
+  nuovi: string[];
+  modelloSquadra?: string;
+  modelloNuovi?: string;
 };
 
 type Modello = { id: string; nome: string; tipo: 'ISCRIZIONE' | 'REISCRIZIONE' };
@@ -26,20 +40,47 @@ export function InvioPratiche({
   nuovi,
   modelli,
   anno,
+  modifica,
+  minimo,
 }: {
   squadra: Candidato[];
   nuovi: Candidato[];
   modelli: Modello[];
   anno: string;
+  /** Per cambiare un invio programmato, nella sua finestra. */
+  modifica?: InvioDaModificare;
+  /** Il primo momento sceglibile per l'invio: adesso, per il campo data. */
+  minimo: string;
 }) {
+  // la squadra parte spuntata, tranne chi ha già la pratica o è già in un
+  // invio programmato; modificando, si parte da chi c'era
   const [sceltiS, setSceltiS] = useState(
-    () => new Set(squadra.filter((c) => !c.gia).map((c) => c.id)),
+    () =>
+      new Set(
+        modifica?.squadra ?? squadra.filter((c) => !c.gia && !c.programmato).map((c) => c.id),
+      ),
   );
-  const [sceltiN, setSceltiN] = useState(() => new Set<string>());
+  const [sceltiN, setSceltiN] = useState(() => new Set<string>(modifica?.nuovi ?? []));
+  const [modo, setModo] = useState<'adesso' | 'programma'>(modifica ? 'programma' : 'adesso');
   const totale = sceltiS.size + sceltiN.size;
+  const quando = (
+    <label className="block">
+      <span className="label">Quando parte</span>
+      <input
+        type="datetime-local"
+        name="quando"
+        required
+        min={minimo}
+        defaultValue={modifica?.quando}
+        className="input mt-1 w-auto"
+      />
+    </label>
+  );
 
   return (
-    <FormAzione azione={inviaPratiche} restaAperto>
+    <FormAzione azione={modifica ? salvaInvioProgrammato : inviaPratiche} restaAperto={!modifica}>
+      {modifica && <input type="hidden" name="invioId" value={modifica.id} />}
+      {modifica && <div className="mb-4">{quando}</div>}
       <div className="grid gap-4 lg:grid-cols-2">
         <Gruppo
           titolo="La squadra"
@@ -51,6 +92,8 @@ export function InvioPratiche({
           setScelti={setSceltiS}
           modelli={modelli}
           preferito="REISCRIZIONE"
+          modello={modifica?.modelloSquadra}
+          inModifica={!!modifica}
         />
         <Gruppo
           titolo="I nuovi"
@@ -63,16 +106,60 @@ export function InvioPratiche({
           modelli={modelli}
           preferito="ISCRIZIONE"
           giocate
+          modello={modifica?.modelloNuovi}
+          inModifica={!!modifica}
         />
       </div>
-      <div className="flex flex-wrap items-center justify-end gap-3">
-        <p className="text-xs text-muted">
-          {totale === 0
-            ? 'Nessuno spuntato.'
-            : `${totale} ${totale === 1 ? 'pratica' : 'pratiche'} per il ${anno}: la riceveranno nel riquadro d’oro.`}
-        </p>
-        <Invia icona="invita">Manda le iscrizioni</Invia>
-      </div>
+      {modifica ? (
+        <PiedeFinestra>
+          <p className="mr-auto text-xs text-muted">
+            {totale} {totale === 1 ? 'persona' : 'persone'}
+          </p>
+          <Invia>Salva</Invia>
+        </PiedeFinestra>
+      ) : (
+        <div className="mt-4 flex flex-wrap items-end justify-end gap-3">
+          <input type="hidden" name="modo" value={modo} />
+          <div className="mr-auto flex flex-wrap items-end gap-3">
+            <div
+              role="radiogroup"
+              aria-label="Quando"
+              className="flex rounded-md border border-line p-0.5"
+            >
+              {(
+                [
+                  ['adesso', 'Adesso'],
+                  ['programma', 'Programma'],
+                ] as const
+              ).map(([k, t]) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="radio"
+                  aria-checked={modo === k}
+                  onClick={() => setModo(k)}
+                  className={`rounded px-3 py-1.5 text-sm ${
+                    modo === k ? 'bg-nvg/15 font-medium text-nvg' : 'text-muted hover:text-ink'
+                  }`}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+            {modo === 'programma' && quando}
+          </div>
+          <p className="text-xs text-muted">
+            {totale === 0
+              ? 'Nessuno spuntato.'
+              : `${totale} ${totale === 1 ? 'pratica' : 'pratiche'} per il ${anno}${
+                  modo === 'programma' ? ', all’ora scelta' : ''
+                }: la riceveranno nel riquadro d’oro.`}
+          </p>
+          <Invia icona="invita">
+            {modo === 'programma' ? 'Programma l’invio' : 'Manda le iscrizioni'}
+          </Invia>
+        </div>
+      )}
     </FormAzione>
   );
 }
@@ -88,6 +175,8 @@ function Gruppo({
   modelli,
   preferito,
   giocate = false,
+  modello,
+  inModifica = false,
 }: {
   titolo: string;
   spiega: string;
@@ -99,6 +188,10 @@ function Gruppo({
   modelli: Modello[];
   preferito: Modello['tipo'];
   giocate?: boolean;
+  /** Il modello già scelto (modificando un invio). */
+  modello?: string;
+  /** Modificando un invio: chi è già spuntato non è «già in un invio». */
+  inModifica?: boolean;
 }) {
   const [filtro, setFiltro] = useState('');
   const mostrati = useMemo(() => {
@@ -140,7 +233,11 @@ function Gruppo({
       </div>
       <label className="mt-3 block">
         <span className="label">Modello</span>
-        <select name={nomeModello} className="input mt-1" defaultValue={ordinati[0]?.id ?? ''}>
+        <select
+          name={nomeModello}
+          className="input mt-1"
+          defaultValue={modello ?? ordinati[0]?.id ?? ''}
+        >
           {ordinati.map((m) => (
             <option key={m.id} value={m.id}>
               {m.nome}
@@ -174,7 +271,11 @@ function Gruppo({
               <span className="min-w-0 flex-1">
                 <span className="block truncate">{p.nome}</span>
                 <span className="block truncate text-[11px] text-muted">
-                  {p.gia ? 'Ha già la pratica di quest’anno' : p.sotto}
+                  {p.gia
+                    ? 'Ha già la pratica di quest’anno'
+                    : p.programmato && !(inModifica && scelti.has(p.id))
+                      ? `In un invio programmato: ${p.programmato}`
+                      : p.sotto}
                 </span>
               </span>
               {giocate && (
