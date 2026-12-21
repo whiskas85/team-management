@@ -5,6 +5,23 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.116.0 — 21 dicembre 2026
+
+### Nuovo
+
+- **Correggere un certificato.** Nell'elenco dei certificati c'è «Correggi»:
+  chi li gestisce sistema il tipo (agonistico o no) e la data di rilascio
+  scritti male da chi l'ha caricato, guardando il documento, anche dopo
+  l'approvazione e senza farlo ricaricare. Lo stato non cambia, la scadenza si
+  ricalcola, e le quote ancora aperte si rimettono in pari (la polizza di
+  ripiego dipende da agonistico o no).
+
+### Cambiato
+
+- **Agonistico in verde, non agonistico in giallo.** Nell'elenco dei
+  certificati il tipo è un badge colorato, e prima di approvare un non
+  agonistico compare un avviso: deve saltare all'occhio.
+
 ## 3.115.2 — 21 dicembre 2026
 
 ### Corretto

@@ -66,7 +66,8 @@ export async function caricaCertificato(_prev: StatoForm, fd: FormData): Promise
 /** Approvazione da parte dello staff: le date possono essere corrette in questa fase. */
 export async function approvaCertificato(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puo(me, 'certificati.gestisci')) return { errore: 'Non hai i permessi per approvare i certificati.' };
+  if (!puo(me, 'certificati.gestisci'))
+    return { errore: 'Non hai i permessi per approvare i certificati.' };
 
   const id = str(fd, 'id');
   const rilasciatoIl = data(fd, 'rilasciatoIl');
@@ -101,9 +102,48 @@ export async function approvaCertificato(_prev: StatoForm, fd: FormData): Promis
   return { ok: 'Certificato approvato.' };
 }
 
+/**
+ * Correggere tipo e data di rilascio, anche di un certificato già approvato.
+ *
+ * Il caso vero: chi l'ha caricato ha scelto «non agonistico» per un
+ * agonistico, o ha sbagliato la data. Farlo ricaricare per un'informazione
+ * scritta male non serve a nessuno; chi tiene i certificati lo corregge
+ * guardando il documento. Lo stato non cambia: un certificato approvato
+ * resta approvato, uno in attesa resta in attesa.
+ */
+export async function correggiCertificato(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
+  const me = await requireUser();
+  if (!puo(me, 'certificati.gestisci'))
+    return { errore: 'Non hai i permessi per correggere i certificati.' };
+
+  const id = str(fd, 'id');
+  const attuale = id ? await prisma.medicalCertificate.findUnique({ where: { id } }) : null;
+  if (!attuale) return { errore: 'Certificato non trovato.' };
+  const rilasciatoIl = data(fd, 'rilasciatoIl');
+  if (!rilasciatoIl) return { errore: 'Indica la data di rilascio.' };
+  if (rilasciatoIl > new Date())
+    return { errore: 'La data di rilascio non può essere nel futuro.' };
+
+  await prisma.medicalCertificate.update({
+    where: { id },
+    data: {
+      tipo: enumVal(fd, 'tipo', TIPI, attuale.tipo as (typeof TIPI)[number]),
+      rilasciatoIl,
+      scadeIl: scadenzaCertificato(rilasciatoIl),
+    },
+  });
+  // agonistico o no cambia a quali attività si può partecipare senza la
+  // polizza di ripiego: le quote ancora aperte si rimettono in pari
+  await riallineaQuoteDi(attuale.userId).catch(() => null);
+
+  aggiorna();
+  return { ok: 'Certificato corretto.' };
+}
+
 export async function rifiutaCertificato(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puo(me, 'certificati.gestisci')) return { errore: 'Non hai i permessi per rifiutare i certificati.' };
+  if (!puo(me, 'certificati.gestisci'))
+    return { errore: 'Non hai i permessi per rifiutare i certificati.' };
 
   const id = str(fd, 'id');
   const motivo = str(fd, 'motivoRifiuto');

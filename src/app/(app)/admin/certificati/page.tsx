@@ -13,10 +13,12 @@ import { Badge, Campo, Elenco, Intestazione, Vuoto } from '@/components/ui';
 import { FormAzione } from '@/components/Form';
 import { BottoneModale } from '@/components/Modale';
 import { Invia } from '@/components/Bottone';
+import { PiedeFinestra } from '@/components/PiedeFinestra';
 import { DateCertificato } from '@/components/DateCertificato';
 import { Icona } from '@/components/Icona';
 import {
   approvaCertificato,
+  correggiCertificato,
   caricaCertificato,
   eliminaCertificato,
   rifiutaCertificato,
@@ -397,16 +399,20 @@ export default async function CertificatiPage({
                   titolo={
                     <Persona persona={perAvatar(c.user, c.userId)}>{nomeCompleto(c.user)}</Persona>
                   }
-                  sottotitolo={
-                    <span className="num">
-                      {umanizza(c.tipo)} · scade {fmtDate(c.scadeIl)}
-                    </span>
-                  }
+                  sottotitolo={<span className="num">scade {fmtDate(c.scadeIl)}</span>}
                   elimina={<EliminaCertificato cert={c} stato={stato} />}
-                  azioni={<Allegato cert={c} />}
+                  azioni={
+                    <>
+                      <Allegato cert={c} />
+                      <Correggi cert={c} />
+                    </>
+                  }
                 >
                   <div className="space-y-2">
-                    <Badge tono={tonoCertificato[stato]}>{umanizza(stato)}</Badge>
+                    <div className="flex flex-wrap gap-1.5">
+                      <TipoCertificato tipo={c.tipo} />
+                      <Badge tono={tonoCertificato[stato]}>{umanizza(stato)}</Badge>
+                    </div>
                     <Vaglio cert={c} stato={stato} />
                   </div>
                 </CardRiga>
@@ -438,7 +444,9 @@ export default async function CertificatiPage({
                             {c.user.cognome} {c.user.nome}
                           </Link>
                         </td>
-                        <td className="text-muted">{umanizza(c.tipo)}</td>
+                        <td>
+                          <TipoCertificato tipo={c.tipo} />
+                        </td>
                         <td className="whitespace-nowrap text-muted num">
                           {fmtDate(c.rilasciatoIl)}
                         </td>
@@ -475,6 +483,7 @@ export default async function CertificatiPage({
 
 type CertInAzione = {
   id: string;
+  tipo: string;
   rilasciatoIl: Date | null;
   scadeIl: Date | null;
   motivoRifiuto: string | null;
@@ -486,6 +495,7 @@ function Azioni({ cert, stato }: { cert: CertInAzione; stato: string }) {
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         <Allegato cert={cert} />
+        <Correggi cert={cert} />
         <EliminaCertificato cert={cert} stato={stato} />
       </div>
       <Vaglio cert={cert} stato={stato} />
@@ -496,10 +506,7 @@ function Azioni({ cert, stato }: { cert: CertInAzione; stato: string }) {
 function Allegato({ cert }: { cert: CertInAzione }) {
   return (
     <>
-      <a
-        href={linkVedi(`/api/certificati/${cert.id}`, 'Certificato')}
-        className="btn-ghost btn-sm"
-      >
+      <a href={linkVedi(`/api/certificati/${cert.id}`, 'Certificato')} className="btn-ghost btn-sm">
         <Icona nome="apri" size={15} /> Apri allegato
       </a>
 
@@ -510,6 +517,54 @@ function Allegato({ cert }: { cert: CertInAzione }) {
         <Icona nome="scarica" size={15} /> Scarica
       </a>
     </>
+  );
+}
+
+/**
+ * Agonistico in verde, non agonistico in giallo: chi approva deve accorgersi
+ * a colpo d'occhio di un non agonistico, che non basta per tutte le attività.
+ */
+function TipoCertificato({ tipo }: { tipo: string }) {
+  return tipo === 'AGONISTICO' ? (
+    <Badge tono="ok">Agonistico</Badge>
+  ) : (
+    <Badge tono="warn">Non agonistico</Badge>
+  );
+}
+
+/**
+ * Tipo e data scritti male da chi l'ha caricato («non agonistico» per un
+ * agonistico): si correggono guardando il documento, anche dopo
+ * l'approvazione, senza farlo ricaricare.
+ */
+function Correggi({ cert }: { cert: CertInAzione }) {
+  return (
+    <BottoneModale
+      etichetta="Correggi"
+      icona="modifica"
+      titolo="Correggi il certificato"
+      className="btn-ghost btn-sm"
+    >
+      <FormAzione azione={correggiCertificato}>
+        <input type="hidden" name="id" value={cert.id} />
+        <p className="text-sm text-muted">
+          Se chi l’ha caricato ha sbagliato il tipo o la data, correggili qui guardando il
+          documento. Lo stato non cambia: se era approvato, resta approvato.
+        </p>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <Campo label="Tipo">
+            <select name="tipo" className="input" defaultValue={cert.tipo}>
+              <option value="NON_AGONISTICO">Non agonistico</option>
+              <option value="AGONISTICO">Agonistico</option>
+            </select>
+          </Campo>
+          <DateCertificato rilascioIniziale={inputDate(cert.rilasciatoIl)} />
+        </div>
+        <PiedeFinestra>
+          <Invia icona="salva">Salva</Invia>
+        </PiedeFinestra>
+      </FormAzione>
+    </BottoneModale>
   );
 }
 
@@ -540,6 +595,13 @@ function Vaglio({ cert, stato }: { cert: CertInAzione; stato: string }) {
 
       {stato === 'IN_ATTESA' && (
         <div className="space-y-2">
+          {/* prima di approvare: un non agonistico deve saltare all'occhio */}
+          {cert.tipo !== 'AGONISTICO' && (
+            <p className="rounded-md border border-warn/40 bg-warn/10 px-2.5 py-1.5 text-xs text-warn">
+              È un certificato <strong>non agonistico</strong>: controlla che sia giusto prima di
+              approvarlo. Se è sbagliato il tipo, usa «Correggi».
+            </p>
+          )}
           <FormAzione azione={approvaCertificato} className="flex flex-wrap items-end gap-2">
             <input type="hidden" name="id" value={cert.id} />
             <DateCertificato rilascioIniziale={inputDate(cert.rilasciatoIl)} compatto />
