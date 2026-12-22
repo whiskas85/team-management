@@ -5,6 +5,22 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.124.0 — 22 dicembre 2026
+
+### Nuovo
+
+- **Rinnovi: quante quote sono pagate, e quali.** In «In corso» e «Completate»
+  una card in cima dice, voce per voce, quanti hanno pagato («Quota associativa
+  8/14»), quanto è entrato e quante aspettano la conferma della cassa. Segue il
+  filtro del modello.
+- **Sotto ogni persona le sue quote, una per una:** pagata (e quando),
+  segnalata e da confermare, pagata in parte (e quanto), da pagare, o fuori dal
+  gestionale. Il conto è anche nella pagina della pratica.
+
+### Corretto
+
+- Nella pagina della pratica una quota annullata risultava «Da pagare».
+
 ## 3.123.1 — 21 dicembre 2026
 
 ### Cambiato

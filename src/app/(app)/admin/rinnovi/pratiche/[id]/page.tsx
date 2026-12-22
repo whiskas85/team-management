@@ -6,6 +6,7 @@ import { prisma } from '@/lib/db';
 import { fmtDateTime, fmtEuro, nomeCompleto } from '@/lib/format';
 import { ETICHETTA_TAPPA, avanzamento, includePratica, verificaPratica } from '@/lib/rinnovi';
 import { Badge, Intestazione } from '@/components/ui';
+import { BadgeQuota, ContoQuote } from '@/components/QuotePratica';
 import { AzioneBottone } from '@/components/AzioneBottone';
 import { rimandaPratica } from '@/actions/rinnovi';
 
@@ -56,10 +57,12 @@ export default async function PraticaGestionePage({ params }: { params: Promise<
   // le quote hanno le loro date: si mettono in fila con il resto
   const quote = await prisma.payment.findMany({
     where: { praticaId: pr.id },
+    orderBy: { createdAt: 'asc' },
     select: {
       id: true,
       descrizione: true,
       importo: true,
+      pagato: true,
       status: true,
       createdAt: true,
       dichiaratoIl: true,
@@ -225,6 +228,11 @@ export default async function PraticaGestionePage({ params }: { params: Promise<
 
           <div className="card">
             <p className="titolo-sezione">Quote</p>
+            {quote.some((q) => q.status !== 'ANNULLATO') && (
+              <p className="mt-0.5 text-[11px] text-muted">
+                <ContoQuote quote={quote} />
+              </p>
+            )}
             {quote.length === 0 ? (
               <p className="mt-2 text-sm text-muted">
                 {pr.stato === 'INVIATA' ? 'Nascono quando accetta.' : 'Niente da pagare.'}
@@ -240,17 +248,12 @@ export default async function PraticaGestionePage({ params }: { params: Promise<
                         {q.pagatoIl &&
                           q.status === 'PAGATO' &&
                           ` · pagata il ${fmtDateTime(q.pagatoIl)}`}
+                        {q.status === 'PARZIALE' && ` · pagati ${fmtEuro(Number(q.pagato))}`}
                       </span>
                     </span>
                     <span className="flex shrink-0 items-center gap-2">
                       <span className="num">{fmtEuro(Number(q.importo))}</span>
-                      {q.status === 'PAGATO' || q.status === 'NON_GESTITO' ? (
-                        <Badge tono="ok">Pagata</Badge>
-                      ) : q.dichiaratoIl ? (
-                        <Badge tono="warn">Da confermare</Badge>
-                      ) : (
-                        <Badge>Da pagare</Badge>
-                      )}
+                      <BadgeQuota quota={q} />
                     </span>
                   </li>
                 ))}

@@ -15,6 +15,7 @@ import { BottoneElimina } from '@/components/CardRiga';
 import {
   ETICHETTA_TAPPA,
   avanzamento,
+  contaQuote,
   importoVoce,
   includePratica,
   stagioneIscrizioni,
@@ -28,6 +29,7 @@ import { AzioneBottone } from '@/components/AzioneBottone';
 import { PiedeFinestra } from '@/components/PiedeFinestra';
 import { InvioPratiche, type Candidato } from '@/components/InvioPratiche';
 import { SceltaAnno } from '@/components/SceltaAnno';
+import { ContoQuote, ElencoQuote, RiepilogoQuote } from '@/components/QuotePratica';
 import {
   impostaAnnoIscrizioni,
   duplicaModello,
@@ -220,6 +222,15 @@ export default async function RinnoviPage({
         </div>
       )}
 
+      {/* quante quote e quali: su tutte le pratiche accettate, in corso e completate */}
+      {(scheda === 'corso' || scheda === 'completate') && (
+        <RiepilogoQuote
+          pratiche={conStato
+            .filter(({ p }) => p.stato === 'ACCETTATA' || p.stato === 'COMPLETATA')
+            .map(({ p }) => ({ quote: p.quote, anno: p.stagione.nome }))}
+        />
+      )}
+
       {scheda === 'invia' && (
         <SchedaInvia
           stagioneId={stagione.id}
@@ -279,6 +290,11 @@ export default async function RinnoviPage({
                     </div>
                     <Barra percento={a.percento} />
                     <Dettagli p={p} a={a} />
+                    {p.stato !== 'INVIATA' && (
+                      <div className="mt-2">
+                        <ElencoQuote quote={p.quote} anno={p.stagione.nome} />
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -347,7 +363,7 @@ export default async function RinnoviPage({
                     <th className="py-2 pr-3 font-medium">Chi</th>
                     <th className="py-2 pr-3 font-medium">Modello</th>
                     <th className="py-2 pr-3 font-medium">Completata</th>
-                    <th className="py-2 pr-3 font-medium">Quota</th>
+                    <th className="py-2 pr-3 font-medium">Quote</th>
                     <th className="py-2 font-medium">Documenti</th>
                   </tr>
                 </thead>
@@ -364,7 +380,18 @@ export default async function RinnoviPage({
                       </td>
                       <td className="py-2 pr-3 text-muted">{p.modello.nome}</td>
                       <td className="num py-2 pr-3">{fmtDate(p.completataIl)}</td>
-                      <td className="num py-2 pr-3">{a.quota > 0 ? fmtEuro(a.quota) : '—'}</td>
+                      <td className="py-2 pr-3">
+                        {a.quota > 0 ? (
+                          <>
+                            <span className="mb-1 block whitespace-nowrap text-xs">
+                              <ContoQuote quote={p.quote} />
+                            </span>
+                            <ElencoQuote quote={p.quote} anno={p.stagione.nome} />
+                          </>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
                       <td className="py-2">
                         <Documenti p={p} />
                       </td>
@@ -488,6 +515,7 @@ function Dettagli({
   p: Parameters<typeof avanzamento>[0] & { id: string };
   a: ReturnType<typeof avanzamento>;
 }) {
+  const conto = contaQuote(p.quote);
   const voce = (fatto: boolean, testo: string) => (
     <span className={fatto ? 'text-nvg' : 'text-muted'}>
       {fatto ? '✓' : '○'} {testo}
@@ -504,7 +532,13 @@ function Dettagli({
         )}
       {a.firme.totale > 0 &&
         voce(a.firme.fatte === a.firme.totale, `documenti ${a.firme.fatte}/${a.firme.totale}`)}
-      {a.quota > 0 && voce(a.pagato, `quota ${fmtEuro(a.quota)}`)}
+      {a.quota > 0 &&
+        voce(
+          a.pagato,
+          p.stato === 'INVIATA'
+            ? `quota ${fmtEuro(a.quota)}`
+            : `quote ${conto.pagate}/${conto.totale} · ${fmtEuro(conto.incassato)} su ${fmtEuro(conto.importo)}`,
+        )}
       {p.inoltrataIl && <span className="text-muted">inoltrati il {fmtDate(p.inoltrataIl)}</span>}
       {p.erroreInoltro && (
         <span className="text-danger">inoltro non partito: {p.erroreInoltro}</span>

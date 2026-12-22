@@ -241,6 +241,7 @@ export const includePratica = {
       pagato: true,
       status: true,
       dichiaratoIl: true,
+      pagatoIl: true,
       cassa: { select: { nome: true } },
     },
   },
@@ -258,6 +259,43 @@ export function passoFatto(p: Passo, r: PraticaCompleta['risposte'][number] | un
   if (p.tipo === 'LETTURA')
     return r?.accettato === true || (!p.obbligatorio && r?.accettato === false);
   return !!r?.filePath || (!p.obbligatorio && r?.accettato === false);
+}
+
+export type QuotaPratica = Pick<
+  PraticaCompleta['quote'][number],
+  'id' | 'descrizione' | 'importo' | 'pagato' | 'status' | 'dichiaratoIl' | 'pagatoIl'
+>;
+
+export type StatoQuotaPratica =
+  | 'pagata'
+  | 'fuori' // si paga fuori dal gestionale: per la pratica è a posto
+  | 'verifica' // la persona dice di aver pagato, la cassa non ha ancora confermato
+  | 'parziale'
+  | 'aperta'
+  | 'annullata';
+
+/** A che punto è una quota della pratica. */
+export function statoQuota(q: QuotaPratica): StatoQuotaPratica {
+  if (q.status === 'PAGATO') return 'pagata';
+  if (q.status === 'NON_GESTITO') return 'fuori';
+  if (q.status === 'ANNULLATO') return 'annullata';
+  if (q.dichiaratoIl) return 'verifica';
+  return q.status === 'PARZIALE' ? 'parziale' : 'aperta';
+}
+
+/** Quante quote sono pagate e quanto è entrato. Le annullate non contano. */
+export function contaQuote(quote: QuotaPratica[]) {
+  const vive = quote.filter((q) => q.status !== 'ANNULLATO');
+  const stati = vive.map(statoQuota);
+  return {
+    totale: vive.length,
+    pagate: stati.filter((s) => s === 'pagata' || s === 'fuori').length,
+    fuori: stati.filter((s) => s === 'fuori').length,
+    verifica: stati.filter((s) => s === 'verifica').length,
+    importo: vive.reduce((t, q) => t + Number(q.importo), 0),
+    // quello che si paga fuori dal gestionale qui non è entrato
+    incassato: vive.reduce((t, q) => t + Number(q.pagato), 0),
+  };
 }
 
 /**
