@@ -52,7 +52,7 @@ export default async function PraticaPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ p?: string }>;
+  searchParams: Promise<{ p?: string; firmato?: string }>;
 }) {
   const sp = await searchParams;
   const me = await requireUser();
@@ -79,6 +79,11 @@ export default async function PraticaPage({
   const firme = pr.modello.passi.filter((p) => p.tipo === 'FIRMA');
   const titolo = `${pr.modello.tipo === 'ISCRIZIONE' ? 'Iscrizione' : 'Reiscrizione'} ${pr.stagione.nome}`;
   const aperta = pr.stato === 'ACCETTATA';
+  // appena firmato: lo si dice in cima, col nome, prima di passare al prossimo.
+  // Le pagine dei documenti si somigliano, e chi ne firmava uno credeva di
+  // ritrovarsi davanti lo stesso, come se la firma non fosse stata presa
+  const appenaFirmato = firme.find((p) => p.id === sp.firmato && !!risposta(p.id)?.filePath);
+  const daFirmare = firme.filter((p) => !passoFatto(p, risposta(p.id)));
 
   // una pagina per cosa da fare: i dati, ogni testo, ogni documento, le quote
   type Pagina = {
@@ -180,22 +185,56 @@ export default async function PraticaPage({
         ),
       };
     }),
-    ...firme.map((p): Pagina => {
+    ...firme.map((p, n): Pagina => {
       const r = risposta(p.id);
       const fatto = passoFatto(p, r);
       const pdf = `/api/rinnovi/${pr.id}/${p.id}`;
       return {
         chiave: p.id,
         etichetta: p.titolo,
-        gruppo: 'Da firmare',
+        gruppo: firme.length > 1 ? `Documento ${n + 1} di ${firme.length}` : 'Da firmare',
         fatto,
         contenuto: (
           <>
-            <p className="mb-3 text-[11px] text-muted">
-              Prima apri il documento e leggilo: in fondo c&apos;è <strong>Firma</strong>, col dito,
-              e il PDF lo facciamo noi; oppure <strong>scarica il PDF</strong> già compilato, firmalo
-              a mano e ricarica la foto o la scansione.
-            </p>
+            {firme.length > 1 && (
+              <>
+                <p className="mb-2 text-sm">
+                  I documenti sono {firme.length}, e ognuno ha la sua firma.
+                </p>
+                <ol className="mb-4 space-y-1 text-sm">
+                  {firme.map((d, i) => {
+                    const f = passoFatto(d, risposta(d.id));
+                    return (
+                      <li
+                        key={d.id}
+                        className={
+                          d.id === p.id ? 'font-semibold text-ink' : f ? 'text-nvg' : 'text-muted'
+                        }
+                      >
+                        {f ? '✓' : `${i + 1}.`} {d.titolo}
+                        <span className="text-xs font-normal text-muted">
+                          {' · '}
+                          {risposta(d.id)?.filePath
+                            ? 'firmato'
+                            : f
+                              ? 'non firmato'
+                              : d.id === p.id
+                                ? 'da firmare adesso'
+                                : 'da firmare'}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </>
+            )}
+            {!fatto && (
+              <p className="mb-3 text-[11px] text-muted">
+                Apri il documento e leggilo: in fondo c&apos;è <strong>Firma</strong>, col dito, e
+                il PDF lo facciamo noi. Dopo averlo aperto puoi anche scaricarlo, firmarlo a mano e
+                ricaricare la foto o la scansione.
+              </p>
+            )}
             <div key={p.id} className="rounded-lg border border-line p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm font-semibold">{p.titolo}</p>
@@ -501,8 +540,8 @@ export default async function PraticaPage({
               <div className="mb-4">
                 <p className="titolo-sezione">Vuoi anche…</p>
                 <p className="mb-2 mt-0.5 text-[11px] text-muted">
-                  Facoltativo: spunta quello che vuoi del merchandising, diventa un ordine con la sua
-                  quota. Puoi aggiungere altro anche alla fine.
+                  Facoltativo: spunta quello che vuoi del merchandising, diventa un ordine con la
+                  sua quota. Puoi aggiungere altro anche alla fine.
                 </p>
                 <SceltaMerchandising articoli={articoli} />
               </div>
@@ -544,6 +583,24 @@ export default async function PraticaPage({
               {aperta && ` · ${a.percento}% fatto`}
             </p>
           </nav>
+
+          {appenaFirmato && (
+            <div
+              role="status"
+              className="mb-4 rounded-lg border border-nvg/50 bg-nvg/10 px-4 py-3 text-sm"
+            >
+              <p className="font-semibold text-nvg">✓ «{appenaFirmato.titolo}» è firmato.</p>
+              <p className="mt-0.5">
+                {daFirmare.length === 0
+                  ? firme.length > 1
+                    ? 'Era l’ultimo: i documenti sono a posto.'
+                    : 'I documenti sono a posto.'
+                  : daFirmare.length === 1
+                    ? `Ne manca ancora uno, diverso: «${daFirmare[0].titolo}».`
+                    : `Ne mancano ancora ${daFirmare.length}, diversi: adesso tocca a «${daFirmare[0].titolo}».`}
+              </p>
+            </div>
+          )}
 
           <section className="card">
             <div className="mb-3 flex items-center justify-between gap-3">

@@ -39,8 +39,10 @@ export default async function LeggiDocumentoPage({
   });
   if (!passo) notFound();
   const torna = `/iscrizione/${pr.id}?p=${passo.id}`;
-  // già firmato o pratica chiusa: qui non c'è più niente da fare
-  if (pr.stato !== 'ACCETTATA' || pr.risposte[0]?.filePath) redirect(torna);
+  // già firmato o pratica chiusa: qui non c'è più niente da fare. È lo stesso
+  // indirizzo a cui porta `FirmaDito`: chi arriva prima, si finisce lì
+  if (pr.risposte[0]?.filePath) redirect(`/iscrizione/${pr.id}?firmato=${passo.id}`);
+  if (pr.stato !== 'ACCETTATA') redirect(torna);
   const u = await prisma.user.findUnique({
     where: { id: me.id },
     select: { nome: true, cognome: true },
@@ -54,8 +56,17 @@ export default async function LeggiDocumentoPage({
         <Link href={torna} className="btn-ghost">
           Torna all&apos;iscrizione
         </Link>
-        <BottoneModale etichetta="Firma" icona="modifica" titolo={passo.titolo} className="btn-primary">
-          <FirmaDito praticaId={pr.id} passoId={passo.id} chi={`${u?.nome ?? ''} ${u?.cognome ?? ''}`.trim()} />
+        <BottoneModale
+          etichetta="Firma"
+          icona="modifica"
+          titolo={passo.titolo}
+          className="btn-primary"
+        >
+          <FirmaDito
+            praticaId={pr.id}
+            passoId={passo.id}
+            chi={`${u?.nome ?? ''} ${u?.cognome ?? ''}`.trim()}
+          />
         </BottoneModale>
       </div>
     </div>

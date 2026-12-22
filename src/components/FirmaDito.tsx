@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { firmaColDito } from '@/actions/rinnovi';
 import { useModale } from './Modale';
 import { PiedeFinestra } from './PiedeFinestra';
-import { mostraToast } from './Toast';
 import { Icona } from './Icona';
 
 /**
@@ -24,6 +23,7 @@ export function FirmaDito({
 }) {
   const tela = useRef<HTMLCanvasElement>(null);
   const [vuota, setVuota] = useState(true);
+  const [errore, setErrore] = useState<string | null>(null);
   const [inCorso, avvia] = useTransition();
   const modale = useModale();
   const router = useRouter();
@@ -92,23 +92,42 @@ export function FirmaDito({
     avvia(async () => {
       const c = tela.current;
       if (!c || vuota) return;
-      const r = await firmaColDito(praticaId, passoId, c.toDataURL('image/png'));
-      if (r.errore) mostraToast(r.errore, 'errore');
+      setErrore(null);
+      let r: { ok?: string; errore?: string };
+      try {
+        r = await firmaColDito(praticaId, passoId, c.toDataURL('image/png'));
+      } catch {
+        // la rete che cade, l'app aggiornata nel frattempo: la firma resta nel
+        // riquadro, e si dice che non è partita
+        r = {
+          errore:
+            'La firma non è stata salvata: controlla la connessione e tocca di nuovo «Firma».',
+        };
+      }
+      if (r.errore) setErrore(r.errore);
       else {
-        mostraToast('Firmato: il PDF è pronto.', 'ok');
         modale?.chiudi();
-        // firmato: al prossimo passo da fare
-        router.push(`/iscrizione/${praticaId}`);
+        // firmato: al prossimo passo da fare, dicendo quale documento è a posto.
+        // `replace`: tornando indietro non si riapre il documento già firmato
+        router.replace(`/iscrizione/${praticaId}?firmato=${passoId}`);
         router.refresh();
       }
     });
 
   return (
     <div>
-      <p className="text-sm text-muted">
-        Firma qui sotto col dito (o col mouse), come su carta. Firmando, {chi}, confermi di aver
-        letto il documento.
-      </p>
+      {/* l'errore prende il posto della spiegazione: la finestra non cresce, e in
+          fondo resterebbe sotto i pulsanti */}
+      {errore ? (
+        <p role="alert" className="text-sm text-danger">
+          {errore}
+        </p>
+      ) : (
+        <p className="text-sm text-muted">
+          Firma qui sotto col dito (o col mouse), come su carta. Firmando, {chi}, confermi di aver
+          letto il documento.
+        </p>
+      )}
       <div className="relative mt-3">
         <canvas
           ref={tela}

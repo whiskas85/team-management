@@ -853,7 +853,7 @@ export async function firmaColDito(
   await registra(pr.id, 'FIRMA', `Firmato col dito «${passo.titolo}»`, pr.userId);
   await verificaPratica(pr.id);
   aggiorna();
-  return { ok: 'Firmato.' };
+  return { ok: `«${passo.titolo}» è firmato.` };
 }
 
 const REGOLE_FIRMATO: RegoleFile = {
@@ -908,7 +908,7 @@ export async function caricaFirmato(_p: StatoForm, fd: FormData): Promise<StatoF
   await registra(pr.id, 'FIRMA', `Caricato firmato su carta «${passo.titolo}»`, pr.userId);
   await verificaPratica(pr.id);
   aggiorna();
-  redirect(`/iscrizione/${pr.id}`);
+  redirect(`/iscrizione/${pr.id}?firmato=${passoId}`);
 }
 
 /** Un documento facoltativo che non si vuole firmare. */

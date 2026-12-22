@@ -5,6 +5,21 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.124.1 — 22 dicembre 2026
+
+### Corretto
+
+- **Iscrizioni con più documenti: si capisce che la firma è stata presa.**
+  Firmato un documento si passava da soli al successivo, con una pagina uguale:
+  sembrava lo stesso, ancora da firmare. Ora in cima c'è «✓ … è firmato» con
+  quanti ne mancano e a quale tocca, il titolo dice «Documento 2 di 3» e sotto
+  c'è l'elenco, con quelli già firmati.
+- Prima di aprire il documento c'è un pulsante solo, «Leggi e firma»: gli altri
+  modi di firmare compaiono dopo, invece di restare spenti in vista.
+- Se la firma non si riesce a salvare (la rete che cade) lo si legge sopra il
+  riquadro, e il disegno resta: basta toccare di nuovo «Firma».
+- Tornando indietro dopo aver firmato non si riapre il documento già firmato.
+
 ## 3.124.0 — 22 dicembre 2026
 
 ### Nuovo
