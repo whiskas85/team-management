@@ -6,6 +6,7 @@ import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { stagioneAttiva, tariffa } from '@/lib/stagioni';
+import { rivediDisponibilita } from '@/actions/eventi';
 import { componiQuota } from '@/lib/quote';
 import { CALLSIGN_PRESO, callsignOccupato } from '@/lib/callsign';
 import { data, enumVal, num, str, strOpt, type StatoForm } from '@/lib/form';
@@ -290,7 +291,10 @@ export async function approvaIscrizione(_prev: StatoForm, fd: FormData): Promise
     }
   });
 
+  // le disponibilità nascoste in attesa dell'iscrizione tornano in vista
+  await rivediDisponibilita();
   aggiorna();
+  revalidatePath('/calendario');
   revalidatePath('/admin/pagamenti');
   revalidatePath('/admin/tessere');
   return { ok: `${iscrizione.user.nome} è ora in squadra.` };

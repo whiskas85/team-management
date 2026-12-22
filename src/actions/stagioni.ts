@@ -4,6 +4,7 @@ import { puo } from '@/lib/permessi';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
+import { rivediDisponibilita } from '@/actions/eventi';
 import { data, enumVal, num, str, strOpt, type StatoForm } from '@/lib/form';
 
 function aggiorna() {
@@ -33,6 +34,7 @@ export async function salvaStagione(_prev: StatoForm, fd: FormData): Promise<Sta
 
   if (id) {
     await prisma.stagione.update({ where: { id }, data: valori });
+    await rivediDisponibilita();
     aggiorna();
     return { ok: 'Stagione aggiornata.' };
   }
@@ -75,6 +77,7 @@ export async function apriStagione(_prev: StatoForm, fd: FormData): Promise<Stat
         })
       : prisma.user.updateMany({ where: { id: '' }, data: {} }),
   ]);
+  await rivediDisponibilita();
 
   aggiorna();
   const gia = azzera
@@ -104,9 +107,17 @@ export async function chiudiStagione(_prev: StatoForm, fd: FormData): Promise<St
   }
 
   await prisma.stagione.update({ where: { id }, data: { chiusa: !stagione.chiusa } });
+  // chi era iscritto solo a questa: chiusa, le sue disponibilità per l'anno
+  // nuovo si nascondono; riaperta, tornano
+  const { nascoste, tornate } = await rivediDisponibilita();
   // chiusa, la stagione va nell'archivio di ogni pagina: lo si rilegge da capo
   revalidatePath('/', 'layout');
-  if (stagione.chiusa) return { ok: `${stagione.nome} riaperta: torna in vista ovunque.` };
+  if (stagione.chiusa)
+    return {
+      ok:
+        `${stagione.nome} riaperta: torna in vista ovunque.` +
+        (tornate > 0 ? ` Disponibilità tornate in vista: ${tornate}.` : ''),
+    };
 
   // quello che resta in vista: i conti ancora aperti del periodo
   const fine = new Date(stagione.fine);
@@ -123,6 +134,9 @@ export async function chiudiStagione(_prev: StatoForm, fd: FormData): Promise<St
       `${stagione.nome} chiusa e archiviata: ${attivita} attività, le quote saldate, i movimenti e le tariffe del periodo non si vedono più, ma restano nell’archivio di ogni pagina. I saldi delle casse contano tutto.` +
       (aperte > 0
         ? ` ${aperte} ${aperte === 1 ? 'quota è ancora aperta e resta' : 'quote sono ancora aperte e restano'} in vista finché non si chiudono.`
+        : '') +
+      (nascoste > 0
+        ? ` Disponibilità nascoste, di chi non ha ancora completato la nuova iscrizione: ${nascoste}.`
         : ''),
   };
 }
@@ -172,6 +186,7 @@ export async function registraRosaStorica(_prev: StatoForm, fd: FormData): Promi
     })),
   });
 
+  await rivediDisponibilita();
   aggiorna();
   const saltati = ids.length - daScrivere.length;
   return {

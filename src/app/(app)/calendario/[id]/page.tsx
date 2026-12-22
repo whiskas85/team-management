@@ -86,6 +86,7 @@ import { Quando } from '@/components/Quando';
 import { AzioneBottone } from '@/components/AzioneBottone';
 import { BadgeIscrizioniChiuse } from '@/components/CardEvento';
 import { AdesioneEvento } from '@/components/AdesioneEvento';
+import { avvisoProvvisorio, regolaCopertura } from '@/lib/copertura';
 import { PannelloNoleggi } from '@/components/Noleggi';
 import { prezzoNoleggio } from '@/lib/quote';
 import { ContoAllaRovescia } from '@/components/ContoAllaRovescia';
@@ -272,6 +273,11 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
   // dove andare. Su invito, invece, chi non c'è non la apre nemmeno se è in
   // squadra: è la stessa regola del calendario, scritta per la pagina.
   const partecipo = evento.rsvps.some((r) => r.userId === me.id);
+  // Le disponibilità nascoste: di chi era iscritto a un anno ormai chiuso e non
+  // ha ancora completato il nuovo (lib/copertura). Via da ogni elenco e da ogni
+  // conto della pagina; a chi schiera si dice solo chi sono
+  const nascoste = evento.rsvps.filter((r) => r.sospesa);
+  evento.rsvps = evento.rsvps.filter((r) => !r.sospesa);
   const aperta =
     evento.visibilita === 'TUTTI' ||
     (evento.visibilita === 'TEAM' && vedeAttivitaSquadra(me.stato));
@@ -427,14 +433,14 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
    * risposta su questa attività. Non i nuovi: da loro non si aspetta una
    * risposta, uno che si affaccia a un'aperta viene se gli va, e contarlo fra
    * i silenziosi gonfierebbe il numero con gente a cui nessuno ha intenzione
-   * di scrivere. Non chi è da riconfermare: quello il pulsante per segnarsi
-   * non ce l'ha nemmeno, e aspettarsi una risposta da lui sarebbe assurdo.
+   * di scrivere. Chi è da riconfermare conta solo finché può ancora segnarsi
+   * (lo si aggiunge qui sotto).
    *
    * Su un'attività su invito la domanda non ha senso — lì non è invitata la
    * squadra, sono invitate delle persone — e il numero resta fuori invece di
    * dire una cosa falsa.
    */
-  const silenziosi =
+  const silenziosiInSquadra =
     evento.visibilita === 'INVITO'
       ? null
       : await prisma.user.count({
@@ -447,6 +453,26 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
             rsvps: { none: { eventId: evento.id } },
           },
         });
+  // a cavallo di due anni: chi può segnarsi, e chi può andarci davvero
+  const inAttesa =
+    silenziosiInSquadra === null
+      ? []
+      : await prisma.user.findMany({
+          where: { stato: 'DA_RICONFERMARE', ...soloAtleti, rsvps: { none: { eventId: evento.id } } },
+          select: { id: true, stato: true },
+        });
+  const copertura = await regolaCopertura([
+    me,
+    ...evento.rsvps.map((r) => r.user),
+    ...nascoste.map((r) => r.user),
+    ...inAttesa,
+  ]);
+  const mia = copertura(me, evento);
+  const silenziosi =
+    silenziosiInSquadra === null
+      ? null
+      : silenziosiInSquadra +
+        inAttesa.filter((u) => copertura(u, evento).copertura !== 'nessuna').length;
   const titolari = presenti.filter((r) => r.assegnazione === 'TITOLARE');
   // i convocati tengono già il posto: mancano solo i soldi
   const convocati = presenti.filter((r) => r.assegnazione === 'CONVOCATO');
@@ -575,16 +601,20 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
   // il costo della polizza di ripiego: senza, il ripiego è spento
   const polizzaRipiego = await ripiegoImpostato();
   const ripiego = polizzaRipiego?.importo ?? null;
+  const coperturaCandidati = await regolaCopertura(operatoriGrezzi);
   const candidati: Candidato[] = operatoriGrezzi
     .filter((o) => !gia.has(o.id))
     .filter((o) => !vedeAttivitaSquadra(o.stato) || eAtleta(o))
     .map((o) => {
-      const serve = inSquadra(o.stato) && serveCertificato(evento.tipo);
+      const serve = vedeAttivitaSquadra(o.stato) && serveCertificato(evento.tipo);
+      const c = coperturaCandidati(o, evento);
+      const iscritto = c.copertura !== 'nessuna';
       // senza certificato, ma con la polizza di ripiego: si aggiunge lo stesso
       const ok =
-        !serve ||
-        inRegola(o.certificates) ||
-        inRipiego(evento.tipo, o.stato, o.certificates, evento, ripiego);
+        iscritto &&
+        (!serve ||
+          inRegola(o.certificates) ||
+          inRipiego(evento.tipo, o.stato, o.certificates, evento, ripiego));
       // il team leader schiera anche i nuovi: qui li chiama come li vede in elenco
       const come = chiamato(o);
       return {
@@ -593,7 +623,11 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
         iniziali: come.iniziali,
         callsign: o.callsign,
         certificatoOk: ok,
-        motivo: ok ? null : 'Certificato medico mancante o scaduto',
+        motivo: ok
+          ? null
+          : iscritto
+            ? 'Certificato medico mancante o scaduto'
+            : `Iscrizione ${c.anno} da completare`,
         // chi è da riconfermare è della squadra: aspetta solo il reinvito
         gruppo: (vedeAttivitaSquadra(o.stato) ? 'squadra' : 'nuovi') as Candidato['gruppo'],
       };
@@ -722,7 +756,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
 
   // senza certificato in corso di validità non ci si segna e non si gioca —
   // dove la tipologia lo richiede: a una riunione si va comunque
-  const certificatoDovuto = inSquadra(me.stato) && serveCertificato(evento.tipo);
+  const certificatoDovuto = vedeAttivitaSquadra(me.stato) && serveCertificato(evento.tipo);
   const mieiCertificati = certificatoDovuto
     ? await prisma.medicalCertificate.findMany({
         where: { userId: me.id },
@@ -978,15 +1012,18 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
   // «ripiego»: senza certificato, ma la tipologia ammette la polizza di
   // ripiego — partecipa, e va assicurato come chi viene da fuori
   const certificatoPer = (r: Riga): 'ok' | 'scade' | 'manca' | 'ripiego' => {
-    if (!serveCertificato(evento.tipo) || !inSquadra(r.user.stato)) return 'ok';
+    if (!serveCertificato(evento.tipo) || !vedeAttivitaSquadra(r.user.stato)) return 'ok';
     if (idoneoAl(r.user.certificates, agonistico, finoA(evento))) return 'ok';
     if (inRipiego(evento.tipo, r.user.stato, r.user.certificates, evento, ripiego)) {
       return 'ripiego';
     }
     return idoneoPer(r.user.certificates, agonistico) ? 'scade' : 'manca';
   };
-  /** Senza certificato e senza ripiego: il giorno dell'attività non partecipa. */
+  /** Iscritto solo all'anno prima: si è segnato, ma per esserci deve rinnovare. */
+  const senzaIscrizione = (r: Riga) => copertura(r.user, evento).copertura !== 'piena';
+  /** Senza certificato (né ripiego) o senza iscrizione: quel giorno non partecipa. */
   const bloccato = (r: Riga) => {
+    if (senzaIscrizione(r)) return true;
     const c = certificatoPer(r);
     return c === 'scade' || c === 'manca';
   };
@@ -2231,6 +2268,16 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                   </div>
                 </div>
 
+                {tl && nascoste.length > 0 && (
+                  <p className="mb-3 text-xs text-muted">
+                    {nascoste.length === 1
+                      ? 'Una disponibilità è nascosta'
+                      : `${nascoste.length} disponibilità sono nascoste`}
+                    , finché non si completa l’iscrizione{' '}
+                    {copertura(nascoste[0].user, evento).anno}:{' '}
+                    {nascoste.map((r) => nomeDi(r.user)).join(', ')}.
+                  </p>
+                )}
                 {evento.rsvps.length === 0 ? (
                   <Vuoto testo="Nessuna risposta ancora." />
                 ) : (
@@ -2308,6 +2355,15 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                                       {/* il certificato: chi organizza lo vede su tutti,
                                     ognuno sul suo. Solo per chi ha detto «ci sono» o
                                     «forse»: chi non viene non deve niente */}
+                                      {(puo(me, 'calendario.coperture') ||
+                                        tl ||
+                                        r.userId === me.id) &&
+                                        r.status !== 'ASSENTE' &&
+                                        senzaIscrizione(r) && (
+                                          <Badge tono="warn">
+                                            iscrizione {copertura(r.user, evento).anno} da completare
+                                          </Badge>
+                                        )}
                                       {(puo(me, 'calendario.coperture') ||
                                         tl ||
                                         r.userId === me.id) &&
@@ -2812,6 +2868,12 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                   campo. Resti del club come tutti gli altri — se è un errore, l’admin ti dà il
                   ruolo atleta e da lì ti segni come chiunque.
                 </p>
+              ) : mia.copertura === 'nessuna' && evento.status === 'RILASCIATA' ? (
+                <div className="rounded-md border border-warn/40 bg-warn/10 px-3 py-2.5 text-sm text-warn">
+                  Per segnarti completa l’iscrizione {mia.anno}: quella che avevi non vale più.
+                  {nascoste.some((r) => r.userId === me.id) &&
+                    ' La disponibilità che avevi dato è nascosta, e torna da sola appena sei iscritto.'}
+                </div>
               ) : !certificatoOk ? (
                 <div className="space-y-3">
                   <div className="rounded-md border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger">
@@ -2863,6 +2925,11 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                 </p>
               ) : (
                 <>
+                  {mia.copertura === 'provvisoria' && (
+                    <div className="mb-3 rounded-md border border-warn/40 bg-warn/10 px-3 py-2.5 text-sm text-warn">
+                      {avvisoProvvisorio(mia.anno)}
+                    </div>
+                  )}
                   {mioCertScade && (
                     <div className="mb-3 rounded-md border border-warn/40 bg-warn/10 px-3 py-2.5 text-sm text-warn">
                       Il tuo certificato medico scade
@@ -3025,14 +3092,16 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                           anche se ha detto «ci sono». La spunta resta sua — chi
                           fa l'appello registra chi c'era — ma la frase dice
                           chiaro che in campo non ci va. */}
-                      {daAppello.some(scoperto) && (
+                      {daAppello.some((r) => scoperto(r) && !senzaIscrizione(r)) && (
                         <div className="rounded-lg border-2 border-danger/70 bg-danger/10 p-3">
                           <p className="flex items-center gap-2 text-sm font-semibold text-danger">
                             <Icona nome="scudo" size={16} />
                             Non assicurati · non possono giocare
                           </p>
                           <div className="mt-2 space-y-2">
-                            {daAppello.filter(scoperto).map((r) => (
+                            {daAppello
+                              .filter((r) => scoperto(r) && !senzaIscrizione(r))
+                              .map((r) => (
                               <label key={r.id} className="flex items-start gap-2 text-sm">
                                 <input
                                   type="checkbox"
@@ -3056,14 +3125,15 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                         </div>
                       )}
 
-                      {/* Senza certificato valido per l'attività: nessuna
+                      {/* Senza certificato valido per l'attività, o senza
+                          l'iscrizione all'anno in cui cade: nessuna
                           spunta, per nessun motivo. Il nome resta, in rosso,
                           perché chi fa l'appello sappia perché manca. */}
                       {daAppello.some(bloccato) && (
                         <div className="rounded-lg border-2 border-danger/70 bg-danger/10 p-3">
                           <p className="flex items-center gap-2 text-sm font-semibold text-danger">
                             <Icona nome="certificato" size={16} />
-                            Senza certificato · non possono partecipare
+                            Non possono partecipare
                           </p>
                           <div className="mt-2 space-y-2">
                             {daAppello.filter(bloccato).map((r) => {
@@ -3074,7 +3144,9 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                                     {nomeDi(r.user)}
                                   </span>
                                   <span className="block text-xs text-danger">
-                                    {certificatoPer(r) === 'scade' && scade
+                                    {senzaIscrizione(r)
+                                      ? `Non ha completato l’iscrizione ${copertura(r.user, evento).anno}.`
+                                      : certificatoPer(r) === 'scade' && scade
                                       ? `Il certificato scade il ${fmtDate(scade)}: non copre l’attività.`
                                       : 'Certificato medico mancante o scaduto.'}
                                   </span>

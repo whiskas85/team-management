@@ -236,7 +236,7 @@ export async function bozzeDiOggi(quando = new Date()): Promise<Bozza[]> {
       include: {
         field: true,
         rsvps: {
-          where: { status: 'PRESENTE' },
+          where: { status: 'PRESENTE', sospesa: false },
           include: {
             user: {
               select: {

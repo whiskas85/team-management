@@ -261,7 +261,7 @@ async function attivitaNonCoperte(userId: string, scadeIl: Date) {
     where: {
       status: 'RILASCIATA',
       inizio: { gte: new Date() },
-      rsvps: { some: { userId, status: { in: ['PRESENTE', 'FORSE'] } } },
+      rsvps: { some: { userId, sospesa: false, status: { in: ['PRESENTE', 'FORSE'] } } },
       OR: [{ tipoId: null }, { tipo: { certMedico: true } }],
     },
     select: { titolo: true, inizio: true, fine: true, tipo: { select: { ripiegoPolizza: true } } },

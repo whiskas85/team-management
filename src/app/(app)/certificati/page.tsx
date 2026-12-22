@@ -7,7 +7,7 @@ import {
   statoEffettivo,
   tonoCertificato,
   tonoFigt,
-  vedeAreaTesseramento,
+  vedeAttivitaSquadra,
 } from '@/lib/domain';
 import { fmtDate, giorniA, umanizza } from '@/lib/format';
 import { Avviso, Badge, Campo, Intestazione, Vuoto } from '@/components/ui';
@@ -41,7 +41,8 @@ export const dynamic = 'force-dynamic';
 export default async function MieiCertificatiPage() {
   const me = await requireUser();
   // il certificato serve solo a chi è tesserato: per i nuovi la sezione non esiste
-  if (!vedeAreaTesseramento(me.stato)) redirect('/profilo');
+  // (chi è da riconfermare lo porta ancora: si segna con l'iscrizione che ha)
+  if (!vedeAttivitaSquadra(me.stato)) redirect('/profilo');
 
   const certificati = await prisma.medicalCertificate.findMany({
     where: { userId: me.id },

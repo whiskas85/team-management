@@ -1,5 +1,6 @@
 'use server';
 
+import { rivediDisponibilita } from '@/actions/eventi';
 import { inDemo } from '@/lib/ambiente';
 import { NO_IN_DEMO } from '@/lib/demo';
 import { randomBytes } from 'node:crypto';
@@ -463,6 +464,8 @@ export async function aggiornaAccesso(_prev: StatoForm, fd: FormData): Promise<S
 
   // se questo è il primo admin vero, quello di partenza può andarsene
   if (conAdmin(ruoli)) await congedaAdminIniziale();
+  // rimesso in squadra a mano, le sue disponibilità tornano in vista
+  await rivediDisponibilita();
 
   aggiorna(userId);
   return { ok: 'Ruoli e stato aggiornati.' };

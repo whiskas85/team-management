@@ -5,6 +5,26 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.125.0 — 22 dicembre 2026
+
+### Nuovo
+
+- **A cavallo di due anni ci si segna con l'iscrizione di prima.** Aperto il
+  2027, chi è iscritto al 2026 dà ancora la disponibilità alle attività della
+  squadra finché il 2026 non si chiude. Alle attività del 2026 partecipa come
+  sempre; per andare a una del 2027 deve completare l'iscrizione 2027: la
+  pagina glielo ricorda, sulla sua riga c'è «iscrizione 2027 da completare», e
+  l'appello non lo lascia spuntare.
+- **Chiuso l'anno, chi non ha rinnovato non si segna più** e le disponibilità
+  che aveva già dato si nascondono: fuori da conteggi, formazione, promemoria,
+  passaggi, polizze e quote non pagate. Completata l'iscrizione riappaiono da
+  sole. Chi schiera legge di chi sono; chiudendo la stagione si dice quante.
+
+### Corretto
+
+- Il certificato medico si controlla anche a chi è da riconfermare, che ora
+  può anche caricarlo da «Miei certificati».
+
 ## 3.124.1 — 22 dicembre 2026
 
 ### Corretto

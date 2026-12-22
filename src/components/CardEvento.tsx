@@ -68,6 +68,8 @@ export type EventoLista = {
   adesioniAperte: boolean;
   /** Rilasciata, ma non ci si segna più: il badge prende il posto dei pulsanti. */
   iscrizioniChiuse?: boolean;
+  /** L'anno da completare per potersi segnare (l'iscrizione di prima è chiusa). */
+  iscrizioneMancante?: string | null;
   /** Chi c'era davvero, dopo l'appello. Serve allo storico. */
   presenze: number;
   mancati: number;
@@ -512,7 +514,9 @@ export function CardEvento({
           ) : (
             !e.adesioniAperte && (
               <span className="ml-auto">
-                {e.mioStato ? (
+                {e.iscrizioneMancante ? (
+                  <Badge tono="warn">Iscrizione {e.iscrizioneMancante} da completare</Badge>
+                ) : e.mioStato ? (
                   <Badge tono={tonoRsvp[e.mioStato] ?? 'neutro'}>{umanizza(e.mioStato)}</Badge>
                 ) : (
                   <Badge tono="neutro">Da rispondere</Badge>

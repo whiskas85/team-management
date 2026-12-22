@@ -597,8 +597,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     gruppo: 'regolamenti',
   });
 
-  // certificati e tesseramento hanno senso solo per chi è in squadra
-  if (vedeAreaTesseramento(utente.stato)) {
+  // certificati e tesseramento hanno senso solo per chi è in squadra, o lo era
+  // fino a ieri e aspetta di rinnovare
+  if (vedeAttivitaSquadra(utente.stato)) {
     // prima del profilo, non alla terza riga: con il debriefing che ora può
     // non esserci, un numero scritto a mano finiva per infilarli in mezzo ai
     // pagamenti

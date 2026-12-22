@@ -3,6 +3,7 @@ import { prisma } from './db';
 import { vedeAttivitaSquadra } from './domain';
 import { quotaPer } from './quote';
 import { faseAttivita } from './giorni';
+import { regolaCopertura } from './copertura';
 import type { EventoLista, ViaggioInCard } from '@/components/CardEvento';
 import { linkNaviga, metaNaviga } from '@/components/Naviga';
 import { linkViaggio } from './viaggio';
@@ -175,6 +176,8 @@ export async function eventiPerLista({
       field: { select: { nome: true, citta: true, indirizzo: true, lat: true, lng: true } },
       // tutte le risposte: servono i tre conteggi, non solo i presenti
       rsvps: {
+        // le nascoste no: chi non ha rinnovato (lib/copertura)
+        where: { sospesa: false },
         select: {
           status: true,
           userId: true,
@@ -237,6 +240,13 @@ export async function eventiPerLista({
       },
     },
   });
+
+  // a cavallo di due anni: se posso segnarmi con l'iscrizione che ho
+  const regola = await regolaCopertura([{ id: userId, stato }]);
+  const manca = (e: (typeof eventi)[number]) => {
+    const c = regola({ id: userId, stato }, e);
+    return c.copertura === 'nessuna' ? c.anno : null;
+  };
 
   const ora = new Date();
   // la giornata conta intera: un'attività cominciata stamattina è ancora di oggi
@@ -314,11 +324,18 @@ export async function eventiPerLista({
     miaNota: e.rsvps.find((r) => r.userId === userId)?.note ?? null,
     // si può rispondere solo su un'attività rilasciata e non ancora chiusa
     adesioniAperte:
-      e.status === 'RILASCIATA' && (!e.chiusuraIscrizioni || e.chiusuraIscrizioni > ora),
+      e.status === 'RILASCIATA' &&
+      (!e.chiusuraIscrizioni || e.chiusuraIscrizioni > ora) &&
+      !manca(e),
     // attiva, ma le iscrizioni sono chiuse (bloccate o scadute): al posto dei
     // pulsanti per rispondere ci va un badge che lo dice
     iscrizioniChiuse:
-      e.status === 'RILASCIATA' && !!e.chiusuraIscrizioni && e.chiusuraIscrizioni <= ora,
+      e.status === 'RILASCIATA' &&
+      !!e.chiusuraIscrizioni &&
+      e.chiusuraIscrizioni <= ora &&
+      !manca(e),
+    // non mi posso segnare: l'anno in cui ero iscritto è chiuso
+    iscrizioneMancante: e.status === 'RILASCIATA' && e.inizio >= inizioDiOggi ? manca(e) : null,
     // la mia quota per questa attività, se prevista
     quotaDovuta:
       e.payments.length > 0 ? e.payments.reduce((t, p) => t + Number(p.importo), 0) : null,

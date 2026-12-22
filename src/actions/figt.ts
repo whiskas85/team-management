@@ -17,6 +17,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import { conservaAffiliazioni, rileggiAffiliazioni } from '@/lib/affiliazioni';
 import { stagioneAttiva } from '@/lib/stagioni';
+import { rivediDisponibilita } from '@/actions/eventi';
 import { intOpt, str, strOpt, type StatoForm } from '@/lib/form';
 
 function aggiorna() {
@@ -566,6 +567,7 @@ export async function importaAnagrafiche(_prev: StatoForm, fd: FormData): Promis
     }
   }
 
+  await rivediDisponibilita();
   aggiorna();
   revalidatePath('/admin/operatori');
   revalidatePath('/admin/stagioni');

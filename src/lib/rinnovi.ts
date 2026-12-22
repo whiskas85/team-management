@@ -517,6 +517,10 @@ export async function verificaPratica(id: string): Promise<boolean> {
         data: { userId: pr.userId, stagioneId: pr.stagioneId, status: 'DA_RECUPERARE' },
       });
   });
+  // iscritto all'anno nuovo: le disponibilità nascoste tornano in vista.
+  // (importata qui: le azioni a loro volta leggono le librerie)
+  const { rivediDisponibilita } = await import('@/actions/eventi');
+  await rivediDisponibilita().catch(() => null);
   return true;
 }
 

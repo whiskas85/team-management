@@ -12,6 +12,12 @@ import { avvisaPersona } from '@/lib/avvisi';
 import { prezzoNoleggio } from '@/lib/quote';
 import { costoRipiego, ripiegoImpostato } from '@/lib/assicurazione';
 import { accoda } from '@/lib/federazione-coda';
+import {
+  coperturaDi,
+  disponibilitaDaRivedere,
+  motivoNonCoperto,
+  regolaCopertura,
+} from '@/lib/copertura';
 import { stagioneAttiva } from '@/lib/stagioni';
 import {
   componiQuota,
@@ -332,6 +338,8 @@ export async function salvaEvento(_prev: StatoForm, fd: FormData): Promise<Stato
     // Il costo può arrivare dopo che la gente si è già segnata: senza questo
     // giro le quote non nascevano più, e chi era titolare non vedeva niente
     // fra i suoi pagamenti.
+    // la data può essere passata da un anno all'altro
+    await rivediDisponibilita();
     await allineaQuoteEvento(id);
     // le squadre collegate invitate ricevono l'attività aggiornata
     await diffondiEvento(id).catch(() => null);
@@ -659,7 +667,7 @@ export async function rispondiEvento(_prev: StatoForm, fd: FormData): Promise<St
     where: { id: eventId },
     include: {
       tipo: true,
-      _count: { select: { rsvps: { where: { status: 'PRESENTE' } } } },
+      _count: { select: { rsvps: { where: { status: 'PRESENTE', sospesa: false } } } },
     },
   });
   if (!evento) return { errore: 'Evento non trovato.' };
@@ -677,7 +685,7 @@ export async function rispondiEvento(_prev: StatoForm, fd: FormData): Promise<St
     if (evento.visibilita === 'INVITO') {
       return { errore: 'A questa attività si partecipa solo su invito.' };
     }
-    if (evento.visibilita === 'TEAM' && !inSquadra(me.stato)) {
+    if (evento.visibilita === 'TEAM' && !vedeAttivitaSquadra(me.stato)) {
       return { errore: 'Questa attività è riservata alla squadra.' };
     }
     /*
@@ -697,6 +705,10 @@ export async function rispondiEvento(_prev: StatoForm, fd: FormData): Promise<St
     }
   }
   if (evento.status === 'ANNULLATA') return { errore: 'L’attività è stata annullata.' };
+  // A cavallo di due anni: con l'iscrizione dell'anno prima ci si segna finché
+  // quell'anno non si chiude. Poi no, nemmeno chi era già fra i partecipanti
+  const { copertura, anno } = await coperturaDi(me, evento);
+  if (copertura === 'nessuna') return { errore: motivoNonCoperto(anno) };
   // Chiuse le adesioni non ci si segna più, ma «non ci sono» si dice sempre:
   // chi ha un contrattempo deve poterlo far sapere, e tenerlo fra i presenti
   // perché il pulsante è sparito vuol dire contarlo in campo quando non c'è.
@@ -719,7 +731,7 @@ export async function rispondiEvento(_prev: StatoForm, fd: FormData): Promise<St
   if (
     !togli &&
     status !== 'ASSENTE' &&
-    inSquadra(me.stato) &&
+    vedeAttivitaSquadra(me.stato) &&
     serveCertificato(evento.tipo)
   ) {
     const certificati = await prisma.medicalCertificate.findMany({
@@ -798,7 +810,7 @@ export async function rispondiEvento(_prev: StatoForm, fd: FormData): Promise<St
   await prisma.eventRsvp.upsert({
     where: { eventId_userId: { eventId, userId: me.id } },
     create: { eventId, userId: me.id, status, note, ...(noleggio ?? {}) },
-    update: { status, note, respondedAt: new Date(), ...(noleggio ?? {}) },
+    update: { status, note, sospesa: false, respondedAt: new Date(), ...(noleggio ?? {}) },
   });
 
   const quota = await allineaQuota(evento.id, me.id);
@@ -818,6 +830,9 @@ export async function rispondiEvento(_prev: StatoForm, fd: FormData): Promise<St
     status === 'PRESENTE' &&
     !!evento.maxPartecipanti &&
     evento._count.rsvps + (esistente?.status === 'PRESENTE' ? 0 : 1) > evento.maxPartecipanti;
+  if (copertura === 'provvisoria') {
+    avvisoCertificato += ` Ricorda: per partecipare devi completare l’iscrizione ${anno}.`;
+  }
   const avviso =
     (oltre
       ? ` I posti sono ${evento.maxPartecipanti}: i disponibili sono già di più, chi resta fuori va in riserva.`
@@ -845,10 +860,12 @@ export async function rispondiEvento(_prev: StatoForm, fd: FormData): Promise<St
  * è segnato presente — e lì essere presenti *è* partecipare.
  */
 const deveLaQuota = (
-  rsvp: { status: string; assegnazione: string; esenteQuota: boolean } | null,
+  rsvp: { status: string; assegnazione: string; esenteQuota: boolean; sospesa: boolean } | null,
   conFormazione: boolean,
 ) => {
   if (!rsvp || rsvp.status !== 'PRESENTE') return false;
+  // nascosta finché non completa l'iscrizione: non viene, e non deve niente
+  if (rsvp.sospesa) return false;
   // subentrato al posto di chi aveva già pagato: il club la somma ce l'ha
   if (rsvp.esenteQuota) return false;
   // la sala controllo non paga: la quota paga il campo, e lì non ci va
@@ -1168,6 +1185,28 @@ export async function riallineaQuoteTipologie(tipoIds?: string[]): Promise<void>
   }
 }
 
+/**
+ * Nasconde le disponibilità di chi non è più coperto da un'iscrizione, e fa
+ * riapparire quelle di chi l'ha completata (vedi lib/copertura). Le quote non
+ * pagate seguono: spariscono e rinascono.
+ *
+ * Si chiama quando cambia qualcosa — un anno che si apre o si chiude,
+ * un'iscrizione completata — e a ogni giro dei lavori, per quello che può
+ * essere sfuggito. Non ha un permesso da controllare: non riceve niente, e
+ * chiunque la chiami rimette solo i dati in pari con le regole.
+ */
+export async function rivediDisponibilita(): Promise<{ nascoste: number; tornate: number }> {
+  const righe = await disponibilitaDaRivedere();
+  for (const r of righe) {
+    await prisma.eventRsvp.update({ where: { id: r.id }, data: { sospesa: r.sospesa } });
+    await allineaQuota(r.eventId, r.userId);
+  }
+  // le squadre collegate leggono quanti ne portiamo
+  for (const id of new Set(righe.map((r) => r.eventId))) await segnalaNumeri(id).catch(() => null);
+  const nascoste = righe.filter((r) => r.sospesa).length;
+  return { nascoste, tornate: righe.length - nascoste };
+}
+
 /** Ricalcola le quote di tutti: serve quando cambia il costo dell'attività. */
 async function allineaQuoteEvento(eventId: string) {
   const rsvps = await prisma.eventRsvp.findMany({
@@ -1191,7 +1230,7 @@ export async function schiera(_prev: StatoForm, fd: FormData): Promise<StatoForm
     where: { id: rsvpId },
     include: { event: { select: { maxPartecipanti: true } } },
   });
-  if (!attuale) return { errore: 'Adesione non trovata.' };
+  if (!attuale || attuale.sospesa) return { errore: 'Adesione non trovata.' };
 
   // Qui sì che il tetto conta: i posti sono quelli, e nemmeno un TL ne fa
   // entrare uno in più. Chi avanza resta riserva — che è il motivo per cui
@@ -1204,7 +1243,11 @@ export async function schiera(_prev: StatoForm, fd: FormData): Promise<StatoForm
 
   if (entra && max && !gia) {
     const occupati = await prisma.eventRsvp.count({
-      where: { eventId: attuale.eventId, assegnazione: { in: ['TITOLARE', 'CONVOCATO'] } },
+      where: {
+        eventId: attuale.eventId,
+        assegnazione: { in: ['TITOLARE', 'CONVOCATO'] },
+        sospesa: false,
+      },
     });
     if (occupati >= max) {
       return {
@@ -1271,7 +1314,7 @@ export async function scambiaTitolare(_prev: StatoForm, fd: FormData): Promise<S
     prisma.eventRsvp.findUnique({ where: { id: str(fd, 'rsvpId') } }),
     prisma.eventRsvp.findUnique({ where: { id: str(fd, 'conRsvpId') } }),
   ]);
-  if (!esce || !entra) return { errore: 'Adesione non trovata.' };
+  if (!esce || !entra || entra.sospesa) return { errore: 'Adesione non trovata.' };
   if (esce.eventId !== entra.eventId) return { errore: 'Sono di due attività diverse.' };
 
   // Il posto è pagato se chi esce ha chiuso **tutte** le sue quote — il club e
@@ -1408,10 +1451,14 @@ export async function cediQuota(_prev: StatoForm, fd: FormData): Promise<StatoFo
     if (vedeAttivitaSquadra(a.stato) && !eAtleta(a)) {
       return { errore: `${a.nome} non è un atleta: in campo non ci va.` };
     }
+    const c = await coperturaDi({ id: aId, stato: a.stato }, evento);
+    if (c.copertura === 'nessuna') {
+      return { errore: `${a.nome} deve prima completare l’iscrizione ${c.anno}.` };
+    }
     const ripiego = await costoRipiego();
     if (
       serveCertificato(evento.tipo) &&
-      inSquadra(a.stato) &&
+      vedeAttivitaSquadra(a.stato) &&
       !inRipiego(evento.tipo, a.stato, a.certificates, evento, ripiego) &&
       !idoneoPer(a.certificates, evento.tipo?.certAgonistico ?? false)
     ) {
@@ -1675,12 +1722,14 @@ export async function registraPresenze(_prev: StatoForm, fd: FormData): Promise<
   // "non c'era" sulla loro scheda e peggiorerebbe la loro percentuale di
   // presenze, per una colpa che non hanno.
   const rsvps = await prisma.eventRsvp.findMany({
-    where: { eventId },
+    // chi è nascosto in attesa dell'iscrizione non è atteso
+    where: { eventId, sospesa: false },
     select: {
       id: true,
       assegnazione: true,
       user: {
         select: {
+          id: true,
           nome: true,
           cognome: true,
           stato: true,
@@ -1702,27 +1751,36 @@ export async function registraPresenze(_prev: StatoForm, fd: FormData): Promise<
       .filter(
         (r) =>
           serveCert &&
-          inSquadra(r.user.stato) &&
+          vedeAttivitaSquadra(r.user.stato) &&
           !idoneoAl(r.user.certificates, agonistico, finoA(evento)) &&
           !inRipiego(evento.tipo, r.user.stato, r.user.certificates, evento, ripiego),
       )
       .map((r) => r.id),
   );
+  // Iscritto solo all'anno prima: ha potuto dare la disponibilità, ma in campo
+  // ci va chi ha completato l'iscrizione all'anno dell'attività
+  const regola = await regolaCopertura(daSpuntare.map((r) => r.user));
+  const senzaIscrizione = new Map(
+    daSpuntare
+      .map((r) => [r.id, regola(r.user, evento)] as const)
+      .filter(([, c]) => c.copertura !== 'piena'),
+  );
+  const respinto = (r: { id: string }) => senzaCert.has(r.id) || senzaIscrizione.has(r.id);
   await prisma.$transaction(
     daSpuntare.map((r) =>
       prisma.eventRsvp.update({
         where: { id: r.id },
-        data: { presente: presenti.has(r.id) && !senzaCert.has(r.id) },
+        data: { presente: presenti.has(r.id) && !respinto(r) },
       }),
     ),
   );
-  const respinti = daSpuntare.filter((r) => presenti.has(r.id) && senzaCert.has(r.id));
+  const respinti = daSpuntare.filter((r) => presenti.has(r.id) && respinto(r));
   // quando e da chi: in cima alla scheda si legge che l'appello c'è
   await prisma.event.update({
     where: { id: eventId },
     data: { appelloIl: new Date(), appelloDaId: me.id },
   });
-  const quanti = daSpuntare.filter((r) => presenti.has(r.id) && !senzaCert.has(r.id)).length;
+  const quanti = daSpuntare.filter((r) => presenti.has(r.id) && !respinto(r)).length;
 
   /*
    * L'appello registra chi c'è. **Chiudere è un'altra cosa, e la fa una persona.**
@@ -1742,8 +1800,13 @@ export async function registraPresenze(_prev: StatoForm, fd: FormData): Promise<
   if (respinti.length > 0) {
     return {
       errore: `Presenze registrate, tranne ${respinti
-        .map((r) => `${r.user.nome} ${r.user.cognome}`)
-        .join(', ')}: senza certificato medico valido non può partecipare.`,
+        .map((r) => {
+          const c = senzaIscrizione.get(r.id);
+          return `${r.user.nome} ${r.user.cognome} (${
+            c ? `iscrizione ${c.anno} da completare` : 'senza certificato medico valido'
+          })`;
+        })
+        .join(', ')}: non si può partecipare.`,
     };
   }
   return {
@@ -1801,6 +1864,22 @@ export async function iscriviOperatori(_prev: StatoForm, fd: FormData): Promise<
     };
   }
 
+  // Chi non è iscritto all'anno dell'attività: dall'appello non si aggiunge,
+  // e a disponibilità solo finché l'anno prima è aperto
+  const regola = await regolaCopertura(utenti);
+  const nonIscritti = utenti
+    .map((u) => ({ u, c: regola(u, evento) }))
+    .filter(
+      ({ c }) =>
+        c.copertura === 'nessuna' ||
+        (c.copertura === 'provvisoria' && str(fd, 'dallAppello') === '1'),
+    );
+  if (nonIscritti.length > 0) {
+    return {
+      errore: `${nonIscritti.map(({ u }) => u.nome).join(', ')}: prima va completata l’iscrizione ${nonIscritti[0].c.anno}.`,
+    };
+  }
+
   const serveAgonistico = evento.tipo?.certAgonistico ?? false;
   const serveCert = serveCertificato(evento.tipo);
   // Dall'appello si entra già presenti: lì il certificato deve valere per
@@ -1811,7 +1890,7 @@ export async function iscriviOperatori(_prev: StatoForm, fd: FormData): Promise<
   const ammessi = utenti.filter(
     (u) =>
       !serveCert ||
-      !inSquadra(u.stato) ||
+      !vedeAttivitaSquadra(u.stato) ||
       // senza certificato, con la polizza di ripiego
       inRipiego(evento.tipo, u.stato, u.certificates, evento, ripiego) ||
       (perAppello
@@ -1966,7 +2045,7 @@ export async function iscriviOperatori(_prev: StatoForm, fd: FormData): Promise<
     await prisma.eventRsvp.upsert({
       where: { eventId_userId: { eventId, userId: u.id } },
       create: { eventId, userId: u.id, status: 'PRESENTE', note: NOTA_AGGIUNTO_STAFF, ...inCampo },
-      update: { status: 'PRESENTE', ...inCampo },
+      update: { status: 'PRESENTE', sospesa: false, ...inCampo },
     });
     if (!prezzoCambiato) await allineaQuota(evento.id, u.id);
   }

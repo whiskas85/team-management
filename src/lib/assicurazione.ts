@@ -345,7 +345,7 @@ export async function attivitaDaCoprire(): Promise<AttivitaDaCoprire[]> {
         // ancora non sa se viene vuol dire buttarla via ogni volta che poi non
         // si presenta. Chi passa da «forse» a «sì» compare qui in quel
         // momento, che è esattamente quando la polizza va fatta.
-        where: { status: 'PRESENTE' },
+        where: { status: 'PRESENTE', sospesa: false },
         include: {
           user: {
             select: {

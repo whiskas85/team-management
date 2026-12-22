@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { assicuraInAnticipo, avvisaCertificatiInScadenza } from '@/lib/lavori';
 import { emailScadenzaCertificati } from '@/lib/email-certificati';
 import { segnaLavori } from '@/lib/sistema';
+import { rivediDisponibilita } from '@/actions/eventi';
 import { avvisaSondaggiScaduti } from '@/lib/sondaggi-chiusura';
 import { leggiPolizzeProgrammata } from '@/lib/giacenza-polizze';
 import { dimenticaIndirizziViaggi } from '@/lib/macchine';
@@ -46,6 +47,7 @@ export async function POST(req: Request) {
       viaggi,
       emailCertificati,
       iscrizioni,
+      disponibilita,
       sistema,
     ] = await Promise.allSettled([
       assicuraInAnticipo(),
@@ -61,6 +63,8 @@ export async function POST(req: Request) {
       emailScadenzaCertificati(),
       // le iscrizioni programmate la cui ora è arrivata
       inviiIscrizioniDaFare(),
+      // le disponibilità di chi non ha rinnovato: nascoste, o tornate
+      rivediDisponibilita(),
       // «sono passato di qui» per la pagina Sistema, e la misura del giorno
       segnaLavori(),
     ]);
@@ -77,6 +81,7 @@ export async function POST(req: Request) {
       viaggi: letto(viaggi),
       emailCertificati: letto(emailCertificati),
       iscrizioni: letto(iscrizioni),
+      disponibilita: letto(disponibilita),
       sistema: letto(sistema),
     });
   } catch (e) {

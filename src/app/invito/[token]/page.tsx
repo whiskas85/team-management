@@ -45,7 +45,10 @@ export default async function PaginaInvito({ params }: { params: Promise<{ token
       event: {
         include: {
           field: { select: { nome: true, citta: true, indirizzo: true, lat: true, lng: true } },
-          rsvps: { select: { status: true, user: { select: { stato: true } } } },
+          rsvps: {
+            where: { sospesa: false },
+            select: { status: true, user: { select: { stato: true } } },
+          },
           ospiti: {
             orderBy: { creatoIl: 'asc' },
             select: { id: true, nome: true, operatori: true },

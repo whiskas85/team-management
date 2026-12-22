@@ -155,12 +155,12 @@ export async function propostePasseggeri(eventId: string, autistaId: string, mac
         id: { not: autistaId },
         OR: [
           { stato: 'SQUADRA' },
-          { rsvps: { some: { eventId, status: { in: ['PRESENTE', 'FORSE'] } } } },
+          { rsvps: { some: { eventId, sospesa: false, status: { in: ['PRESENTE', 'FORSE'] } } } },
         ],
       },
       select: { id: true, nome: true, cognome: true, callsign: true },
     }),
-    prisma.eventRsvp.findMany({ where: { eventId }, select: { userId: true, status: true } }),
+    prisma.eventRsvp.findMany({ where: { eventId, sospesa: false }, select: { userId: true, status: true } }),
     // quante volte l'ho portato, in tutte le macchine che ho guidato
     prisma.passeggeroMacchina.groupBy({
       by: ['userId'],

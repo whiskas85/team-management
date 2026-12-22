@@ -123,7 +123,7 @@ async function riepilogoNumeri(eventId: string) {
     prisma.event.findUnique({
       where: { id: eventId },
       select: {
-        rsvps: { select: { status: true, presente: true } },
+        rsvps: { where: { sospesa: false }, select: { status: true, presente: true } },
         ospiti: {
           orderBy: { creatoIl: 'asc' },
           select: {
@@ -258,7 +258,7 @@ export async function segnalaNumeri(eventId: string) {
       origineUltimiNumeri: true,
       numeriCondivisi: true,
       origineCollegamento: { select: { id: true, stato: true } },
-      rsvps: { select: { status: true, presente: true } },
+      rsvps: { where: { sospesa: false }, select: { status: true, presente: true } },
       _count: { select: { ospiti: { where: { collegamentoId: { not: null } } } } },
     },
   });

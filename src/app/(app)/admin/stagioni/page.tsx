@@ -260,7 +260,7 @@ function Azioni({ stagione, operatori }: { stagione: Stagione; operatori: Operat
           conferma={
             stagione.chiusa
               ? `Riaprire ${stagione.nome}? Torna in vista in tutte le pagine.`
-              : `Chiudere e archiviare ${stagione.nome}? Attività, quote saldate, movimenti di cassa e tariffe del periodo spariscono dalle pagine e si ritrovano nell’archivio: non si cancella niente, e i saldi delle casse restano. Le quote ancora aperte restano in vista.`
+              : `Chiudere e archiviare ${stagione.nome}? Attività, quote saldate, movimenti di cassa e tariffe del periodo spariscono dalle pagine e si ritrovano nell’archivio: non si cancella niente, e i saldi delle casse restano. Le quote ancora aperte restano in vista. Chi è iscritto solo a questa stagione non potrà più segnarsi alle attività: le disponibilità già date si nascondono finché non completa la nuova iscrizione.`
           }
           icona={stagione.chiusa ? 'rilascia' : 'concludi'}
           className="btn-ghost btn-sm"

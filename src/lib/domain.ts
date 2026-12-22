@@ -21,7 +21,7 @@ export const inSquadra = (stato: StatoOperatore) => stato === 'SQUADRA' || stato
  * Non è la stessa cosa di essere in rosa: chi aspetta la riconferma dopo
  * l'apertura di una stagione era dentro fino al giorno prima, e togliergli il
  * calendario vorrebbe dire spegnere l'app a tutta la squadra a ogni cambio
- * d'anno. Vedere però non è partecipare: per segnarsi serve essere in rosa.
+ * d'anno. Se può anche segnarsi, e a quali attività, lo dice lib/copertura.
  */
 export const vedeAttivitaSquadra = (stato: StatoOperatore) =>
   inSquadra(stato) || stato === 'DA_RICONFERMARE';
@@ -185,7 +185,7 @@ export function inRipiego(
   costoRipiego: number | null,
 ): boolean {
   if (costoRipiego === null || !tipo?.ripiegoPolizza) return false;
-  if (!inSquadra(stato) || !serveCertificato(tipo)) return false;
+  if (!vedeAttivitaSquadra(stato) || !serveCertificato(tipo)) return false;
   return !idoneoAl(certs, tipo.certAgonistico, finoA(evento));
 }
 

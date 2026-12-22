@@ -1,6 +1,7 @@
 'use server';
 
 import { puo } from '@/lib/permessi';
+import { regolaCopertura } from '@/lib/copertura';
 import { RUOLI_PER_PERMESSI } from '@/lib/ruoli';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -585,10 +586,13 @@ export async function creaEventoDaSondaggio(_prev: StatoForm, fd: FormData): Pro
     });
     const chi = (u: (typeof persone)[number]) => u.callsign ?? `${u.nome} ${u.cognome}`;
     const ammessi: string[] = [];
+    const regola = await regolaCopertura(persone);
     for (const u of persone) {
       if (!vedeAttivitaSquadra(u.stato)) esclusi.push(`${chi(u)} (nuovo: prima il prezzo)`);
       else if (!eAtleta(u)) esclusi.push(`${chi(u)} (non è atleta)`);
-      else if (inSquadra(u.stato) && serveCertificato(null) && !idoneoPer(u.certificates, false))
+      else if (regola(u, evento).copertura === 'nessuna')
+        esclusi.push(`${chi(u)} (iscrizione ${regola(u, evento).anno} da completare)`);
+      else if (serveCertificato(null) && !idoneoPer(u.certificates, false))
         esclusi.push(`${chi(u)} (certificato)`);
       else ammessi.push(u.id);
     }

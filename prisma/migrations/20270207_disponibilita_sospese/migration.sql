@@ -1,0 +1,1 @@
+ALTER TABLE "EventRsvp" ADD COLUMN "sospesa" BOOLEAN NOT NULL DEFAULT false;

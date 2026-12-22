@@ -186,7 +186,7 @@ const attivitaInProgramma: Strumento = {
       include: {
         tipo: { select: { nome: true, tipoQuota: true } },
         field: { select: { nome: true, citta: true, indirizzo: true } },
-        rsvps: { select: { status: true, userId: true } },
+        rsvps: { where: { sospesa: false }, select: { status: true, userId: true } },
       },
     });
 
@@ -226,6 +226,7 @@ const attivitaDettaglio: Strumento = {
         tipo: true,
         field: true,
         rsvps: {
+          where: { sospesa: false },
           include: {
             user: { select: { nome: true, cognome: true, callsign: true, stato: true } },
           },
@@ -614,7 +615,7 @@ const storicoAttivita: Strumento = {
       include: {
         tipo: { select: { nome: true } },
         field: { select: { nome: true, citta: true, provincia: true } },
-        rsvps: { select: { status: true, presente: true } },
+        rsvps: { where: { sospesa: false }, select: { status: true, presente: true } },
       },
     });
 

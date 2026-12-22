@@ -1492,6 +1492,10 @@ model EventRsvp {
   /// incassarla due volte.
   esenteQuota  Boolean      @default(false)
   presente     Boolean? // presenza effettiva, registrata a evento concluso
+  /// Nascosta: l'anno in cui era iscritto si è chiuso e il nuovo non l'ha
+  /// ancora fatto (vedi lib/copertura). Non si conta e non si vede da nessuna
+  /// parte, ma resta scritta: completata l'iscrizione, riappare com'era.
+  sospesa      Boolean      @default(false)
   note         String?
   respondedAt  DateTime     @default(now())
   /// Il kit a noleggio: solo i nuovi, solo dove l'attività lo offre.

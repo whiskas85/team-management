@@ -54,7 +54,7 @@ export async function creaMacchina(_prev: StatoForm, fd: FormData): Promise<Stat
     select: {
       id: true,
       status: true,
-      rsvps: { where: { userId: me.id }, select: { status: true } },
+      rsvps: { where: { userId: me.id, sospesa: false }, select: { status: true } },
     },
   });
   if (!evento) return { errore: 'Attività non trovata.' };
@@ -637,7 +637,7 @@ export async function chiediPassaggio(_prev: StatoForm, fd: FormData): Promise<S
 
   const [risposta, giaSu, guido] = await Promise.all([
     prisma.eventRsvp.findUnique({
-      where: { eventId_userId: { eventId: m.eventId, userId: me.id } },
+      where: { eventId_userId: { eventId: m.eventId, userId: me.id }, sospesa: false },
       select: { status: true },
     }),
     prisma.passeggeroMacchina.findFirst({

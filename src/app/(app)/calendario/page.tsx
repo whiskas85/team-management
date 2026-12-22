@@ -123,7 +123,7 @@ export default async function CalendarioPage({
             visibilita: true,
             inizio: true,
             fine: true,
-            rsvps: { where: { userId: me.id }, select: { status: true } },
+            rsvps: { where: { userId: me.id, sospesa: false }, select: { status: true } },
             origineCollegamento: {
               select: {
                 profilo: true,
@@ -590,6 +590,11 @@ export default async function CalendarioPage({
                             />
                           )}
                         </div>
+                      )}
+                      {e.iscrizioneMancante && (
+                        <p className="mt-2 border-t border-line pt-2 text-xs text-warn">
+                          Per segnarti completa l’iscrizione {e.iscrizioneMancante}.
+                        </p>
                       )}
                       {e.adesioniAperte && (
                         <div className="mt-2 border-t border-line pt-2">

@@ -308,7 +308,7 @@ export async function attivaGiornaliera(_prev: StatoForm, fd: FormData): Promise
    * bruciata per qualcuno che poi non viene.
    */
   const risposta = await prisma.eventRsvp.findUnique({
-    where: { eventId_userId: { eventId, userId } },
+    where: { eventId_userId: { eventId, userId }, sospesa: false },
     select: { status: true },
   });
   if (risposta?.status !== 'PRESENTE') {

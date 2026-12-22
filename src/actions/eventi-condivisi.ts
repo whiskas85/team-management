@@ -8,7 +8,8 @@ import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { str, strOpt, type StatoForm } from '@/lib/form';
 import { puoFareSondaggi } from '@/lib/sondaggi';
-import { eAtleta, idoneoPer, inSquadra, serveCertificato } from '@/lib/domain';
+import { eAtleta, idoneoPer, serveCertificato, vedeAttivitaSquadra } from '@/lib/domain';
+import { regolaCopertura } from '@/lib/copertura';
 import { annunciaSondaggioNuovo } from '@/actions/sondaggi';
 import { accoda } from '@/lib/federazione-coda';
 import {
@@ -127,7 +128,7 @@ async function accettata(fd: FormData) {
   if (!puo(me, 'calendario.inviti')) return { errore: 'Solo chi gestisce il calendario lo decide.' };
   const e = await prisma.event.findUnique({
     where: { id: str(fd, 'id') },
-    include: { origineCollegamento: true, rsvps: { select: { status: true, presente: true } } },
+    include: { origineCollegamento: true, rsvps: { where: { sospesa: false }, select: { status: true, presente: true } } },
   });
   if (!e?.origineCollegamento || !e.origineIdRemoto || e.status === 'INVITATA') {
     return { errore: 'Attività non trovata.' };
@@ -340,12 +341,24 @@ async function iscriviDalSondaggio(eventId: string, tipoId: string): Promise<str
       certificates: { select: { status: true, scadeIl: true, tipo: true } },
     },
   });
+  const [regola, evento] = await Promise.all([
+    regolaCopertura(persone),
+    prisma.event.findUniqueOrThrow({
+      where: { id: eventId },
+      select: { inizio: true, stagioneId: true },
+    }),
+  ]);
   const esclusi: string[] = [];
   const righe: { eventId: string; userId: string; status: 'PRESENTE' | 'FORSE' }[] = [];
   for (const u of persone) {
     const chi = u.callsign ?? u.nome;
-    if (!inSquadra(u.stato) || !eAtleta(u)) {
+    if (!vedeAttivitaSquadra(u.stato) || !eAtleta(u)) {
       esclusi.push(chi);
+      continue;
+    }
+    const c = regola(u, evento);
+    if (c.copertura === 'nessuna') {
+      esclusi.push(`${chi} (iscrizione ${c.anno} da completare)`);
       continue;
     }
     const presente = presenti.has(u.id);
