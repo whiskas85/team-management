@@ -10,7 +10,6 @@ import { requireUser } from '@/lib/auth';
 import {
   eAtleta,
   idoneoPer,
-  inSquadra,
   serveCertificato,
   vedeAttivitaSquadra,
 } from '@/lib/domain';
@@ -642,6 +641,6 @@ export async function chiHaVotato(sondaggioId: string) {
   return voti.map((v) => ({
     opzioneId: v.opzioneId,
     nome: v.utente.callsign ?? `${v.utente.nome} ${v.utente.cognome}`,
-    diSquadra: inSquadra(v.utente.stato),
+    diSquadra: vedeAttivitaSquadra(v.utente.stato),
   }));
 }

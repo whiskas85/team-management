@@ -6,7 +6,7 @@ import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { filtroVisibilita } from '@/lib/query';
 import {
-  inSquadra,
+  vedeAttivitaSquadra,
   isContatto,
 } from '@/lib/domain';
 import { fmtDate, nomeCompleto } from '@/lib/format';
@@ -82,7 +82,7 @@ export async function cercaOvunque(q: string): Promise<RisultatoRicerca[]> {
      * dal gestionale non si pesca l'anagrafica della squadra.
      */
     (async () => {
-      const vedeSquadra = inSquadra(me.stato) || puo(me, 'persone.vedi');
+      const vedeSquadra = vedeAttivitaSquadra(me.stato) || puo(me, 'persone.vedi');
       const vedeNuovi = puo(me, 'nuovi.vedi');
       if (!vedeSquadra && !vedeNuovi) return [];
 
@@ -121,7 +121,7 @@ export async function cercaOvunque(q: string): Promise<RisultatoRicerca[]> {
       ? puo(me, 'nuovi.vedi')
         ? `/admin/operatori/${u.id}`
         : null
-      : inSquadra(me.stato) && inSquadra(u.stato as never)
+      : vedeAttivitaSquadra(me.stato) && vedeAttivitaSquadra(u.stato as never)
         ? `/operatori/${u.id}`
         : puo(me, 'persone.vedi')
           ? `/admin/operatori/${u.id}`

@@ -125,7 +125,7 @@ export default async function DashboardPage({
             select: { importo: true, pagato: true },
           })
         : [],
-      admin ? prisma.user.count({ where: { stato: 'SQUADRA' } }) : 0,
+      admin ? prisma.user.count({ where: { stato: { in: ['SQUADRA', 'DA_RICONFERMARE'] } } }) : 0,
       cassa
         ? Promise.all([
             prisma.payment.count({

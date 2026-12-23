@@ -1,6 +1,6 @@
 import { puo } from '@/lib/permessi';
 import type { StatoOperatore } from '@prisma/client';
-import { inSquadra, isContatto } from './domain';
+import { vedeAttivitaSquadra, isContatto } from './domain';
 
 /**
  * La pagina di una persona, se chi guarda la può aprire.
@@ -17,5 +17,7 @@ export function paginaPersona(
   if (isContatto(p.stato)) {
     return puo(me, 'nuovi.vedi') ? `/admin/operatori/${p.id}` : undefined;
   }
-  return inSquadra(me.stato) && inSquadra(p.stato) ? `/operatori/${p.id}` : undefined;
+  return vedeAttivitaSquadra(me.stato) && vedeAttivitaSquadra(p.stato)
+    ? `/operatori/${p.id}`
+    : undefined;
 }

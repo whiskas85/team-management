@@ -8,7 +8,7 @@ import type {
   StatoSegnalazioneCanale,
 } from '@prisma/client';
 import { prisma } from './db';
-import { inSquadra, type Tono } from './domain';
+import { vedeAttivitaSquadra, type Tono } from './domain';
 import { nomeCompleto } from './format';
 import { maniglia } from './note';
 import { paginaPersona } from './pagina-persona';
@@ -34,7 +34,7 @@ export const gestisceSegnalazioni = (me: { permessi: readonly string[] }) =>
 
 /** I pubblici di cui fa parte chi ha questo stato. */
 export const pubbliciPer = (stato: StatoOperatore): DestinatariSondaggio[] =>
-  inSquadra(stato) ? ['SQUADRA', 'TUTTI'] : ['NUOVI', 'TUTTI'];
+  vedeAttivitaSquadra(stato) ? ['SQUADRA', 'TUTTI'] : ['NUOVI', 'TUTTI'];
 
 /**
  * I canali che questa persona vede: quelli attivi rivolti a lei. Chi gestisce

@@ -13,7 +13,7 @@ import { requireUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { giorniDi } from '@/lib/giorni';
 import { eventiPerLista, filtroVisibilita } from '@/lib/query';
-import { etichettaEvento, tonoEvento } from '@/lib/domain';
+import { STATI_SQUADRA, etichettaEvento, tonoEvento } from '@/lib/domain';
 import { fmtDateLong, fmtDateTime, umanizza } from '@/lib/format';
 import { Badge, Intestazione, Elenco, Vuoto } from '@/components/ui';
 import {
@@ -227,7 +227,7 @@ export default async function CalendarioPage({
   // giornata, e lo sa chi in campo ci va.
   const rosa = gestisce
     ? await prisma.user.findMany({
-        where: { stato: { in: ['SQUADRA', 'SOSPESO'] }, ...soloAtleti },
+        where: { stato: { in: STATI_SQUADRA }, ...soloAtleti },
         orderBy: [{ callsign: 'asc' }, { cognome: 'asc' }],
         select: { id: true, nome: true, cognome: true, callsign: true },
       })

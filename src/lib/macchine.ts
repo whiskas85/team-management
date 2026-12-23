@@ -154,7 +154,7 @@ export async function propostePasseggeri(eventId: string, autistaId: string, mac
       where: {
         id: { not: autistaId },
         OR: [
-          { stato: 'SQUADRA' },
+          { stato: { in: ['SQUADRA', 'DA_RICONFERMARE'] } },
           { rsvps: { some: { eventId, sospesa: false, status: { in: ['PRESENTE', 'FORSE'] } } } },
         ],
       },

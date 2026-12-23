@@ -54,7 +54,7 @@ import {
   inRipiego,
   finoA,
   scadeCertificatoValido,
-  inSquadra,
+  STATI_SQUADRA,
   occupaPosto,
   schierato,
   serveCertificato,
@@ -438,7 +438,7 @@ async function salvaReferenti(eventId: string, fd: FormData) {
         await prisma.user.findMany({
           where: {
             id: { in: scelti },
-            stato: { in: ['SQUADRA', 'SOSPESO'] },
+            stato: { in: STATI_SQUADRA },
             ...soloAtleti,
           },
           select: { id: true },

@@ -98,7 +98,9 @@ export default async function StatistichePage({
    * schierare: se qui contassimo in un altro modo, la pagina delle statistiche
    * e quella degli operatori direbbero due numeri diversi sulla stessa rosa.
    */
-  const squadra = utenti.filter((u) => u.stato === 'SQUADRA' && eAtleta(u));
+  const squadra = utenti.filter(
+    (u) => (u.stato === 'SQUADRA' || u.stato === 'DA_RICONFERMARE') && eAtleta(u),
+  );
   const svolti = eventi.filter((e) => new Date(e.inizio) < new Date());
   // i kit a noleggio dati, sulle attività che contano (non annullate)
   const idEventi = new Set(eventi.map((e) => e.id));

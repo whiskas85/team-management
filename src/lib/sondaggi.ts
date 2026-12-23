@@ -1,6 +1,6 @@
 import type { DestinatariSondaggio, StatoOperatore } from '@prisma/client';
 import { puo } from './permessi';
-import { inSquadra } from './domain';
+import { vedeAttivitaSquadra } from './domain';
 import { prisma } from './db';
 
 /**
@@ -34,7 +34,7 @@ export function loRiguarda(
   stato: StatoOperatore,
 ): boolean {
   if (destinatari === 'TUTTI') return true;
-  return destinatari === 'SQUADRA' ? inSquadra(stato) : !inSquadra(stato);
+  return destinatari === 'SQUADRA' ? vedeAttivitaSquadra(stato) : !vedeAttivitaSquadra(stato);
 }
 
 export const etichettaDestinatari: Record<DestinatariSondaggio, string> = {

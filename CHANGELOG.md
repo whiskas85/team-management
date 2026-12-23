@@ -5,6 +5,20 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.126.1 — 23 dicembre 2026
+
+### Corretto
+
+- **«Aggiungi partecipanti» era vuoto con l'anno nuovo aperto.** Aperto il
+  2027, tutta la squadra è «da riconfermare», e l'elenco proponeva solo chi
+  aveva già rinnovato. Ora ci sono tutti: chi non può esserci resta segnato con
+  il motivo.
+- Stessa cosa altrove: chi è da riconfermare torna fra i referenti, gli
+  organizzatori e i passeggeri da proporre, nelle schede dei compagni, nei
+  sondaggi e nei canali della squadra, nell'elenco ICE, nei certificati e nelle
+  statistiche. La sua dashboard non lo chiama più «contatto», e gli mostra di
+  nuovo certificato, iscrizione e tessera.
+
 ## 3.126.0 — 23 dicembre 2026
 
 ### Nuovo

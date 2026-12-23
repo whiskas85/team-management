@@ -23,7 +23,7 @@ import {
   inRipiego,
   finoA,
   scadeCertificatoValido,
-  inSquadra,
+  STATI_SQUADRA,
   etichettaAssegnazione,
   occupaPosto,
   schierato,
@@ -325,7 +325,9 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
     if (isContatto(u.stato)) return puo(me, 'nuovi.vedi') ? `/admin/operatori/${u.id}` : null;
     // fra membri della squadra: la pagina manda da sola alla scheda completa
     // chi ha un incarico, quindi l'indirizzo è uno solo
-    return inSquadra(me.stato) && inSquadra(u.stato) ? `/operatori/${u.id}` : null;
+    return vedeAttivitaSquadra(me.stato) && vedeAttivitaSquadra(u.stato)
+      ? `/operatori/${u.id}`
+      : null;
   };
 
   /**
@@ -562,9 +564,9 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
           // nascosti finché chi schiera non decide di forzarne uno, ma per
           // poterlo fare devono esserci. Chi non è in squadra vede la squadra.
           prisma.user.findMany({
-            where: inSquadra(me.stato)
+            where: vedeAttivitaSquadra(me.stato)
               ? { stato: { notIn: ['DISABILITATO', 'RIFIUTATO'] } }
-              : { stato: { in: ['SQUADRA', 'SOSPESO'] } },
+              : { stato: { in: STATI_SQUADRA } },
             orderBy: [{ cognome: 'asc' }, { nome: 'asc' }],
             select: {
               id: true,
@@ -823,7 +825,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
   // volta, né a chi il campo non lo vede.
   const rosa = tl
     ? await prisma.user.findMany({
-        where: { stato: { in: ['SQUADRA', 'SOSPESO'] }, ...soloAtleti },
+        where: { stato: { in: STATI_SQUADRA }, ...soloAtleti },
         orderBy: [{ callsign: 'asc' }, { cognome: 'asc' }],
         select: { id: true, nome: true, cognome: true, callsign: true },
       })
@@ -834,7 +836,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
     ? await prisma.user.findMany({
         where: {
           OR: [
-            { stato: { in: ['SQUADRA', 'SOSPESO'] } },
+            { stato: { in: STATI_SQUADRA } },
             { id: { in: evento.rsvps.map((r) => r.userId) } },
             ...(evento.organizzatoreId ? [{ id: evento.organizzatoreId }] : []),
           ],
@@ -1000,7 +1002,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
   );
 
   type Riga = (typeof evento.rsvps)[number];
-  const diSquadra = (r: Riga) => inSquadra(r.user.stato) || r.user.stato === 'DA_RICONFERMARE';
+  const diSquadra = (r: Riga) => vedeAttivitaSquadra(r.user.stato);
 
   /*
    * Il certificato per tutta l'attività: «ok», «scade» (vale oggi ma non fino

@@ -3,7 +3,7 @@
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { puo } from '@/lib/permessi';
-import { etichettaStato, inSquadra, isContatto } from '@/lib/domain';
+import { etichettaStato, vedeAttivitaSquadra, isContatto } from '@/lib/domain';
 import { paginaPersona } from '@/lib/pagina-persona';
 
 export type SchedaRapida = {
@@ -54,7 +54,9 @@ export async function schedaRapida(id: string): Promise<SchedaRapida | null> {
   const contatti =
     u.id === me.id ||
     puo(me, 'persone.vedi') ||
-    (isContatto(u.stato) ? puo(me, 'nuovi.vedi') : inSquadra(me.stato) && inSquadra(u.stato));
+    (isContatto(u.stato)
+      ? puo(me, 'nuovi.vedi')
+      : vedeAttivitaSquadra(me.stato) && vedeAttivitaSquadra(u.stato));
 
   // un nuovo, per chi non lo segue, è «Nome C.»: come nei loro elenchi
   const riservato = !contatti && isContatto(u.stato);

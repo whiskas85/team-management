@@ -3,11 +3,15 @@ import { Persona } from '@/components/Persona';
 import { puo } from '@/lib/permessi';
 import { soloAtleti } from '@/lib/ruoli';
 import Link from 'next/link';
-import type { StatoOperatore } from '@prisma/client';
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { elencoOperatori } from '@/lib/query';
-import { GIORNI_PREAVVISO_SCADENZA, statoEffettivo, tonoCertificato } from '@/lib/domain';
+import {
+  GIORNI_PREAVVISO_SCADENZA,
+  STATI_SQUADRA,
+  statoEffettivo,
+  tonoCertificato,
+} from '@/lib/domain';
 import { fmtDate, giorniA, inputDate, nomeCompleto, perAvatar, umanizza } from '@/lib/format';
 import { Badge, Campo, Elenco, Intestazione, Vuoto } from '@/components/ui';
 import { FormAzione } from '@/components/Form';
@@ -134,7 +138,7 @@ export default async function CertificatiPage({
   // altri il certificato non si chiede, e in questo elenco sarebbero nomi da
   // saltare ogni volta (è la regola di `devePortareCertificato`).
   const senzaCertificato = {
-    stato: { in: ['SQUADRA', 'SOSPESO'] as StatoOperatore[] },
+    stato: { in: STATI_SQUADRA },
     ...soloAtleti,
     certificates: { none: {} },
   };

@@ -156,7 +156,9 @@ export function ScegliPartecipanti({
       )}
 
       {candidati.length === 0 ? (
-        <p className="text-sm text-muted">Hanno già risposto tutti.</p>
+        <p className="text-sm text-muted">
+          Non c’è nessun altro da aggiungere: hanno già risposto tutti.
+        </p>
       ) : (
         <>
           {/* di fianco, non sotto: la card del prezzo compare mentre si
@@ -179,7 +181,7 @@ export function ScegliPartecipanti({
                   )}
                   {senzaCertificato > 0 && (
                     <span className="text-xs text-danger">
-                      {senzaCertificato} non selezionabili per il certificato
+                      {senzaCertificato} non selezionabili: il motivo è sotto al nome
                     </span>
                   )}
                 </div>

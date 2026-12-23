@@ -1,7 +1,7 @@
 import { Persona } from '@/components/Persona';
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { etichettaStato, tonoStato } from '@/lib/domain';
+import { STATI_SQUADRA, etichettaStato, tonoStato } from '@/lib/domain';
 import { puoVedereDatiMedici } from '@/lib/medico';
 import { fmtDate, iniziali, nomeCompleto } from '@/lib/format';
 import { Avatar, Badge, Elenco, Intestazione, Statistica, Vuoto } from '@/components/ui';
@@ -20,7 +20,7 @@ export default async function IcePage() {
   await requirePermesso('persone.ice');
 
   const operatori = await prisma.user.findMany({
-    where: { stato: { in: ['SQUADRA', 'SOSPESO'] } },
+    where: { stato: { in: STATI_SQUADRA } },
     orderBy: [{ cognome: 'asc' }, { nome: 'asc' }],
     select: {
       id: true,

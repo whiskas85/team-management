@@ -23,8 +23,16 @@ export const inSquadra = (stato: StatoOperatore) => stato === 'SQUADRA' || stato
  * calendario vorrebbe dire spegnere l'app a tutta la squadra a ogni cambio
  * d'anno. Se può anche segnarsi, e a quali attività, lo dice lib/copertura.
  */
-export const vedeAttivitaSquadra = (stato: StatoOperatore) =>
-  inSquadra(stato) || stato === 'DA_RICONFERMARE';
+export const vedeAttivitaSquadra = (stato: StatoOperatore) => STATI_SQUADRA.includes(stato);
+
+/**
+ * La squadra, per gli elenchi e le query: compreso chi deve riconfermare.
+ *
+ * Aperta una stagione lo sono tutti: un elenco che si ferma a chi è `inSquadra`
+ * in quei giorni è vuoto. `inSquadra` da solo serve dove conta aver già
+ * rinnovato (le tessere dell'anno).
+ */
+export const STATI_SQUADRA: StatoOperatore[] = ['SQUADRA', 'SOSPESO', 'DA_RICONFERMARE'];
 
 /** Sta percorrendo l'iter di ingresso o è ancora un contatto. */
 export const isNuovo = (stato: StatoOperatore) =>
@@ -50,8 +58,8 @@ export const STATI_CONTATTO: StatoOperatore[] = [
 /** Non è in squadra e non lo è mai stato: la sua scheda è riservata. */
 export const isContatto = (stato: StatoOperatore) => STATI_CONTATTO.includes(stato);
 
-/** Le sezioni "certificati", "iscrizione" e "tessera" hanno senso solo in squadra. */
-export const vedeAreaTesseramento = (stato: StatoOperatore) => stato === 'SQUADRA' || stato === 'SOSPESO';
+/** Le sezioni "certificati", "iscrizione" e "tessera" hanno senso solo per la squadra. */
+export const vedeAreaTesseramento = vedeAttivitaSquadra;
 
 export const etichettaStato: Record<StatoOperatore, string> = {
   REGISTRATO: 'Da approvare',

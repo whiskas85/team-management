@@ -1,6 +1,6 @@
 import type { Prisma, StatoOperatore } from '@prisma/client';
 import { prisma } from './db';
-import { vedeAttivitaSquadra } from './domain';
+import { STATI_SQUADRA, vedeAttivitaSquadra } from './domain';
 import { quotaPer } from './quote';
 import { faseAttivita } from './giorni';
 import { regolaCopertura } from './copertura';
@@ -370,7 +370,7 @@ export async function eventiPerLista({
 export async function elencoOperatori(soloSquadra = true) {
   return prisma.user.findMany({
     where: soloSquadra
-      ? { stato: { in: ['SQUADRA', 'SOSPESO'] } }
+      ? { stato: { in: STATI_SQUADRA } }
       : { stato: { not: 'DISABILITATO' } },
     orderBy: [{ cognome: 'asc' }, { nome: 'asc' }],
     select: { id: true, nome: true, cognome: true, callsign: true, stato: true, email: true },

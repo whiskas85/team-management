@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { elencoOperatori } from '@/lib/query';
-import { URL_ASNWG, tonoFigt, vedeAreaTesseramento } from '@/lib/domain';
+import { URL_ASNWG, tonoFigt, inSquadra } from '@/lib/domain';
 import { fmtDate, giorniA, nomeCompleto, perAvatar, umanizza } from '@/lib/format';
 import { stagioneAttiva } from '@/lib/stagioni';
 import { dividiNominativo } from '@/lib/figt';
@@ -46,7 +46,7 @@ export default async function TesserePage() {
   // aperte non sarà mai tesserato — gioca con la giornaliera — e chi è da
   // riconfermare lo sarà semmai dopo aver rinnovato: segnalarli come "senza
   // tessera" riempie la pagina di allarmi su cui non c'è niente da fare.
-  const daTesserare = operatori.filter((o) => vedeAreaTesseramento(o.stato));
+  const daTesserare = operatori.filter((o) => inSquadra(o.stato));
 
   const conTessera = new Set(tessere.map((t) => t.userId));
 

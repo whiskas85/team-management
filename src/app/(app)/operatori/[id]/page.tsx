@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { etichettaStato, inSquadra, tonoStato } from '@/lib/domain';
+import { etichettaStato, vedeAttivitaSquadra, tonoStato } from '@/lib/domain';
 import { fmtDate, iniziali, nomeCompleto, umanizza } from '@/lib/format';
 import { Avatar, Badge, Intestazione, Statistica, Vuoto } from '@/components/ui';
 import { StatistichePersona } from '@/components/StatistichePersona';
@@ -30,7 +30,7 @@ export default async function SchedaCompagnoPage({
   if (id === me.id) redirect('/profilo');
   // chi ha un incarico vede la scheda completa, non questa
   if (puo(me, 'persone.vedi')) redirect(`/admin/operatori/${id}`);
-  if (!inSquadra(me.stato)) redirect('/dashboard?errore=permessi');
+  if (!vedeAttivitaSquadra(me.stato)) redirect('/dashboard?errore=permessi');
 
   const utente = await prisma.user.findUnique({
     where: { id },
@@ -69,7 +69,7 @@ export default async function SchedaCompagnoPage({
     },
   });
 
-  if (!utente || !inSquadra(utente.stato)) notFound();
+  if (!utente || !vedeAttivitaSquadra(utente.stato)) notFound();
 
   // gli stessi numeri della home, contati dallo stesso posto: due conti
   // diversi sulla stessa persona finiscono sempre per divergere
