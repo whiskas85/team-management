@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { passaFiltri, type DatiFiltro } from '@/lib/filtri-calendario';
+import { useFiltriCalendario } from './FiltriCalendario';
 import { Icona } from './Icona';
 import { TestataFissa } from './TestataFissa';
 
@@ -12,6 +14,8 @@ export type VoceInProgramma = {
   mese: number;
   /** Il giorno, come si legge accanto al mese mentre si scorre: «sab 27». */
   giorno: string;
+  /** Stato, per chi e tipologia: quello che guardano i filtri. */
+  filtri: DatiFiltro;
   /** Tutto il testo in cui si cerca, già messo insieme dal server. */
   cerca: string;
   /** La card, disegnata dal server come sempre. */
@@ -68,11 +72,17 @@ export function InProgramma({
   // il testo di ogni voce si prepara una volta sola, non a ogni lettera
   const preparate = useMemo(() => voci.map((v) => ({ ...v, testo: normalizza(v.cerca) })), [voci]);
 
+  // i filtri (bozze, per la squadra, PLR…) stanno nell'indirizzo: qui si leggono
+  const filtri = useFiltriCalendario();
+  const firma = JSON.stringify(filtri);
   const trovate = useMemo(() => {
     const parole = normalizza(q).split(/\s+/).filter(Boolean);
-    if (parole.length === 0) return preparate;
-    return preparate.filter((v) => parole.every((p) => v.testo.includes(p)));
-  }, [preparate, q]);
+    return preparate.filter(
+      (v) => passaFiltri(v.filtri, filtri) && parole.every((p) => v.testo.includes(p)),
+    );
+    // `filtri` è nuovo a ogni disegno: cambia davvero solo quando cambia la firma
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preparate, q, firma]);
 
   // Le correnti — in corso, o finite e ancora da chiudere — stanno sopra a
   // tutto e fuori dai mesi: sono quelle su cui c'è da fare qualcosa adesso,
@@ -203,12 +213,15 @@ export function InProgramma({
       )}
 
       {mesi.length === 0 && correnti.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-line px-4 py-8 text-center text-sm text-muted">
-          Nessuna attività in programma corrisponde a «{q.trim()}».{' '}
-          <button type="button" onClick={() => setQ('')} className="text-nvg hover:underline">
-            Cancella la ricerca
-          </button>
-        </div>
+        // senza ricerca, che non c'è niente lo dicono già i filtri qui sopra
+        !cercando ? null : (
+          <div className="rounded-lg border border-dashed border-line px-4 py-8 text-center text-sm text-muted">
+            Nessuna attività in programma corrisponde a «{q.trim()}».{' '}
+            <button type="button" onClick={() => setQ('')} className="text-nvg hover:underline">
+              Cancella la ricerca
+            </button>
+          </div>
+        )
       ) : (
         mesi.map(([chiave, delMese]) => (
           <section key={chiave} data-sezione={String(chiave)}>

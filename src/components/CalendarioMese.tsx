@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { classeColore, classePiena } from '@/lib/domain';
+import { passaFiltri } from '@/lib/filtri-calendario';
+import { useFiltriCalendario } from './FiltriCalendario';
 import { Icona } from './Icona';
 
 export type GiornoEvento = {
@@ -55,7 +57,8 @@ const CORSIE = 3;
 function barreDellaSettimana(eventi: GiornoEvento[], lunedi: Date): Barra[] {
   const domenica = new Date(lunedi);
   domenica.setDate(lunedi.getDate() + 6);
-  const giorni = (a: Date, b: Date) => Math.round((soloData(b).getTime() - soloData(a).getTime()) / 86_400_000);
+  const giorni = (a: Date, b: Date) =>
+    Math.round((soloData(b).getTime() - soloData(a).getTime()) / 86_400_000);
 
   const tratti = eventi
     .map((e) => {
@@ -64,7 +67,13 @@ function barreDellaSettimana(eventi: GiornoEvento[], lunedi: Date): Barra[] {
       if (fine < lunedi || inizio > domenica) return null;
       const da = Math.max(0, giorni(lunedi, inizio));
       const a = Math.min(6, giorni(lunedi, fine < inizio ? inizio : fine));
-      return { evento: e, da, per: a - da + 1, inizia: inizio >= lunedi, finisce: fine <= domenica };
+      return {
+        evento: e,
+        da,
+        per: a - da + 1,
+        inizia: inizio >= lunedi,
+        finisce: fine <= domenica,
+      };
     })
     .filter((t): t is Omit<Barra, 'corsia'> => t !== null)
     // prima quelle che partono prima, e a parità le più lunghe: stanno in alto
@@ -80,7 +89,7 @@ function barreDellaSettimana(eventi: GiornoEvento[], lunedi: Date): Barra[] {
 }
 
 export function CalendarioMese({
-  eventi,
+  eventi: tutti,
   legenda = [],
   nuovoEvento,
   festivita = {},
@@ -96,6 +105,15 @@ export function CalendarioMese({
   /** Le festività importate, per giorno (chiave anno-mese(0..11)-giorno). */
   festivita?: Record<string, string>;
 }) {
+  // i filtri sopra la griglia (bozze, per la squadra, PLR…)
+  const filtri = useFiltriCalendario();
+  const firma = JSON.stringify(filtri);
+  const eventi = useMemo(
+    () => tutti.filter((e) => passaFiltri(e, filtri)),
+    // `filtri` è nuovo a ogni disegno: cambia davvero solo quando cambia la firma
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [tutti, firma],
+  );
   const oggi = new Date();
   const [mese, setMese] = useState(new Date(oggi.getFullYear(), oggi.getMonth(), 1));
   const [giornoScelto, setGiornoScelto] = useState<Date | null>(null);
@@ -315,7 +333,9 @@ export function CalendarioMese({
                       <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-nvg">
                         {e.tipo}
                         {e.visibilita === 'TUTTI' && <span className="text-warn"> · tutti</span>}
-                        {e.visibilita === 'INVITO' && <span className="text-muted"> · su invito</span>}
+                        {e.visibilita === 'INVITO' && (
+                          <span className="text-muted"> · su invito</span>
+                        )}
                       </p>
                       <p className="font-medium">{e.titolo}</p>
                       <p className="num text-xs text-muted">
@@ -493,9 +513,9 @@ function BarraEvento({ barra }: { barra: Barra }) {
         ? 'border-dashed border-warn/50 bg-warn/10 text-warn'
         : e.status === 'INVITATA'
           ? 'border-dashed border-nvg/50 bg-nvg/10 text-nvg'
-        : conclusa
-          ? 'border-line bg-surface2 text-ink/75'
-          : classeColore(e.colore);
+          : conclusa
+            ? 'border-line bg-surface2 text-ink/75'
+            : classeColore(e.colore);
 
   return (
     <Link

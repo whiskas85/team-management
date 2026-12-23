@@ -34,6 +34,8 @@ import { CalendarioMese, type GiornoEvento } from '@/components/CalendarioMese';
 import { organizzatoreDi } from '@/lib/eventi-condivisi';
 import { RispostaInvito } from '@/components/RispostaInvito';
 import { InProgramma } from '@/components/InProgramma';
+import { FiltriCalendario, LinkVista, SoloFiltrate } from '@/components/FiltriCalendario';
+import type { DatiFiltro } from '@/lib/filtri-calendario';
 import { salvaEvento } from '@/actions/eventi';
 import { listinoAttivo } from '@/lib/quote';
 import { stagioneAttiva, stagioniAperte } from '@/lib/stagioni';
@@ -214,7 +216,8 @@ export default async function CalendarioPage({
           vedeBozze,
           admin: inviti_,
           dove: { inizio: { gte: new Date() }, status: { notIn: ['ANNULLATA', 'INVITATA'] } },
-          limite: 6,
+          // se ne mostrano sei, ma dopo i filtri: ne servono di più
+          limite: 40,
         })
       : [];
 
@@ -229,6 +232,15 @@ export default async function CalendarioPage({
         select: { id: true, nome: true, cognome: true, callsign: true },
       })
     : [];
+
+  // quello che serve ai filtri, uguale in tutte le viste
+  const perFiltri = (e: DatiFiltro): DatiFiltro => ({
+    status: e.status,
+    visibilita: e.visibilita,
+    tipo: e.tipo,
+    colore: e.colore,
+  });
+  const vociFiltri = attuale === 'mese' ? eventiMese.map(perFiltri) : lista.map(perFiltri);
 
   const VISTE = [
     { chiave: 'lista', href: '/calendario', testo: 'In programma' },
@@ -278,7 +290,7 @@ export default async function CalendarioPage({
         azioni={
           <div className="flex rounded-md border border-line p-0.5">
             {VISTE.map((v) => (
-              <Link
+              <LinkVista
                 key={v.chiave}
                 href={v.href}
                 className={`rounded px-3 py-1.5 text-xs ${
@@ -296,7 +308,7 @@ export default async function CalendarioPage({
                     {inviti}
                   </span>
                 )}
-              </Link>
+              </LinkVista>
             ))}
           </div>
         }
@@ -328,7 +340,10 @@ export default async function CalendarioPage({
       {vedeBozze && bozze > 0 && (
         <div className="mb-4 rounded-md border border-warn/40 bg-warn/10 px-4 py-2.5 text-sm text-warn">
           {bozze === 1 ? "C'è 1 attività in bozza" : `Ci sono ${bozze} attività in bozza`}: finché
-          non le rilasci nessuno le vede.
+          non le rilasci nessuno le vede.{' '}
+          <Link href="/calendario?stato=bozze" className="underline underline-offset-2">
+            Guardale
+          </Link>
         </div>
       )}
 
@@ -336,6 +351,7 @@ export default async function CalendarioPage({
         className={attuale === 'mese' ? 'grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]' : 'min-w-0'}
       >
         <div className="min-w-0">
+          {attuale === 'mese' && <FiltriCalendario voci={vociFiltri} />}
           {attuale === 'mese' ? (
             <CalendarioMese
               eventi={eventiMese}
@@ -386,6 +402,9 @@ export default async function CalendarioPage({
                   </FormAzione>
                 </Fisarmonica>
               )}
+
+              {/* gli inviti hanno una vista loro, e niente da filtrare */}
+              {attuale !== 'inviti' && lista.length > 0 && <FiltriCalendario voci={vociFiltri} />}
 
               {lista.length === 0 ? (
                 <Vuoto
@@ -438,6 +457,7 @@ export default async function CalendarioPage({
                   meseCorrente={new Date().getMonth()}
                   voci={lista.map((e) => ({
                     id: e.id,
+                    filtri: perFiltri(e),
                     anno: e.inizio.getFullYear(),
                     mese: e.inizio.getMonth(),
                     // accanto al mese fermo in cima, mentre si scorre: «sab 27»
@@ -501,9 +521,13 @@ export default async function CalendarioPage({
                    gestione, in fondo a una riga vecchia, si premono soltanto
                    per sbaglio. */
                 <Elenco
-                  cards={lista.map((e) => (
-                    <CardStorico key={e.id} e={e} />
-                  ))}
+                  cards={
+                    <SoloFiltrate dati={vociFiltri}>
+                      {lista.map((e) => (
+                        <CardStorico key={e.id} e={e} />
+                      ))}
+                    </SoloFiltrate>
+                  }
                   tabella={
                     <table className="tabella">
                       <thead>
@@ -517,9 +541,11 @@ export default async function CalendarioPage({
                         </tr>
                       </thead>
                       <tbody>
-                        {lista.map((e) => (
-                          <RigaStorico key={e.id} e={e} />
-                        ))}
+                        <SoloFiltrate dati={vociFiltri}>
+                          {lista.map((e) => (
+                            <RigaStorico key={e.id} e={e} />
+                          ))}
+                        </SoloFiltrate>
                       </tbody>
                     </table>
                   }
@@ -540,75 +566,79 @@ export default async function CalendarioPage({
                 </p>
               ) : (
                 <div className="space-y-2">
-                  {prossimi.map((e) => (
-                    <div
-                      key={e.id}
-                      className="rounded-lg border border-line bg-surface px-3 py-2.5 transition-colors hover:border-nvgdim"
-                    >
-                      <Link href={`/calendario/${e.id}`} className="block">
-                        <div className="flex items-start justify-between gap-2">
-                          <p className="min-w-0 flex-1 break-words text-sm font-medium">
-                            {e.titolo}
-                          </p>
-                          {/* come nelle schede della home: niente «Rilasciata»,
+                  <SoloFiltrate dati={prossimi.map(perFiltri)} massimo={6}>
+                    {prossimi.map((e) => (
+                      <div
+                        key={e.id}
+                        className="rounded-lg border border-line bg-surface px-3 py-2.5 transition-colors hover:border-nvgdim"
+                      >
+                        <Link href={`/calendario/${e.id}`} className="block">
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="min-w-0 flex-1 break-words text-sm font-medium">
+                              {e.titolo}
+                            </p>
+                            {/* come nelle schede della home: niente «Rilasciata»,
                           ma «Nuova» finché non l'hai aperta */}
-                          {e.status !== 'RILASCIATA' ? (
-                            <Badge tono={tonoEvento[e.status] ?? 'neutro'}>
-                              {etichettaEvento[e.status]}
-                            </Badge>
-                          ) : (
-                            e.nuovo && <BadgeNuova />
-                          )}
-                        </div>
-                        <p className="mt-0.5 text-[11px] text-muted num">{fmtDateTime(e.inizio)}</p>
-                        <p className="text-[11px] text-muted">
-                          <TipoColorato tipo={e.tipo} colore={e.colore} />
-                          {e.campo ? ` · ${e.campo}` : ''}
-                        </p>
-                        <div className="mt-1.5">
-                          <ContoAdesioni e={e} size={13} />
-                        </div>
-                      </Link>
+                            {e.status !== 'RILASCIATA' ? (
+                              <Badge tono={tonoEvento[e.status] ?? 'neutro'}>
+                                {etichettaEvento[e.status]}
+                              </Badge>
+                            ) : (
+                              e.nuovo && <BadgeNuova />
+                            )}
+                          </div>
+                          <p className="mt-0.5 text-[11px] text-muted num">
+                            {fmtDateTime(e.inizio)}
+                          </p>
+                          <p className="text-[11px] text-muted">
+                            <TipoColorato tipo={e.tipo} colore={e.colore} />
+                            {e.campo ? ` · ${e.campo}` : ''}
+                          </p>
+                          <div className="mt-1.5">
+                            <ContoAdesioni e={e} size={13} />
+                          </div>
+                        </Link>
 
-                      {((e.lat != null && e.lng != null) || e.indirizzo) && (
-                        <div className="mt-2 border-t border-line pt-2">
-                          <Naviga lat={e.lat} lng={e.lng} indirizzo={e.indirizzo} compatto />
-                        </div>
-                      )}
+                        {((e.lat != null && e.lng != null) || e.indirizzo) && (
+                          <div className="mt-2 border-t border-line pt-2">
+                            <Naviga lat={e.lat} lng={e.lng} indirizzo={e.indirizzo} compatto />
+                          </div>
+                        )}
 
-                      {e.iscrizioniChiuse && (
-                        <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-line pt-2">
-                          <BadgeIscrizioniChiuse />
-                          {e.mioStato !== 'ASSENTE' && (
+                        {e.iscrizioniChiuse && (
+                          <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-line pt-2">
+                            <BadgeIscrizioniChiuse />
+                            {e.mioStato !== 'ASSENTE' && (
+                              <AdesioneEvento
+                                eventId={e.id}
+                                scelta={e.mioStato}
+                                nota={e.miaNota}
+                                pieno={false}
+                                compatta
+                                soloNo
+                              />
+                            )}
+                          </div>
+                        )}
+                        {e.iscrizioneMancante && (
+                          <p className="mt-2 border-t border-line pt-2 text-xs text-warn">
+                            Per segnarti completa l’iscrizione {e.iscrizioneMancante}.
+                          </p>
+                        )}
+                        {e.adesioniAperte && (
+                          <div className="mt-2 border-t border-line pt-2">
                             <AdesioneEvento
                               eventId={e.id}
                               scelta={e.mioStato}
                               nota={e.miaNota}
-                              pieno={false}
+                              pieno={!!e.maxPartecipanti && e.presenti >= e.maxPartecipanti}
                               compatta
-                              soloNo
                             />
-                          )}
-                        </div>
-                      )}
-                      {e.iscrizioneMancante && (
-                        <p className="mt-2 border-t border-line pt-2 text-xs text-warn">
-                          Per segnarti completa l’iscrizione {e.iscrizioneMancante}.
-                        </p>
-                      )}
-                      {e.adesioniAperte && (
-                        <div className="mt-2 border-t border-line pt-2">
-                          <AdesioneEvento
-                            eventId={e.id}
-                            scelta={e.mioStato}
-                            nota={e.miaNota}
-                            pieno={!!e.maxPartecipanti && e.presenti >= e.maxPartecipanti}
-                            compatta
-                          />
-                        </div>
-                      )}
-                    </div>
-                  ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </SoloFiltrate>
                 </div>
               )}
             </div>

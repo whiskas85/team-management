@@ -5,6 +5,16 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.126.0 — 23 dicembre 2026
+
+### Nuovo
+
+- **Filtri nel calendario.** Sopra a In programma, Nuove, Mese e Storico si
+  scelgono con un tocco: bozze o già a calendario, per la squadra, per tutti o
+  su invito, e le tipologie (PLR, PCR, allenamenti…). Se ne possono sommare
+  più d'uno, ognuno dice quante attività trova, e restano cambiando vista.
+- L'avviso «ci sono attività in bozza» ha il link per guardarle.
+
 ## 3.125.0 — 22 dicembre 2026
 
 ### Nuovo
