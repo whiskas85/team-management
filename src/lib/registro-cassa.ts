@@ -1,5 +1,6 @@
 import { prisma } from './db';
-import { umanizza } from './format';
+import { fmtEuro, umanizza } from './format';
+import { conTariffa, type Tariffa } from './trattenuta';
 import { vedeAttivitaSquadra } from './domain';
 
 /**
@@ -35,7 +36,7 @@ export type Movimento = {
   allegatoNome?: string | null;
 };
 
-export type Metodo = { id: string; nome: string };
+export type Metodo = { id: string; nome: string; tariffa: Tariffa | null };
 export type Operatore = {
   id: string;
   nome: string;
@@ -62,11 +63,27 @@ export type Voce = {
   link: string | null;
   /** Valorizzato solo sulle voci a mano: le altre si correggono dal pagamento. */
   movimento: Movimento | null;
+  /** Un incasso (quota o versamento a credito): si correggono metodo, data e trattenuta. */
+  incasso?: Incasso;
+};
+
+export type Incasso = {
+  cosa: 'quota' | 'credito';
+  id: string;
+  /** Quanto ha pagato la persona, prima della trattenuta. */
+  lordo: number;
+  trattenuta: number;
+  metodoId: string | null;
+  metodo: string | null;
+  /** Nulla su un acconto: la data ce l'ha la quota saldata. */
+  data: Date | null;
 };
 
 export type ContiCassa = {
   saldo: number;
   incassiQuote: number;
+  /** Le tariffe che si sono tenuti i servizi di pagamento (lib/trattenuta). */
+  trattenute: number;
   quoteDaIncassare: number;
   rimborsiErogati: number;
   rimborsiDaErogare: number;
@@ -79,6 +96,12 @@ export type ContiCassa = {
 
 const nome = (u: { nome: string; cognome: string; callsign?: string | null }) =>
   `${u.cognome} ${u.nome}${u.callsign ? ` · ${u.callsign}` : ''}`;
+
+/** Perché in cassa c'è meno di quanto è stato pagato. */
+const notaTrattenuta = (lordo: number, trattenuta: number, metodo?: string | null) =>
+  trattenuta > 0.001
+    ? `${fmtEuro(lordo)} pagati, ${fmtEuro(trattenuta)} trattenuti${metodo ? ` da ${metodo}` : ''}`
+    : null;
 
 /** Dove si correggono i pagamenti di questa cassa. */
 export const paginaPagamenti = (cassaId: string | null) =>
@@ -117,6 +140,8 @@ export async function leggiRegistro(cassaId: string | null) {
         tipo: true,
         descrizione: true,
         pagato: true,
+        commissione: true,
+        metodoId: true,
         importo: true,
         status: true,
         pagatoIl: true,
@@ -130,7 +155,7 @@ export async function leggiRegistro(cassaId: string | null) {
     prisma.metodoPagamento.findMany({
       where: { attivo: true, cassaId },
       orderBy: [{ ordine: 'asc' }, { nome: 'asc' }],
-      select: { id: true, nome: true },
+      select: { id: true, nome: true, trattenutaPerc: true, trattenutaFissa: true },
     }),
     // il registro dei crediti: versamenti, usi sulle quote, resi
     prisma.movimentoCredito.findMany({
@@ -182,6 +207,8 @@ export async function leggiRegistro(cassaId: string | null) {
   const conti: ContiCassa = {
     // quello che entra dalle attività, ospiti compresi
     incassiQuote: somma(quote, (p) => Number(p.pagato)) + incassiOspiti,
+    trattenute:
+      somma(quote, (p) => Number(p.commissione)) + somma(crediti, (c) => Number(c.commissione)),
     quoteDaIncassare: somma(
       quote.filter((p) => aperta(p.status)),
       (p) => Number(p.importo) - Number(p.pagato),
@@ -202,6 +229,7 @@ export async function leggiRegistro(cassaId: string | null) {
   // che resta si aggiunge qui
   conti.saldo =
     conti.incassiQuote -
+    conti.trattenute -
     conti.rimborsiErogati +
     conti.entrateManuali -
     conti.usciteManuali +
@@ -232,14 +260,36 @@ export async function leggiRegistro(cassaId: string | null) {
       chiave: `p-${p.id}`,
       data: p.pagatoIl ?? p.updatedAt,
       entrata: p.tipo !== 'RIMBORSO',
-      importo: Number(p.pagato) - (dalCredito.get(p.id) ?? 0),
+      importo: Number(p.pagato) - (dalCredito.get(p.id) ?? 0) - Number(p.commissione),
       descrizione: p.descrizione,
-      dettaglio: nome(p.user),
+      dettaglio: [
+        nome(p.user),
+        notaTrattenuta(
+          Number(p.pagato) - (dalCredito.get(p.id) ?? 0),
+          Number(p.commissione),
+          p.metodo?.nome,
+        ),
+      ]
+        .filter(Boolean)
+        .join(' · '),
       categoria: umanizza(p.tipo),
       metodo: p.metodo?.nome ?? null,
       registratoDa: p.recordedBy ? `${p.recordedBy.nome} ${p.recordedBy.cognome}` : null,
       link: p.eventId ? `/calendario/${p.eventId}` : paginaPagamenti(cassaId),
       movimento: null,
+      ...(p.tipo === 'RIMBORSO'
+        ? {}
+        : {
+            incasso: {
+              cosa: 'quota' as const,
+              id: p.id,
+              lordo: Number(p.pagato) - (dalCredito.get(p.id) ?? 0),
+              trattenuta: Number(p.commissione),
+              metodoId: p.metodoId,
+              metodo: p.metodo?.nome ?? null,
+              data: p.pagatoIl,
+            },
+          }),
     }));
 
   const daOspiti: Voce[] = ospiti.map((v) => ({
@@ -264,22 +314,41 @@ export async function leggiRegistro(cassaId: string | null) {
       chiave: `c-${c.id}`,
       data: c.data,
       entrata: c.tipo !== 'RESO',
-      importo: Math.abs(Number(c.importo)),
+      importo: Math.abs(Number(c.importo)) - Number(c.commissione),
       descrizione:
         c.tipo === 'VERSAMENTO'
           ? 'Versamento a credito'
           : c.tipo === 'DA_QUOTA'
             ? `Credito da «${c.descrizione}»`
             : 'Credito restituito',
-      dettaglio: `${nome(c.user)}${c.note ? ` · ${c.note}` : ''}`,
+      dettaglio: [
+        nome(c.user),
+        c.note,
+        notaTrattenuta(Number(c.importo), Number(c.commissione), c.metodo?.nome),
+      ]
+        .filter(Boolean)
+        .join(' · '),
       categoria: 'Credito',
       metodo: c.metodo?.nome ?? null,
       registratoDa: c.registratoDa ? `${c.registratoDa.nome} ${c.registratoDa.cognome}` : null,
       link: cassaId ? `/cassa?cassa=${cassaId}` : '/admin/pagamenti',
       movimento: null,
+      ...(c.tipo === 'RESO'
+        ? {}
+        : {
+            incasso: {
+              cosa: 'credito' as const,
+              id: c.id,
+              lordo: Number(c.importo),
+              trattenuta: Number(c.commissione),
+              metodoId: c.metodoId,
+              metodo: c.metodo?.nome ?? null,
+              data: c.data,
+            },
+          }),
     }));
 
-  return { conti, daMano, daAttivita: [...daAttivita, ...daOspiti, ...daCrediti], metodi };
+  return { conti, daMano, daAttivita: [...daAttivita, ...daOspiti, ...daCrediti], metodi: metodi.map(conTariffa) };
 }
 
 /** A chi può andare un'uscita: gli operatori, non i nuovi. */

@@ -13,17 +13,16 @@ import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { elencoOperatori } from '@/lib/query';
 import { tonoPagamento } from '@/lib/domain';
-import { fmtDate, fmtEuro, inputDate, nomeCompleto, perAvatar, umanizza } from '@/lib/format';
+import { fmtDate, fmtEuro, nomeCompleto, perAvatar, umanizza } from '@/lib/format';
 import { Badge, Campo, Elenco, Intestazione, Statistica, Vuoto } from '@/components/ui';
+import { FormIncasso } from '@/components/FormIncasso';
 import { Conferma, Fisarmonica, FormAzione } from '@/components/Form';
-import { BottoneModale } from '@/components/Modale';
 import { Invia } from '@/components/Bottone';
 import {
   trasformaInCredito,
   eliminaPagamento,
   salvaPagamento,
   segnaNonGestito,
-  segnaPagato,
   tornaDaGestire,
 } from '@/actions/pagamenti';
 import { AzioneBottone } from '@/components/AzioneBottone';
@@ -145,7 +144,7 @@ export default async function AdminPagamentiPage({
     // solo quelli del club: questa è la sua segreteria
     where: { attivo: true, cassaId: null },
     orderBy: [{ ordine: 'asc' }, { nome: 'asc' }],
-    select: { id: true, nome: true },
+    select: { id: true, nome: true, trattenutaPerc: true, trattenutaFissa: true },
   });
 
   // le altre casse, per registrare una quota che non è del club
@@ -501,6 +500,7 @@ type Riga = {
   status: string;
   importo: unknown;
   pagato: unknown;
+  commissione: unknown;
   descrizione: string;
   dichiaratoIl: Date | null;
   allegatoPath?: string | null;
@@ -520,95 +520,18 @@ function AzioniPagamento({
   credito,
 }: {
   pagamento: Riga;
-  metodi: { id: string; nome: string }[];
+  metodi: { id: string; nome: string; trattenutaPerc?: unknown; trattenutaFissa?: unknown }[];
   /** Il credito della persona nella cassa del club: si propone per primo. */
   credito: number;
 }) {
   // gestita fuori è chiusa come una pagata: niente «Incassa»
   const saldato = pagamento.status === 'PAGATO' || pagamento.status === 'NON_GESTITO';
-  const dovuto = Number(pagamento.importo);
   const rimborso = pagamento.tipo === 'RIMBORSO';
 
   return (
     <div className="flex items-center gap-2">
       {!saldato && (
-        <BottoneModale
-          etichetta={rimborso ? 'Eroga' : 'Incassa'}
-          icona="incassa"
-          titolo={`${rimborso ? 'Eroga il rimborso' : 'Registra l’incasso'} · ${pagamento.descrizione}`}
-          className="btn-ghost btn-sm"
-        >
-          <FormAzione azione={segnaPagato}>
-            <input type="hidden" name="id" value={pagamento.id} />
-
-            {pagamento.dichiaratoIl && (
-              <p className="rounded-md border border-info/40 bg-info/10 px-3 py-2 text-xs text-info">
-                L’operatore ha segnalato il pagamento il {fmtDate(pagamento.dichiaratoIl)}.
-                Controlla che sia arrivato e conferma.{' '}
-                <LinkAllegatoPagamento pagamento={pagamento} />
-              </p>
-            )}
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <Campo label={rimborso ? 'Erogato (€)' : 'Incassato (€)'}>
-                <input
-                  name="pagato"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  max={dovuto}
-                  defaultValue={dovuto}
-                  className="input"
-                />
-              </Campo>
-
-              <Campo label="Data">
-                <input
-                  type="date"
-                  name="pagatoIl"
-                  defaultValue={inputDate(pagamento.dichiaratoIl ?? new Date())}
-                  className="input"
-                />
-              </Campo>
-
-              <Campo label="Metodo">
-                <select
-                  name="metodoId"
-                  // col credito già scelto, se ne ha e non ha segnalato un
-                  // pagamento fatto in un altro modo
-                  defaultValue={
-                    credito > 0 && !rimborso && !pagamento.dichiaratoIl
-                      ? 'CREDITO'
-                      : (pagamento.metodoId ?? '')
-                  }
-                  className="input"
-                >
-                  {credito > 0 && !rimborso && (
-                    <option value="CREDITO">Credito · {fmtEuro(credito)} disponibili</option>
-                  )}
-                  <option value="">— non indicato —</option>
-                  {metodi.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.nome}
-                    </option>
-                  ))}
-                </select>
-              </Campo>
-            </div>
-
-            <Campo label="Note" span>
-              <input name="note" className="input" placeholder="Riferimento, numero ricevuta…" />
-            </Campo>
-
-            <Invia icona="incassa">
-              {rimborso ? 'Registra l’erogazione' : 'Registra l’incasso'}
-            </Invia>
-            <p className="text-xs text-muted">
-              Un importo inferiore al dovuto resta come acconto. Registrato per sbaglio? «Annulla
-              incasso» lo riporta indietro.
-            </p>
-          </FormAzione>
-        </BottoneModale>
+        <FormIncasso pagamento={pagamento} metodi={metodi} credito={credito} />
       )}
 
       {/* una quota pagata che non serve più (attività annullata…) può

@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { puoGestireCassa } from '@/lib/casse';
-import { bool, data, str, strOpt, type StatoForm } from '@/lib/form';
+import { bool, data, num, str, strOpt, type StatoForm } from '@/lib/form';
 import { eliminaAllegato, salvaAllegato } from '@/lib/storage';
 import { rimandaMetodiDellaCassa } from '@/lib/eventi-condivisi';
 import { avvisaPagamentoSegnalato } from '@/lib/avviso-pagamento';
@@ -60,6 +60,12 @@ export async function salvaMetodo(_prev: StatoForm, fd: FormData): Promise<Stato
     return { errore: `Esiste già un metodo chiamato "${nome}" in questa cassa.` };
   }
 
+  const trattenutaPerc = num(fd, 'trattenutaPerc');
+  const trattenutaFissa = num(fd, 'trattenutaFissa');
+  if ((trattenutaPerc ?? 0) < 0 || (trattenutaPerc ?? 0) > 100 || (trattenutaFissa ?? 0) < 0) {
+    return { errore: 'La tariffa beni e servizi non è valida.' };
+  }
+
   // l'ordine non passa dal modulo: si dà trascinando (ordinaMetodi)
   const valori = {
     nome,
@@ -72,6 +78,8 @@ export async function salvaMetodo(_prev: StatoForm, fd: FormData): Promise<Stato
     titoloAllegato: bool(fd, 'allegatoObbligatorio')
       ? (strOpt(fd, 'titoloAllegato') ?? 'Ricevuta').slice(0, 60)
       : null,
+    trattenutaPerc,
+    trattenutaFissa,
     attivo: bool(fd, 'attivo'),
   };
 

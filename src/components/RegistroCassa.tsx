@@ -8,8 +8,12 @@ import { Invia } from './Bottone';
 import { BottoneElimina, CardRiga } from './CardRiga';
 import { SceltaBeneficiario, TendinaMetodi } from './TendinaMetodi';
 import { eliminaMovimento, salvaMovimento } from '@/actions/cassa';
-import type { Merce, Metodo, Movimento, Operatore, Voce } from '@/lib/registro-cassa';
+import type { Incasso, Merce, Metodo, Movimento, Operatore, Voce } from '@/lib/registro-cassa';
 import { TendinaCerca } from './TendinaCerca';
+import { conTariffa } from '@/lib/trattenuta';
+import { CampiIncasso } from './CampiIncasso';
+import { PiedeFinestra } from './PiedeFinestra';
+import { correggiIncasso } from '@/actions/pagamenti';
 
 /*
  * Il registro di una cassa e i suoi movimenti a mano: gli stessi pezzi per la
@@ -75,6 +79,7 @@ export function RegistroCassa({
   origine,
   indirizzo,
   modificabile,
+  incassiCorreggibili,
   metodi,
   merci = [],
   operatori,
@@ -88,10 +93,13 @@ export function RegistroCassa({
   indirizzo: (o: Origine) => string;
   /** Chi può correggere ed eliminare i movimenti a mano. */
   modificabile: boolean;
+  /** Chi può correggere metodo, data e trattenuta di un incasso. */
+  incassiCorreggibili: boolean;
   metodi: Metodo[];
   merci?: Merce[];
   operatori: Operatore[];
 }) {
+  const conAzioni = modificabile || incassiCorreggibili;
   return (
     <>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -156,8 +164,15 @@ export function RegistroCassa({
                 </>
               }
               elimina={
-                modificabile &&
-                v.movimento && (
+                v.incasso ? (
+                  incassiCorreggibili && (
+                    <CorreggiIncasso
+                      incasso={v.incasso}
+                      descrizione={v.descrizione}
+                      metodi={metodi}
+                    />
+                  )
+                ) : modificabile && v.movimento && (
                   // sul telefono la matita sta accanto al cestino, solo icona
                   <span className="flex items-center gap-1.5">
                     <ModificaMovimento
@@ -204,7 +219,7 @@ export function RegistroCassa({
                   <th>Metodo</th>
                   <th>Registrato da</th>
                   <th className="text-right">Importo</th>
-                  {modificabile && <th>Azioni</th>}
+                  {conAzioni && <th>Azioni</th>}
                 </tr>
               </thead>
               {voci.map((v) => (
@@ -257,9 +272,15 @@ export function RegistroCassa({
                       {v.entrata ? '+' : '−'}
                       {fmtEuro(v.importo)}
                     </td>
-                    {modificabile && (
+                    {conAzioni && (
                       <td className="whitespace-nowrap">
-                        {v.movimento ? (
+                        {v.incasso && incassiCorreggibili ? (
+                          <CorreggiIncasso
+                            incasso={v.incasso}
+                            descrizione={v.descrizione}
+                            metodi={metodi}
+                          />
+                        ) : v.movimento && modificabile ? (
                           <div className="flex items-center gap-2">
                             <ModificaMovimento
                               movimento={v.movimento}
@@ -270,7 +291,9 @@ export function RegistroCassa({
                             <EliminaMovimento movimento={v.movimento} />
                           </div>
                         ) : (
-                          <span className="text-[11px] text-muted">dal pagamento</span>
+                          <span className="text-[11px] text-muted">
+                            {v.movimento ? '—' : 'dal pagamento'}
+                          </span>
                         )}
                       </td>
                     )}
@@ -279,7 +302,7 @@ export function RegistroCassa({
                     // appesa sotto la sua uscita: nessuna riga fra le due, e
                     // spazio prima della riga dopo
                     <tr>
-                      <td colSpan={modificabile ? 8 : 7} className="!pt-0 !pb-3">
+                      <td colSpan={conAzioni ? 8 : 7} className="!pt-0 !pb-3">
                         <TendinaMetodi
                           nome={`${v.movimento.beneficiario.nome} ${v.movimento.beneficiario.cognome}`}
                           metodi={v.movimento.beneficiario.metodiPersonali}
@@ -295,6 +318,57 @@ export function RegistroCassa({
         />
       )}
     </>
+  );
+}
+
+/** La matita di un incasso: metodo, data e la tariffa «beni e servizi». */
+function CorreggiIncasso({
+  incasso,
+  descrizione,
+  metodi,
+}: {
+  incasso: Incasso;
+  descrizione: string;
+  metodi: Metodo[];
+}) {
+  // il metodo usato può essere stato spento dopo: resta fra le scelte
+  const scelte =
+    incasso.metodoId && !metodi.some((m) => m.id === incasso.metodoId)
+      ? [...metodi, conTariffa({ id: incasso.metodoId, nome: incasso.metodo ?? 'Metodo spento' })]
+      : metodi;
+  return (
+    <BottoneModale
+      etichetta="Modifica incasso"
+      icona="modifica"
+      titolo={`Correggi l’incasso · ${descrizione}`}
+      className="btn-ghost btn-sm"
+      soloIcona
+    >
+      <FormAzione azione={correggiIncasso}>
+        <input type="hidden" name="id" value={incasso.id} />
+        <input type="hidden" name="cosa" value={incasso.cosa} />
+        <p className="text-sm">
+          Pagati <span className="num font-semibold">{fmtEuro(incasso.lordo)}</span>
+          <span className="block text-xs text-muted">
+            {incasso.cosa === 'quota'
+              ? 'Se la cifra è sbagliata, usa «Annulla incasso» nei pagamenti.'
+              : 'Il credito resta tutto della persona, anche se in cassa entra di meno.'}
+          </span>
+        </p>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <CampiIncasso
+            metodi={scelte}
+            importo={{ valore: incasso.lordo }}
+            data={incasso.data && { nome: 'data', valore: inputDate(incasso.data) }}
+            metodoIniziale={incasso.metodoId ?? ''}
+            trattenutaIniziale={incasso.trattenuta}
+          />
+        </div>
+        <PiedeFinestra>
+          <Invia icona="salva">Salva</Invia>
+        </PiedeFinestra>
+      </FormAzione>
+    </BottoneModale>
   );
 }
 

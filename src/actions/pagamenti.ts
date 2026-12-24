@@ -6,7 +6,7 @@ import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { puoGestireCassa, quoteTutteSaldate } from '@/lib/casse';
-import { data, enumVal, num, str, strOpt, type StatoForm } from '@/lib/form';
+import { bool, data, enumVal, num, str, strOpt, type StatoForm } from '@/lib/form';
 import {
   pagaConCredito,
   parteDaCredito,
@@ -41,6 +41,20 @@ function aggiorna() {
   revalidatePath('/pagamenti');
   revalidatePath('/dashboard');
   revalidatePath('/admin/statistiche');
+}
+
+/**
+ * La tariffa trattenuta (PayPal «beni e servizi») come arriva dal modulo: zero
+ * senza il tick, e mai più di quello che è stato pagato.
+ */
+function leggiTrattenuta(fd: FormData, lordo: number): number | { errore: string } {
+  if (!bool(fd, 'conTrattenuta')) return 0;
+  const t = num(fd, 'trattenuta');
+  if (t === null || t < 0) return { errore: 'Scrivi quanto è stato trattenuto.' };
+  if (t > lordo + 0.001) {
+    return { errore: 'La trattenuta non può superare quello che è stato pagato.' };
+  }
+  return t;
 }
 
 /** Deriva lo stato dall'importo incassato, così non resta mai incoerente. */
@@ -107,7 +121,12 @@ export async function salvaPagamento(_prev: StatoForm, fd: FormData): Promise<St
     const restaFuori = esistente.status === 'NON_GESTITO' && pagato === 0;
     await prisma.payment.update({
       where: { id },
-      data: restaFuori ? { ...valori, status: 'NON_GESTITO', pagatoIl: null } : valori,
+      data: {
+        ...valori,
+        // corretto al ribasso l'incasso, la trattenuta non può restare più alta
+        commissione: Math.min(Number(esistente.commissione), pagato),
+        ...(restaFuori ? { status: 'NON_GESTITO' as const, pagatoIl: null } : {}),
+      },
     });
     aggiorna();
     return { ok: 'Movimento aggiornato.' };
@@ -205,12 +224,19 @@ export async function segnaPagato(_prev: StatoForm, fd: FormData): Promise<Stato
     }
   }
 
+  const trattenuta =
+    pagamento.tipo === 'RIMBORSO'
+      ? 0
+      : leggiTrattenuta(fd, incassato - (await parteDaCredito(id)));
+  if (typeof trattenuta !== 'number') return trattenuta;
+
   const status = statoDaImporti(dovuto, incassato);
 
   await prisma.payment.update({
     where: { id },
     data: {
       pagato: incassato,
+      commissione: trattenuta,
       status,
       pagatoIl: status === 'PAGATO' ? quando : null,
       metodoId: metodoScelto ?? pagamento.metodoId,
@@ -343,6 +369,7 @@ export async function annullaIncasso(_prev: StatoForm, fd: FormData): Promise<St
     where: { id: pagamento.id },
     data: {
       pagato: restoPagato,
+      commissione: Math.min(Number(pagamento.commissione), restoPagato),
       status,
       pagatoIl: status === 'PAGATO' ? pagamento.pagatoIl : null,
       note: [pagamento.note, traccia].filter(Boolean).join(' · '),
@@ -390,6 +417,78 @@ export async function annullaIncasso(_prev: StatoForm, fd: FormData): Promise<St
     ok: togliSegnalazione
       ? 'Incasso annullato: la quota è di nuovo da pagare, e la persona è stata avvisata.'
       : 'Incasso annullato: la quota è di nuovo da pagare.',
+  };
+}
+
+/**
+ * Un incasso già registrato si corregge dal registro della cassa: metodo, data
+ * e la tariffa trattenuta (PayPal «beni e servizi», scoperta dopo). Quanto ha
+ * pagato la persona non si tocca da qui: per quello c'è «Annulla incasso».
+ *
+ * Vale per le quote e per i versamenti a credito. Nella cassa del club serve
+ * il permesso di correggere gli incassi; nelle altre basta gestirle.
+ */
+export async function correggiIncasso(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
+  const me = await requireUser();
+  const id = str(fd, 'id');
+  const credito = str(fd, 'cosa') === 'credito';
+
+  const quota = credito ? null : await prisma.payment.findUnique({ where: { id } });
+  const versamento = credito ? await prisma.movimentoCredito.findUnique({ where: { id } }) : null;
+  const voce = quota ?? versamento;
+  if (!voce) return { errore: 'Movimento non trovato.' };
+  if (
+    !(await puoGestireCassa(me, voce.cassaId)) ||
+    (!voce.cassaId && !puo(me, 'pagamenti.correggi'))
+  ) {
+    return { errore: 'Non hai i permessi per correggere questo incasso.' };
+  }
+  if (quota?.tipo === 'RIMBORSO') return { errore: 'Un rimborso non si corregge da qui.' };
+  if (versamento && versamento.tipo !== 'VERSAMENTO' && versamento.tipo !== 'DA_QUOTA') {
+    return { errore: 'Questo movimento di credito non è un incasso.' };
+  }
+
+  const lordo = quota
+    ? Number(quota.pagato) - (await parteDaCredito(quota.id))
+    : Number(versamento!.importo);
+  if (lordo <= 0.001) return { errore: 'Non c’è un incasso da correggere.' };
+
+  const metodoId = strOpt(fd, 'metodoId');
+  if (metodoId) {
+    const metodo = await prisma.metodoPagamento.findUnique({
+      where: { id: metodoId },
+      select: { cassaId: true },
+    });
+    if (!metodo || metodo.cassaId !== voce.cassaId) {
+      return { errore: 'Quel metodo non è di questa cassa.' };
+    }
+  }
+  const quando = data(fd, 'data');
+  if (quando && quando > new Date()) return { errore: 'La data non può essere nel futuro.' };
+  const commissione = leggiTrattenuta(fd, lordo);
+  if (typeof commissione !== 'number') return commissione;
+
+  if (quota) {
+    await prisma.payment.update({
+      where: { id },
+      data: {
+        metodoId,
+        commissione,
+        ...(quando && quota.status === 'PAGATO' ? { pagatoIl: quando } : {}),
+      },
+    });
+  } else {
+    await prisma.movimentoCredito.update({
+      where: { id },
+      data: { metodoId, commissione, ...(quando ? { data: quando } : {}) },
+    });
+  }
+  aggiorna();
+  return {
+    ok:
+      commissione > 0
+        ? `Corretto: in cassa entrano ${fmtEuro(lordo - commissione)}.`
+        : 'Incasso corretto.',
   };
 }
 
@@ -562,12 +661,16 @@ export async function registraCredito(_prev: StatoForm, fd: FormData): Promise<S
     if (!metodo || metodo.cassaId !== cassaId) return { errore: 'Quel metodo non è di questa cassa.' };
   }
 
+  const trattenuta = leggiTrattenuta(fd, importo);
+  if (typeof trattenuta !== 'number') return trattenuta;
+
   await prisma.movimentoCredito.create({
     data: {
       userId,
       cassaId,
       tipo: 'VERSAMENTO',
       importo,
+      commissione: trattenuta,
       metodoId,
       descrizione: 'Versamento a credito',
       note: strOpt(fd, 'note'),

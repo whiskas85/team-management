@@ -431,7 +431,8 @@ export const AIUTO: VoceAiuto[] = [
     perChi: 'Segreteria',
     passi: [
       { titolo: 'Movimento a mano', testo: '[[p:incassa|Registra entrata]] o [[g:pagamenti|Registra uscita]], con categoria e metodo, e se vuoi lo scontrino, la fattura o la ricevuta (foto o PDF): nel registro compare con 📎 e si apre con un tocco. Un’uscita può andare **a un operatore** (un rimborso, una spesa anticipata): scelta la persona compare la fascia **Metodi di pagamento** con i suoi metodi — «Paga» per i link, «Copia IBAN» — e la ritrovi in fondo all’uscita nel registro, da aprire e chiudere. Un acquisto può caricare direttamente il magazzino.' },
-      { titolo: 'Correggere', testo: '[[g:modifica|Modifica]] su un movimento scritto a mano; il cestino [[x]] lo elimina. Quelli nati da una quota si correggono dalla quota.' },
+      { titolo: 'Correggere', testo: '[[g:modifica|Modifica]] su un movimento scritto a mano; il cestino [[x]] lo elimina. Su una quota incassata o un versamento a credito la matita corregge metodo, data e tariffa trattenuta; la cifra pagata si corregge dalla quota.' },
+      { titolo: 'PayPal «beni e servizi»', testo: 'Se chi ha pagato ha scelto «beni e servizi», PayPal si tiene una tariffa. Mentre incassi, o dopo con la matita, spunta **Pagato come «beni e servizi»**: il gestionale propone quanto è stato trattenuto (si corregge) e in cassa entra il netto. Per chi ha pagato la quota resta saldata per intero. La tariffa si cambia nel metodo di pagamento.' },
     ],
     parole: 'registro entrate uscite saldo contabilità cassa',
   },
@@ -447,6 +448,7 @@ export const AIUTO: VoceAiuto[] = [
       { titolo: 'Credito', testo: '[[p:incassa|Registra versamento]] tiene dei soldi come credito della persona; [[g:pagamenti|Restituisci]] glieli rende.' },
       { titolo: 'Come si paga', testo: 'I metodi della tua cassa: [[g:aggiungi|Aggiungi metodo]] o [[g:modifica|Modifica]], con IBAN, link, e se li usano anche le squadre esterne.' },
       { titolo: 'Movimenti a mano', testo: '[[p:incassa|Registra entrata]] per i soldi che non hanno un pagante (un fondo iniziale, un contributo), [[g:pagamenti|Registra uscita]] per le spese. Entrano nel saldo e nel registro in fondo alla pagina, dove si correggono.' },
+      { titolo: 'PayPal «beni e servizi»', testo: 'Se PayPal si è tenuto la tariffa, mentre incassi o dopo con la matita nel registro spunta **Pagato come «beni e servizi»**: in cassa entra il netto, e per chi ha pagato la quota resta saldata per intero.' },
     ],
     parole: 'cassa corso incassi gestore credito saldo entrata uscita fondo iniziale',
   },

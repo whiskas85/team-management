@@ -70,14 +70,17 @@ export default async function CassaPage({
           dettaglio={
             conti.creditoResiduo > 0.001
               ? `di cui ${fmtEuro(conti.creditoResiduo)} di crediti delle persone`
-              : 'incassi + entrate − uscite − rimborsi'
+              : 'incassi + entrate − uscite − rimborsi − tariffe'
           }
           tono={conti.saldo >= 0 ? 'ok' : 'danger'}
         />
         <Statistica
           etichetta="Quote incassate"
           valore={fmtEuro(conti.incassiQuote)}
-          dettaglio={`${fmtEuro(conti.quoteDaIncassare)} ancora da incassare`}
+          dettaglio={
+            `${fmtEuro(conti.quoteDaIncassare)} ancora da incassare` +
+            (conti.trattenute > 0.001 ? ` · ${fmtEuro(conti.trattenute)} di tariffe trattenute` : '')
+          }
           tono="ok"
         />
         <Statistica
@@ -135,6 +138,7 @@ export default async function CassaPage({
         }}
         // correggere ed eliminare un movimento del club resta dell'admin
         modificabile={puo(me, 'cassa.club')}
+        incassiCorreggibili={puo(me, 'pagamenti.correggi')}
         metodi={metodi}
         merci={merci}
         operatori={operatori}

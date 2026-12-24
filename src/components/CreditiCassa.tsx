@@ -9,6 +9,8 @@ import { prisma } from '@/lib/db';
 import { AzioneBottone } from './AzioneBottone';
 import { Icona } from './Icona';
 import { Campo } from './ui';
+import { CampiIncasso } from './CampiIncasso';
+import { conTariffa } from '@/lib/trattenuta';
 import { FormAzione } from './Form';
 import { BottoneModale } from './Modale';
 import { Invia } from './Bottone';
@@ -16,7 +18,7 @@ import { TendinaCerca } from './TendinaCerca';
 import { PiedeFinestra } from './PiedeFinestra';
 
 type Persona = { id: string; nome: string; cognome: string; callsign: string | null };
-type Metodo = { id: string; nome: string };
+type Metodo = { id: string; nome: string; trattenutaPerc?: unknown; trattenutaFissa?: unknown };
 
 /**
  * Chi ha credito in una cassa, e il modo di aggiungerne.
@@ -298,22 +300,11 @@ export function BottoneVersamentoCredito({
               }))}
             />
           </Campo>
-          <Campo label="Importo (€) *">
-            <input name="importo" type="number" step="0.01" min="0.01" required className="input" />
-          </Campo>
-          <Campo label="Metodo">
-            <select name="metodoId" className="input" defaultValue="">
-              <option value="">— non indicato —</option>
-              {metodi.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.nome}
-                </option>
-              ))}
-            </select>
-          </Campo>
-          <Campo label="Data">
-            <input type="date" name="data" defaultValue={inputDate(new Date())} className="input" />
-          </Campo>
+          <CampiIncasso
+            metodi={metodi.map(conTariffa)}
+            importo={{ nome: 'importo', etichetta: 'Importo (€) *', valore: null }}
+            data={{ nome: 'data', valore: inputDate(new Date()) }}
+          />
           <Campo label="Note">
             <input name="note" className="input" />
           </Campo>

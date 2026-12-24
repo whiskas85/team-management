@@ -502,52 +502,23 @@ const quoteAperte: Strumento = {
 const cassaRiepilogo: Strumento = {
   nome: 'cassa_riepilogo',
   descrizione:
-    'Il saldo di cassa e come ci si è arrivati: quote incassate, rimborsi erogati, entrate e uscite a mano.',
+    'Il saldo di cassa e come ci si è arrivati: quote incassate, tariffe trattenute (PayPal beni e servizi), rimborsi erogati, entrate e uscite a mano, crediti delle persone.',
   permesso: (me) => puo(me, 'pagamenti.gestisci'),
   parametri: { type: 'object', properties: {} },
   async esegui() {
-    const [pagamenti, movimenti] = await Promise.all([
-      prisma.payment.findMany({
-        where: { cassaId: null },
-        select: { tipo: true, importo: true, pagato: true, status: true },
-      }),
-      prisma.movimentoCassa.findMany({
-        where: { cassaId: null },
-        select: { tipo: true, importo: true },
-      }),
-    ]);
-
-    const somma = (v: { importo: unknown }[], f = (_: unknown) => true) =>
-      v.filter(f).reduce((t, x) => t + Number(x.importo), 0);
-
-    const incassiQuote = pagamenti
-      .filter((p) => p.tipo !== 'RIMBORSO')
-      .reduce((t, p) => t + Number(p.pagato), 0);
-    const rimborsiErogati = pagamenti
-      .filter((p) => p.tipo === 'RIMBORSO')
-      .reduce((t, p) => t + Number(p.pagato), 0);
-    const daIncassare = pagamenti
-      .filter(
-        (p) =>
-          p.tipo !== 'RIMBORSO' &&
-          p.status !== 'PAGATO' &&
-          p.status !== 'ANNULLATO' &&
-          p.status !== 'NON_GESTITO',
-      )
-      .reduce((t, p) => t + Number(p.importo) - Number(p.pagato), 0);
-    const entrate = somma(movimenti.filter((m) => m.tipo === 'ENTRATA'));
-    const uscite = somma(movimenti.filter((m) => m.tipo === 'USCITA'));
-
-    const saldo = incassiQuote - rimborsiErogati + entrate - uscite;
-
+    // gli stessi conti della pagina della cassa: due somme diverse dello
+    // stesso saldo prima o poi divergono
+    const { conti } = await leggiRegistro(null);
     return {
-      saldo,
-      saldoLeggibile: fmtEuro(saldo),
-      quoteIncassate: incassiQuote,
-      rimborsiErogati,
-      entrateAMano: entrate,
-      usciteAMano: uscite,
-      ancoraDaIncassare: daIncassare,
+      saldo: conti.saldo,
+      saldoLeggibile: fmtEuro(conti.saldo),
+      quoteIncassate: conti.incassiQuote,
+      tariffeTrattenute: conti.trattenute,
+      rimborsiErogati: conti.rimborsiErogati,
+      entrateAMano: conti.entrateManuali,
+      usciteAMano: conti.usciteManuali,
+      creditiDellePersone: conti.creditoResiduo,
+      ancoraDaIncassare: conti.quoteDaIncassare,
     };
   },
 };

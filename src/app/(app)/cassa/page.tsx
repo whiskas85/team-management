@@ -15,14 +15,11 @@ import { casseGestite } from '@/lib/casse';
 import { numeroInternazionale } from '@/lib/messaggi';
 import { Icona } from '@/components/Icona';
 import { tonoPagamento } from '@/lib/domain';
-import { fmtDate, fmtEuro, inputDate, nomeCompleto, perAvatar, umanizza } from '@/lib/format';
-import { Badge, Campo, Elenco, Intestazione, Statistica, Vuoto } from '@/components/ui';
-import { FormAzione } from '@/components/Form';
-import { BottoneModale } from '@/components/Modale';
-import { Invia } from '@/components/Bottone';
+import { fmtDate, fmtEuro, nomeCompleto, perAvatar, umanizza } from '@/lib/format';
+import { Badge, Elenco, Intestazione, Statistica, Vuoto } from '@/components/ui';
+import { FormIncasso } from '@/components/FormIncasso';
 import {
   segnaNonGestito,
-  segnaPagato,
   tornaDaGestire,
   trasformaInCredito,
 } from '@/actions/pagamenti';
@@ -262,7 +259,12 @@ export default async function CassaPage({
         <Statistica
           etichetta="Saldo di cassa"
           valore={fmtEuro(registro.conti.saldo)}
-          dettaglio={`${fmtEuro(incassato)} incassati · entrate e uscite a mano comprese`}
+          dettaglio={
+            `${fmtEuro(incassato)} incassati · entrate e uscite a mano comprese` +
+            (registro.conti.trattenute > 0.001
+              ? ` · ${fmtEuro(registro.conti.trattenute)} di tariffe trattenute`
+              : '')
+          }
           tono={registro.conti.saldo >= 0 ? 'ok' : 'danger'}
         />
         <Statistica
@@ -420,6 +422,7 @@ export default async function CassaPage({
             `/cassa?${new URLSearchParams({ cassa: cassa.id, ...(o === 'tutte' ? {} : { origine: o }), ...(arch.periodo ? { archivio: arch.periodo.id } : {}) })}`
           }
           modificabile
+          incassiCorreggibili
           metodi={registro.metodi}
           operatori={operatori}
         />
@@ -488,13 +491,14 @@ function Incassa({
     status: string;
     importo: unknown;
     pagato: unknown;
+    commissione: unknown;
     descrizione: string;
     dichiaratoIl: Date | null;
     allegatoPath?: string | null;
     allegatoTitolo?: string | null;
     metodoId: string | null;
   };
-  metodi: { id: string; nome: string }[];
+  metodi: { id: string; nome: string; trattenutaPerc?: unknown; trattenutaFissa?: unknown }[];
   /** Il credito della persona in questa cassa: all'incasso si propone per primo. */
   credito: number;
 }) {
@@ -528,84 +532,9 @@ function Incassa({
     return <span className="text-xs text-muted">—</span>;
   }
 
-  const dovuto = Number(pagamento.importo);
-
   return (
     <>
-      <BottoneModale
-        etichetta={rimborso ? 'Eroga' : 'Incassa'}
-        icona="incassa"
-        titolo={`${rimborso ? 'Eroga il rimborso' : 'Registra l’incasso'} · ${pagamento.descrizione}`}
-        className="btn-ghost btn-sm"
-      >
-        <FormAzione azione={segnaPagato}>
-          <input type="hidden" name="id" value={pagamento.id} />
-
-          {pagamento.dichiaratoIl && (
-            <p className="rounded-md border border-info/40 bg-info/10 px-3 py-2 text-xs text-info">
-              Ha segnalato il pagamento il {fmtDate(pagamento.dichiaratoIl)}. Controlla che sia
-              arrivato e conferma. <LinkAllegatoPagamento pagamento={pagamento} />
-            </p>
-          )}
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <Campo label={rimborso ? 'Erogato (€)' : 'Incassato (€)'}>
-              <input
-                name="pagato"
-                type="number"
-                step="0.01"
-                min="0"
-                max={dovuto}
-                defaultValue={dovuto}
-                className="input"
-              />
-            </Campo>
-
-            <Campo label="Data">
-              <input
-                type="date"
-                name="pagatoIl"
-                defaultValue={inputDate(pagamento.dichiaratoIl ?? new Date())}
-                className="input"
-              />
-            </Campo>
-
-            <Campo label="Metodo">
-              <select
-                name="metodoId"
-                // col credito già scelto, se ne ha e non ha segnalato un
-                // pagamento fatto in un altro modo
-                defaultValue={
-                  credito > 0 && !rimborso && !pagamento.dichiaratoIl
-                    ? 'CREDITO'
-                    : (pagamento.metodoId ?? '')
-                }
-                className="input"
-              >
-                {credito > 0 && !rimborso && (
-                  <option value="CREDITO">Credito · {fmtEuro(credito)} disponibili</option>
-                )}
-                <option value="">— non indicato —</option>
-                {metodi.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.nome}
-                  </option>
-                ))}
-              </select>
-            </Campo>
-          </div>
-
-          <Campo label="Note" span>
-            <input name="note" className="input" placeholder="Riferimento, numero ricevuta…" />
-          </Campo>
-
-          <Invia icona="incassa">{rimborso ? 'Registra l’erogazione' : 'Registra l’incasso'}</Invia>
-          <p className="text-xs text-muted">
-            Un importo inferiore al dovuto resta come acconto. Registrato per sbaglio? «Annulla
-            incasso» lo riporta indietro.
-          </p>
-        </FormAzione>
-      </BottoneModale>
+      <FormIncasso pagamento={pagamento} metodi={metodi} credito={credito} />
       {rimborso && inCredito}
     </>
   );

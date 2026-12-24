@@ -2,6 +2,7 @@ import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { Badge, Campo, Intestazione, Vuoto } from '@/components/ui';
 import { AllegatoObbligatorioCampi } from '@/components/AllegatoObbligatorioCampi';
+import { TariffaMetodo } from '@/components/TariffaMetodo';
 import { FormAzione } from '@/components/Form';
 import { BottoneModale } from '@/components/Modale';
 import { Invia } from '@/components/Bottone';
@@ -18,6 +19,8 @@ type Metodo = {
   esterni: boolean;
   allegatoObbligatorio: boolean;
   titoloAllegato: string | null;
+  trattenutaPerc?: unknown;
+  trattenutaFissa?: unknown;
   ordine: number;
   attivo: boolean;
 };
@@ -193,6 +196,8 @@ function CampiMetodo({ metodo }: { metodo?: Metodo }) {
         obbligatorio={metodo?.allegatoObbligatorio ?? false}
         titolo={metodo?.titoloAllegato ?? ''}
       />
+
+      <TariffaMetodo perc={metodo?.trattenutaPerc} fissa={metodo?.trattenutaFissa} />
 
       <label className="flex min-w-0 items-center gap-2 text-sm sm:col-span-2">
         <input

@@ -146,6 +146,9 @@ export async function quotaInCredito(paymentId: string, chi: string): Promise<nu
               cassaId: q.cassaId,
               tipo: 'DA_QUOTA' as const,
               importo: contanti,
+              // la tariffa trattenuta segue i soldi: in cassa sono sempre quelli
+              commissione: q.commissione,
+              metodoId: q.metodoId,
               descrizione: q.descrizione,
               // la data in cui i soldi sono entrati davvero
               data: q.pagatoIl ?? new Date(),
@@ -157,6 +160,7 @@ export async function quotaInCredito(paymentId: string, chi: string): Promise<nu
       where: { id: q.id },
       data: {
         pagato: 0,
+        commissione: 0,
         status: 'ANNULLATO',
         pagatoIl: null,
         // una quota chiusa non aspetta più conferme: senza, la vecchia

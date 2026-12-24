@@ -5,6 +5,25 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.127.0 — 24 dicembre 2026
+
+### Nuovo
+
+- **PayPal «beni e servizi».** Chi incassa con PayPal ha un tick per dire che è
+  stata applicata la tariffa: il gestionale propone quanto è stato trattenuto
+  (si corregge) e in cassa entra il netto. Per chi ha pagato la quota resta
+  saldata per intero. Vale per le quote e per i versamenti a credito.
+- **La matita sugli incassi, nel registro della cassa:** metodo, data e tariffa
+  trattenuta si correggono anche dopo. Nella cassa del club serve il permesso
+  di correggere gli incassi.
+- La tariffa si imposta su ogni metodo di pagamento. Senza, un metodo PayPal
+  usa 3,4% + 0,35 €.
+
+### Corretto
+
+- Il saldo che legge l'assistente è lo stesso della pagina della cassa: prima
+  non contava i crediti delle persone.
+
 ## 3.126.1 — 23 dicembre 2026
 
 ### Corretto

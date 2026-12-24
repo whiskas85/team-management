@@ -1265,6 +1265,10 @@ model MetodoPagamento {
   /// ricevuta), e come si chiama quel file.
   allegatoObbligatorio Boolean @default(false)
   titoloAllegato       String?
+  /// La tariffa sui pagamenti per «beni e servizi» (lib/trattenuta): vuota, un
+  /// metodo PayPal usa quella standard e gli altri nessuna.
+  trattenutaPerc       Decimal? @db.Decimal(5, 2)
+  trattenutaFissa      Decimal? @db.Decimal(10, 2)
   ordine      Int      @default(0)
   attivo      Boolean  @default(true)
   createdAt   DateTime @default(now())
@@ -1579,6 +1583,9 @@ model Payment {
   descrizione  String
   importo      Decimal          @db.Decimal(10, 2)
   pagato       Decimal          @default(0) @db.Decimal(10, 2)
+  /// Quanto si è tenuto il servizio di pagamento (PayPal «beni e servizi»): chi
+  /// paga ha pagato tutto `pagato`, in cassa entra `pagato` meno questa.
+  commissione  Decimal          @default(0) @db.Decimal(10, 2)
   status       PaymentStatus    @default(DA_PAGARE)
   metodoId     String?
   metodo       MetodoPagamento? @relation(fields: [metodoId], references: [id])
@@ -1798,6 +1805,8 @@ model MovimentoCredito {
   tipo           TipoCredito
   /// Positivo quando il credito cresce, negativo quando cala.
   importo        Decimal          @db.Decimal(10, 2)
+  /// Come sui pagamenti: il credito è tutto della persona, in cassa ne entra meno.
+  commissione    Decimal          @default(0) @db.Decimal(10, 2)
   /// La quota su cui è stato usato, o da cui è tornato.
   paymentId      String?
   payment        Payment?         @relation(fields: [paymentId], references: [id], onDelete: SetNull)
