@@ -5,6 +5,15 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.129.2 — 28 dicembre 2026
+
+### Sicurezza
+
+- Aggiornati Next.js (15.5.31), nodemailer (10.6.11, manda le email) e sharp
+  (0.35.6, ridisegna i loghi caricati): chiudono falle note, una critica.
+- Spento il ridimensionamento immagini di Next (`/_next/image`): il gestionale
+  non lo usa, ma era raggiungibile da fuori.
+
 ## 3.129.1 — 28 dicembre 2026
 
 ### Cambiato
