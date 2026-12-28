@@ -249,7 +249,7 @@ export function CampiEmailCertificato({
           name="destinatari"
           rubrica={rubrica}
           scelti={valori?.destinatari.map((d) => d.id) ?? []}
-          etichetta="Aggiungi un indirizzo della rubrica"
+          etichetta="Altri indirizzi"
         />
         <span className="block text-[11px] text-muted">
           Altri indirizzi, dalla rubrica della squadra. Ognuno riceve la sua email e non vede gli

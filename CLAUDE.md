@@ -50,7 +50,8 @@ Indicazioni fisse di chi gestisce il gestionale: valgono per ogni modifica.
   rubrica.** Destinatari, inoltri, mittente, recapiti della squadra puntano a
   una voce di `IndirizzoRubrica` (`components/SceltaIndirizzi.tsx`,
   `lib/rubrica.ts`), mai a un testo con l'indirizzo dentro: così si cambia una
-  volta sola, in «La mia squadra». Restano fuori gli account delle persone e i
+  volta sola, in «La mia squadra». Nel modulo c'è solo un pulsante, che apre la
+  finestra con la ricerca: niente tendine né caselle. Restano fuori gli account delle persone e i
   contatti delle altre squadre, che hanno già la loro scheda.
 - **Trovato un posto, il resto si compila da solo.** Dalle coordinate si
   ricavano via, città e provincia (`actions/mappe.ts`): chi scrive non deve

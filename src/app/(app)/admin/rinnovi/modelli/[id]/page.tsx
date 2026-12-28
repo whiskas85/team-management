@@ -578,7 +578,7 @@ export default async function ModelloPage({ params }: { params: Promise<{ id: st
                   name="inoltroA"
                   rubrica={rubrica}
                   scelti={m.inoltroA.map((v) => v.id)}
-                  etichetta="A: aggiungi un indirizzo"
+                  etichetta="A: a chi inoltrare"
                 />
               </div>
               <div>
@@ -587,7 +587,7 @@ export default async function ModelloPage({ params }: { params: Promise<{ id: st
                   name="inoltroCc"
                   rubrica={rubrica}
                   scelti={m.inoltroCc.map((v) => v.id)}
-                  etichetta="Cc: aggiungi un indirizzo"
+                  etichetta="Cc: chi mettere in copia"
                 />
               </div>
               <div>
@@ -596,7 +596,7 @@ export default async function ModelloPage({ params }: { params: Promise<{ id: st
                   name="inoltroCcn"
                   rubrica={rubrica}
                   scelti={m.inoltroCcn.map((v) => v.id)}
-                  etichetta="Ccn: aggiungi un indirizzo"
+                  etichetta="Ccn: chi mettere in copia nascosta"
                 />
               </div>
             </div>

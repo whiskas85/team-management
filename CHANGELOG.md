@@ -5,6 +5,14 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.128.1 — 28 dicembre 2026
+
+### Cambiato
+
+- **Scegliere un'email occupa una riga sola:** gli indirizzi scelti e un
+  pulsante. Il pulsante apre una finestra con la ricerca nella rubrica, da cui
+  si aggiunge anche un indirizzo nuovo. Niente più tendina nel modulo.
+
 ## 3.128.0 — 28 dicembre 2026
 
 ### Nuovo
