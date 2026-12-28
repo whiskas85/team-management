@@ -13,7 +13,14 @@ import type { RegoleFile } from './storage';
  * `safeguarding.gestisci` li aggiorna e li manda.
  */
 
-export const leggiSafeguarding = () => prisma.safeguarding.findUnique({ where: { id: 'unico' } });
+export async function leggiSafeguarding() {
+  const s = await prisma.safeguarding.findUnique({
+    where: { id: 'unico' },
+    include: { responsabile: { select: { email: true } } },
+  });
+  // l'indirizzo sta in rubrica (lib/rubrica): qui lo si legge già risolto
+  return s && { ...s, responsabileEmail: s.responsabile?.email ?? '' };
+}
 
 /** A chi va l'email: chi è in squadra, oppure ogni account che entra ancora. */
 export const DESTINATARI = {

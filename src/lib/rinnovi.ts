@@ -228,6 +228,9 @@ export const includePratica = {
   modello: {
     include: {
       passi: { orderBy: { ordine: 'asc' as const } },
+      inoltroA: { select: { email: true } },
+      inoltroCc: { select: { email: true } },
+      inoltroCcn: { select: { email: true } },
       quote: { orderBy: { ordine: 'asc' as const }, include: { tariffa: true } },
     },
   },
@@ -552,7 +555,7 @@ export const nomeFileFirmato = (u: { nome: string; cognome: string }, titolo: st
  */
 async function inoltraSeServe(pr: PraticaCompleta) {
   const m = pr.modello;
-  if (pr.inoltrataIl || !m.inoltroA?.trim()) return;
+  if (pr.inoltrataIl || m.inoltroA.length === 0) return;
   const daInoltrare = m.passi.filter((p) => p.tipo === 'FIRMA' && p.inoltra);
   if (daInoltrare.length === 0) return;
   const risposte = daInoltrare.map((p) => ({ p, r: pr.risposte.find((r) => r.passoId === p.id) }));
@@ -579,10 +582,13 @@ async function inoltraSeServe(pr: PraticaCompleta) {
       'In allegato i documenti firmati da {nomeCompleto} per l’iscrizione {anno} a {squadra}.',
     valori,
   );
+  // gli indirizzi della rubrica, com'è adesso
+  const elenco = (v: { email: string }[]) => v.map((x) => x.email).join(', ');
+  const [a, cc, ccn] = [elenco(m.inoltroA), elenco(m.inoltroCc), elenco(m.inoltroCcn)];
   const esito = await inviaEmail({
-    a: m.inoltroA,
-    cc: m.inoltroCc ?? undefined,
-    ccn: m.inoltroCcn ?? undefined,
+    a,
+    cc: cc || undefined,
+    ccn: ccn || undefined,
     oggetto: compila(m.inoltroOggetto || 'Documenti di {nomeCompleto} · {anno}', valori),
     testo: messaggio,
     // il messaggio è Markdown: in HTML si legge come è stato scritto
@@ -602,6 +608,6 @@ async function inoltraSeServe(pr: PraticaCompleta) {
       'INOLTRO',
       esito.errore
         ? `Inoltro non partito: ${esito.errore}`
-        : `${allegati.length} ${allegati.length === 1 ? 'documento inoltrato' : 'documenti inoltrati'} a ${[m.inoltroA, m.inoltroCc && `cc ${m.inoltroCc}`, m.inoltroCcn && `ccn ${m.inoltroCcn}`].filter(Boolean).join(', ')}`,
+        : `${allegati.length} ${allegati.length === 1 ? 'documento inoltrato' : 'documenti inoltrati'} a ${[a, cc && `cc ${cc}`, ccn && `ccn ${ccn}`].filter(Boolean).join(', ')}`,
     );
 }

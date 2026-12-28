@@ -5,6 +5,22 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.128.0 — 28 dicembre 2026
+
+### Nuovo
+
+- **La rubrica delle email, in «La mia squadra».** Ogni indirizzo si scrive una
+  volta sola: email dei certificati, inoltri dei moduli di iscrizione, email
+  della squadra, Responsabile safeguarding e mittente della posta lo scelgono
+  da lì. Cambiandolo con la matita cambia ovunque, subito.
+- Gli indirizzi già scritti in giro sono entrati in rubrica da soli, e ogni
+  regola resta collegata ai suoi.
+- Sotto ogni voce si legge dove è usata, e dove l'indirizzo (anche quello di
+  prima) è ancora scritto a mano: dentro un testo, nei metodi di pagamento, in
+  un account.
+- Se l'indirizzo nuovo è già in rubrica, le due voci si possono unire.
+- Permesso nuovo: «Rubrica delle email».
+
 ## 3.127.1 — 28 dicembre 2026
 
 ### Corretto

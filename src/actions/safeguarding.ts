@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
 import { prisma } from '@/lib/db';
+import { vociScelte } from '@/lib/rubrica';
 import { requireUser } from '@/lib/auth';
 import { puo } from '@/lib/permessi';
 import { bool, data, enumVal, str, type StatoForm } from '@/lib/form';
@@ -25,15 +26,11 @@ async function gestore() {
   return puo(me, 'safeguarding.gestisci') ? me : null;
 }
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 /** Il modello e il Responsabile: quello che legge chiunque nella pagina. */
 export async function salvaSafeguarding(_p: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await gestore();
   if (!me) return { errore: 'Non hai i permessi.' };
-  const responsabileEmail = str(fd, 'responsabileEmail');
-  if (responsabileEmail && !EMAIL.test(responsabileEmail))
-    return { errore: `L'email del Responsabile non sembra giusta: «${responsabileEmail}».` };
+  const responsabileEmailId = (await vociScelte(fd, 'responsabileEmailId'))[0]?.id ?? null;
   // il modulo di segnalazione: uno nuovo prende il posto del vecchio
   const prima = await leggiSafeguarding();
   let modulo: { moduloPath: string | null; moduloNome: string | null } | null = null;
@@ -49,7 +46,7 @@ export async function salvaSafeguarding(_p: StatoForm, fd: FormData): Promise<St
   const valori = {
     ...(modulo ?? {}),
     responsabileNome: str(fd, 'responsabileNome'),
-    responsabileEmail,
+    responsabileEmailId,
     responsabileTelefono: str(fd, 'responsabileTelefono'),
     modello: str(fd, 'modello'),
     adottatoIl: data(fd, 'adottatoIl'),

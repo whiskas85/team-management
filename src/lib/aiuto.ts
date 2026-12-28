@@ -347,11 +347,12 @@ export const AIUTO: VoceAiuto[] = [
     passi: [
       { titolo: 'Collegamenti esterni', testo: 'In un posto solo: il portale federale FIGT (bastano utenza e password: codice dell’associazione e affiliazioni li legge il gestionale, e per le polizze prova usa l’affiliazione attiva quel giorno — l’elenco si rilegge con [[g:riapri|Rileggi dal portale]]), i gestionali delle altre squadre e WhatsApp.' },
       { titolo: 'Profilo e logo', testo: 'Compila e premi [[p:salva|Salva il profilo]]. Sono anche i dati che vedono le squadre collegate; [[p:collegamento|Condividi il profilo]] li manda a chi vuoi.' },
+      { titolo: 'Rubrica delle email', testo: 'Ogni indirizzo si scrive una volta sola: email dei certificati, inoltri dei moduli, Responsabile safeguarding, email della squadra e mittente lo scelgono da qui. Cambiandolo con la matita cambia ovunque; se è scritto a mano dentro un testo, sotto la voce si legge dove.' },
       { titolo: 'Tema', testo: 'Il colore d’accento (preso dal logo, fra quelli pronti o libero) e il fondo di partenza, poi [[p:salva|Salva il tema]]. Il contrasto lo sistema il gestionale; chiaro o scuro lo sceglie poi ognuno per sé.' },
       { titolo: 'Referenti', testo: 'Chi rappresenta la squadra verso fuori, col callsign e i recapiti scelti: [[p:salva|Salva i referenti]].' },
       { titolo: 'Configurazione guidata', testo: 'La procedura del primo accesso — squadra, tema, portale FIGT, campi — si rifà quando vuoi da [[g:naviga|Configurazione guidata]].' },
     ],
-    parole: 'logo nome motto tema colori accento referenti profilo squadra configurazione guidata primo accesso',
+    parole: 'rubrica email indirizzi mail logo nome motto tema colori accento referenti profilo squadra configurazione guidata primo accesso',
   },
   {
     percorso: '/mercatino',

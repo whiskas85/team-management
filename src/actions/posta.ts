@@ -7,6 +7,7 @@ import { requireUser } from '@/lib/auth';
 import { cifra, decifra } from '@/lib/segreti';
 import { bool, intOpt, str, strOpt, type StatoForm } from '@/lib/form';
 import { inviaEmail, provaCollegamento } from '@/lib/posta';
+import { vociScelte } from '@/lib/rubrica';
 import { marchio } from '@/lib/mia-squadra';
 
 /**
@@ -26,11 +27,15 @@ export async function salvaServerPosta(_prev: StatoForm, fd: FormData): Promise<
   const porta = intOpt(fd, 'porta') ?? 465;
   const sicuro = bool(fd, 'sicuro');
   const utente = str(fd, 'utente');
-  const mittente = str(fd, 'mittente') || utente;
+  const mittenteId = (await vociScelte(fd, 'mittenteId'))[0]?.id ?? null;
+  const mittente =
+    (mittenteId &&
+      (await prisma.indirizzoRubrica.findUnique({ where: { id: mittenteId } }))?.email) ||
+    utente;
   const nomeMittente = strOpt(fd, 'nomeMittente');
   if (!host) return { errore: 'Scrivi il server (per Aruba: smtps.aruba.it).' };
   if (!utente) return { errore: 'Scrivi l’utente: per Aruba è l’indirizzo email intero.' };
-  if (!email(mittente)) return { errore: 'Il mittente deve essere un indirizzo email.' };
+  if (!email(mittente)) return { errore: 'La casella deve essere un indirizzo email, oppure scegli un mittente.' };
   if (porta < 1 || porta > 65535) return { errore: 'Porta non valida.' };
 
   // la password vuota lascia quella di prima: non si rimostra mai
@@ -57,7 +62,7 @@ export async function salvaServerPosta(_prev: StatoForm, fd: FormData): Promise<
       sicuro,
       utente,
       passwordCifrata: cifra(password),
-      mittente,
+      mittenteId,
       nomeMittente,
       provatoIl: new Date(),
       erroreProva: errore,
@@ -68,7 +73,7 @@ export async function salvaServerPosta(_prev: StatoForm, fd: FormData): Promise<
       sicuro,
       utente,
       passwordCifrata: cifra(password),
-      mittente,
+      mittenteId,
       nomeMittente,
       attivo: true,
       provatoIl: new Date(),

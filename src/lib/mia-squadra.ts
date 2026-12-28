@@ -36,7 +36,12 @@ export const leggiMiaSquadra = cache(async () => {
   // durante la compilazione il database non c'è: valori di partenza, in silenzio
   if (!process.env.DATABASE_URL) return null;
   try {
-    return await prisma.miaSquadra.findUnique({ where: { id: 'mia' } });
+    const s = await prisma.miaSquadra.findUnique({
+      where: { id: 'mia' },
+      include: { indirizzo: { select: { email: true } } },
+    });
+    // l'indirizzo sta in rubrica (lib/rubrica): qui lo si legge già risolto
+    return s && { ...s, email: s.indirizzo?.email ?? null };
   } catch {
     return null;
   }

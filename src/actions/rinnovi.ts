@@ -10,6 +10,7 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import { fmtDateTime } from '@/lib/format';
 import { requireUser } from '@/lib/auth';
+import { vociScelte } from '@/lib/rubrica';
 import { puo } from '@/lib/permessi';
 import { bool, data, enumVal, num, str, strOpt, type StatoForm } from '@/lib/form';
 import {
@@ -111,9 +112,6 @@ export async function salvaModello(_p: StatoForm, fd: FormData): Promise<StatoFo
     tipo: enumVal(fd, 'tipo', ['ISCRIZIONE', 'REISCRIZIONE'] as const, 'REISCRIZIONE'),
     attivo: id ? bool(fd, 'attivo') : true,
     campi: campi as Prisma.InputJsonValue,
-    inoltroA: strOpt(fd, 'inoltroA'),
-    inoltroCc: strOpt(fd, 'inoltroCc'),
-    inoltroCcn: strOpt(fd, 'inoltroCcn'),
     inoltroOggetto: strOpt(fd, 'inoltroOggetto'),
     inoltroTesto: strOpt(fd, 'inoltroTesto'),
     ...(fd.has('messaggioFine') ? { messaggioFine: strOpt(fd, 'messaggioFine') } : {}),
@@ -121,23 +119,36 @@ export async function salvaModello(_p: StatoForm, fd: FormData): Promise<StatoFo
     ...(fd.has('causale') ? { causale: strOpt(fd, 'causale') } : {}),
     ...(logo ?? {}),
   };
-  const email = /^[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+$/;
-  for (const k of ['inoltroA', 'inoltroCc', 'inoltroCcn'] as const) {
-    const v = valori[k];
-    if (v && v.split(/[,;]/).some((x) => x.trim() && !email.test(x.trim())))
-      return {
-        errore: `Controlla gli indirizzi in «${k === 'inoltroA' ? 'A' : k === 'inoltroCc' ? 'Cc' : 'Ccn'}».`,
-      };
-  }
+  const [inoltroA, inoltroCc, inoltroCcn] = await Promise.all([
+    vociScelte(fd, 'inoltroA'),
+    vociScelte(fd, 'inoltroCc'),
+    vociScelte(fd, 'inoltroCcn'),
+  ]);
+  if (inoltroA.length === 0 && inoltroCc.length + inoltroCcn.length > 0)
+    return { errore: 'Per l’inoltro scegli almeno un indirizzo in «A».' };
   if (id) {
-    await prisma.modelloIscrizione.update({ where: { id }, data: valori });
+    await prisma.modelloIscrizione.update({
+      where: { id },
+      data: {
+        ...valori,
+        inoltroA: { set: inoltroA },
+        inoltroCc: { set: inoltroCc },
+        inoltroCcn: { set: inoltroCcn },
+      },
+    });
     aggiorna();
     revalidatePath(`/admin/rinnovi/modelli/${id}`);
     return { ok: 'Modello salvato.' };
   }
   const ultimo = await prisma.modelloIscrizione.aggregate({ _max: { ordine: true } });
   const m = await prisma.modelloIscrizione.create({
-    data: { ...valori, ordine: (ultimo._max.ordine ?? -1) + 1 },
+    data: {
+      ...valori,
+      inoltroA: { connect: inoltroA },
+      inoltroCc: { connect: inoltroCc },
+      inoltroCcn: { connect: inoltroCcn },
+      ordine: (ultimo._max.ordine ?? -1) + 1,
+    },
   });
   aggiorna();
   redirect(`/admin/rinnovi/modelli/${m.id}`);
@@ -153,7 +164,13 @@ export async function duplicaModello(_p: StatoForm, fd: FormData): Promise<Stato
   if (!(await gestore())) return { errore: 'Non hai i permessi.' };
   const m = await prisma.modelloIscrizione.findUnique({
     where: { id: str(fd, 'id') },
-    include: { passi: true, quote: true },
+    include: {
+      passi: true,
+      quote: true,
+      inoltroA: { select: { id: true } },
+      inoltroCc: { select: { id: true } },
+      inoltroCcn: { select: { id: true } },
+    },
   });
   if (!m) return { errore: 'Modello non trovato.' };
   const copia = async (rel: string | null, cartella: string) =>
@@ -171,9 +188,9 @@ export async function duplicaModello(_p: StatoForm, fd: FormData): Promise<Stato
       attivo: m.attivo,
       ordine: (ultimo._max.ordine ?? -1) + 1,
       campi: m.campi as Prisma.InputJsonValue,
-      inoltroA: m.inoltroA,
-      inoltroCc: m.inoltroCc,
-      inoltroCcn: m.inoltroCcn,
+      inoltroA: { connect: m.inoltroA },
+      inoltroCc: { connect: m.inoltroCc },
+      inoltroCcn: { connect: m.inoltroCcn },
       inoltroOggetto: m.inoltroOggetto,
       inoltroTesto: m.inoltroTesto,
       logoPath,

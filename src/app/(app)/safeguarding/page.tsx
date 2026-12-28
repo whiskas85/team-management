@@ -1,3 +1,5 @@
+import { SceltaIndirizzi } from '@/components/SceltaIndirizzi';
+import { leggiRubrica } from '@/lib/rubrica';
 import { requireUser } from '@/lib/auth';
 import { puo } from '@/lib/permessi';
 import { prisma } from '@/lib/db';
@@ -32,7 +34,7 @@ export const dynamic = 'force-dynamic';
 export default async function SafeguardingPage() {
   const me = await requireUser();
   const gestisce = puo(me, 'safeguarding.gestisci');
-  const sg = await leggiSafeguarding();
+  const [sg, rubrica] = await Promise.all([leggiSafeguarding(), gestisce ? leggiRubrica() : []]);
   const [invii, quanti] = gestisce
     ? await Promise.all([
         prisma.invioSafeguarding.findMany({ orderBy: { il: 'desc' }, take: 10 }),
@@ -71,15 +73,16 @@ export default async function SafeguardingPage() {
                       placeholder="Sig.ra Laura Rossi"
                     />
                   </Campo>
-                  <Campo label="Email">
-                    <input
-                      name="responsabileEmail"
-                      type="email"
-                      defaultValue={sg?.responsabileEmail}
-                      className="input"
-                      maxLength={200}
+                  <div>
+                    <span className="label">Email</span>
+                    <SceltaIndirizzi
+                      name="responsabileEmailId"
+                      rubrica={rubrica}
+                      scelti={sg?.responsabileEmailId ? [sg.responsabileEmailId] : []}
+                      uno
+                      etichetta="Email del Responsabile"
                     />
-                  </Campo>
+                  </div>
                   <Campo label="Telefono">
                     <input
                       name="responsabileTelefono"

@@ -5,7 +5,8 @@ import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { bool, str, type StatoForm } from '@/lib/form';
-import { indirizzi, provaEmailCertificato } from '@/lib/email-certificati';
+import { vociScelte } from '@/lib/rubrica';
+import { provaEmailCertificato } from '@/lib/email-certificati';
 import { serverPosta } from '@/lib/posta';
 import { riparaCornice } from '@/lib/email-corpo';
 import { stileDellaSquadra } from '@/lib/email-stile';
@@ -28,11 +29,10 @@ export async function salvaEmailCertificato(_prev: StatoForm, fd: FormData): Pro
     return { errore: 'Scrivi quanti giorni prima della scadenza: da 0 (il giorno stesso) a 365.' };
   }
 
-  const grezzi = str(fd, 'destinatari');
-  const scritti = indirizzi(grezzi);
+  const scelti = await vociScelte(fd, 'destinatari');
   const allInteressato = bool(fd, 'allInteressato');
-  if (scritti.length === 0 && !allInteressato) {
-    return { errore: 'Scegli almeno un destinatario: la persona o un indirizzo.' };
+  if (scelti.length === 0 && !allInteressato) {
+    return { errore: 'Scegli almeno un destinatario: la persona o un indirizzo della rubrica.' };
   }
   const oggetto = str(fd, 'oggetto');
   const testo = str(fd, 'testo');
@@ -47,15 +47,20 @@ export async function salvaEmailCertificato(_prev: StatoForm, fd: FormData): Pro
     stileSquadra: formato !== 'HTML' && bool(fd, 'stileSquadra'),
     giorni,
     allInteressato,
-    destinatari: scritti.join(', '),
     oggetto: oggetto.slice(0, 200),
     // una pagina HTML fatta bene pesa più di un testo
     testo: testo.slice(0, formato === 'HTML' ? 100_000 : 10_000),
     allegato: bool(fd, 'allegato'),
     attivo: bool(fd, 'attivo'),
   };
-  if (id) await prisma.emailCertificato.update({ where: { id }, data: dati });
-  else await prisma.emailCertificato.create({ data: dati });
+  if (id) await prisma.emailCertificato.update({
+      where: { id },
+      data: { ...dati, destinatari: { set: scelti } },
+    });
+  else
+    await prisma.emailCertificato.create({
+      data: { ...dati, destinatari: { connect: scelti } },
+    });
 
   aggiorna();
   return { ok: id ? 'Email salvata.' : 'Email creata.' };

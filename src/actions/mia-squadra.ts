@@ -10,6 +10,7 @@ import { requireUser } from '@/lib/auth';
 import { UPLOAD_DIR, eliminaAllegato } from '@/lib/storage';
 import { strOpt, type StatoForm } from '@/lib/form';
 import { diffondiProfilo } from '@/lib/federazione-coda';
+import { vociScelte } from '@/lib/rubrica';
 import { daHex } from '@/lib/tema';
 import { creaMiniatura } from '@/lib/miniature';
 
@@ -41,7 +42,7 @@ export async function salvaMiaSquadra(_prev: StatoForm, fd: FormData): Promise<S
     citta: strOpt(fd, 'citta'),
     provincia: strOpt(fd, 'provincia')?.toUpperCase() ?? null,
     sito,
-    email: strOpt(fd, 'email')?.toLowerCase() ?? null,
+    emailId: (await vociScelte(fd, 'emailId'))[0]?.id ?? null,
     telefono: strOpt(fd, 'telefono'),
   };
   await prisma.miaSquadra.upsert({ where: { id: 'mia' }, create: dati, update: dati });

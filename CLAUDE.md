@@ -46,6 +46,12 @@ Indicazioni fisse di chi gestisce il gestionale: valgono per ogni modifica.
   voci (persone, squadre, campi, articoli, attività, tipologie, gruppi…) usa
   `components/TendinaCerca.tsx`, mai un `<select>` a mano: si apre con la
   ricerca in cima. Con 7 voci o meno resta da sola un `<select>` normale.
+- **Un'email della squadra non si scrive in un modulo: si sceglie dalla
+  rubrica.** Destinatari, inoltri, mittente, recapiti della squadra puntano a
+  una voce di `IndirizzoRubrica` (`components/SceltaIndirizzi.tsx`,
+  `lib/rubrica.ts`), mai a un testo con l'indirizzo dentro: così si cambia una
+  volta sola, in «La mia squadra». Restano fuori gli account delle persone e i
+  contatti delle altre squadre, che hanno già la loro scheda.
 - **Trovato un posto, il resto si compila da solo.** Dalle coordinate si
   ricavano via, città e provincia (`actions/mappe.ts`): chi scrive non deve
   ricopiare quello che la mappa sa già.

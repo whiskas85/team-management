@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { prisma } from '@/lib/db';
 import { fmtDateTime, nomeCompleto, perAvatar } from '@/lib/format';
 import { QUANDO, SEGNAPOSTO_CERTIFICATO, type Quando } from '@/lib/email-certificati';
+import { leggiRubrica } from '@/lib/rubrica';
 import { SEGNO_STILE } from '@/lib/email-corpo';
 import { gruppiWhatsapp, statoPonte } from '@/lib/whatsapp';
 import { Badge, Vuoto } from '@/components/ui';
@@ -65,10 +66,13 @@ export function BarraSchede({
  * suoi destinatari e il suo testo. Sotto, il registro di quelle partite.
  */
 export async function SchedaMail() {
-  const [stile, posta, regole, invii] = await Promise.all([
+  const [stile, posta, regole, invii, rubrica] = await Promise.all([
     stileDellaSquadra(),
     prisma.serverPosta.findFirst({ where: { attivo: true }, select: { id: true } }),
-    prisma.emailCertificato.findMany({ orderBy: [{ giorni: 'desc' }, { createdAt: 'asc' }] }),
+    prisma.emailCertificato.findMany({
+      orderBy: [{ giorni: 'desc' }, { createdAt: 'asc' }],
+      include: { destinatari: { orderBy: { email: 'asc' } } },
+    }),
     prisma.invioEmailCertificato.findMany({
       orderBy: { inviatoIl: 'desc' },
       take: 20,
@@ -77,6 +81,7 @@ export async function SchedaMail() {
         certificato: { select: { user: { select: { id: true, nome: true, cognome: true, callsign: true } } } },
       },
     }),
+    leggiRubrica(),
   ]);
 
   const gruppi: { quando: Quando; spiega: string }[] = [
@@ -120,7 +125,11 @@ export async function SchedaMail() {
         )}
         <BottoneModale etichetta="Nuova email" icona="aggiungi" titolo="Nuova email" larga="molto">
           <FormAzione azione={salvaEmailCertificato}>
-            <CampiEmailCertificato segnaposto={SEGNAPOSTO_CERTIFICATO} stile={stile} />
+            <CampiEmailCertificato
+              segnaposto={SEGNAPOSTO_CERTIFICATO}
+              stile={stile}
+              rubrica={rubrica}
+            />
             <Invia icona="salva">Crea</Invia>
           </FormAzione>
         </BottoneModale>
@@ -168,7 +177,10 @@ export async function SchedaMail() {
                           {!r.attivo && <Badge tono="neutro">spenta</Badge>}
                           <span className="break-all">
                             a{' '}
-                            {[r.allInteressato ? 'la persona' : null, r.destinatari || null]
+                            {[
+                              r.allInteressato ? 'la persona' : null,
+                              ...r.destinatari.map((d) => d.nome || d.email),
+                            ]
                               .filter(Boolean)
                               .join(', ')}
                           </span>
@@ -197,6 +209,7 @@ export async function SchedaMail() {
                                 valori={r}
                                 segnaposto={SEGNAPOSTO_CERTIFICATO}
                                 stile={stile}
+                                rubrica={rubrica}
                               />
                               <Invia icona="salva">Salva</Invia>
                             </FormAzione>

@@ -814,9 +814,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // La mia squadra raccoglie anche i collegamenti verso fuori: portale
   // federale, gestionali delle altre squadre, WhatsApp. Il pallino conta le
   // richieste di collegamento che aspettano una risposta.
-  if (puo(utente, 'squadra.configura')) {
+  if (puo(utente, 'squadra.configura') || puo(utente, 'squadra.rubrica')) {
     comando.push([
-      'squadra.configura',
+      puo(utente, 'squadra.configura') ? 'squadra.configura' : 'squadra.rubrica',
       {
         href: '/admin/squadra',
         label: 'La mia squadra',

@@ -100,7 +100,10 @@ const trasporto = (s: DatiServer) =>
 
 /** Il server salvato e acceso, con la password in chiaro; nullo se non c'è. */
 export async function serverPosta(): Promise<DatiServer | null> {
-  const s = await prisma.serverPosta.findUnique({ where: { id: 'unico' } });
+  const s = await prisma.serverPosta.findUnique({
+    where: { id: 'unico' },
+    include: { mittente: { select: { email: true } } },
+  });
   if (!s || !s.attivo) return null;
   return {
     host: s.host,
@@ -108,7 +111,7 @@ export async function serverPosta(): Promise<DatiServer | null> {
     sicuro: s.sicuro,
     utente: s.utente,
     password: decifra(s.passwordCifrata),
-    mittente: s.mittente,
+    mittente: s.mittente?.email ?? s.utente,
     nomeMittente: s.nomeMittente,
   };
 }

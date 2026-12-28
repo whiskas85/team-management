@@ -421,8 +421,8 @@ model EmailCertificato {
   giorni         Int?
   /// Anche alla persona del certificato, che abbia verificato la sua email o no.
   allInteressato Boolean  @default(false)
-  /// Altri indirizzi, separati da virgola.
-  destinatari    String   @default("")
+  /// Altri indirizzi, dalla rubrica della squadra.
+  destinatari    IndirizzoRubrica[] @relation("DestinatariEmailCertificato")
   oggetto        String
   /// TESTO, MARKDOWN o HTML: come è scritto `testo` (lib/email-corpo).
   formato        String   @default("TESTO")
@@ -764,7 +764,9 @@ model MiaSquadra {
   citta          String?
   provincia      String?
   sito           String?
-  email          String?
+  /// L'email della squadra, dalla rubrica.
+  emailId        String?
+  indirizzo      IndirizzoRubrica? @relation(fields: [emailId], references: [id], onDelete: Restrict)
   telefono       String?
   /// Il tema, uguale per tutti: il colore d'accento (#rrggbb) e «scuro» o
   /// «chiaro». Vuoti = quelli di partenza (verde visore, scuro).
@@ -774,6 +776,29 @@ model MiaSquadra {
   /// Nullo: al primo accesso l'admin passa da /configura.
   configurataIl  DateTime?
   aggiornatoIl   DateTime @updatedAt
+}
+
+/// Un indirizzo email della rubrica della squadra. Si scrive **solo qui**: regole,
+/// inoltri, profilo e mittente puntano alla voce, così cambiarlo una volta
+/// lo cambia ovunque.
+model IndirizzoRubrica {
+  id           String   @id @default(cuid())
+  /// Di chi è: «Saturn Gaming», «Segreteria». Può mancare.
+  nome         String   @default("")
+  email        String   @unique
+  /// Gli indirizzi che aveva prima: servono a trovare dove sono ancora scritti
+  /// a mano, dentro un testo.
+  precedenti   String[] @default([])
+  creatoIl     DateTime @default(now())
+  aggiornatoIl DateTime @updatedAt
+
+  squadra       MiaSquadra[]
+  safeguarding  Safeguarding[]
+  posta         ServerPosta[]
+  certificati   EmailCertificato[]  @relation("DestinatariEmailCertificato")
+  inoltriA      ModelloIscrizione[] @relation("InoltroA")
+  inoltriCc     ModelloIscrizione[] @relation("InoltroCc")
+  inoltriCcn    ModelloIscrizione[] @relation("InoltroCcn")
 }
 
 /// Chi rappresenta la squadra verso fuori, con il suo ruolo. Fuori si vede
@@ -2895,9 +2920,9 @@ model ModelloIscrizione {
   /// "facoltativo" }. Un dato che non c'è non si mostra.
   campi       Json           @default("{}")
   /// Dove finiscono i documenti segnati «da inoltrare», quando ci sono tutti.
-  inoltroA       String?
-  inoltroCc      String?
-  inoltroCcn     String?
+  inoltroA       IndirizzoRubrica[] @relation("InoltroA")
+  inoltroCc      IndirizzoRubrica[] @relation("InoltroCc")
+  inoltroCcn     IndirizzoRubrica[] @relation("InoltroCcn")
   inoltroOggetto String?
   inoltroTesto   String?
   /// L'intestazione dei documenti: il logo (PNG o JPG) e le righe accanto
@@ -3698,8 +3723,9 @@ model ServerPosta {
   sicuro          Boolean   @default(true)
   utente          String
   passwordCifrata String
-  /// L'indirizzo che compare come mittente: di solito la casella stessa.
-  mittente        String
+  /// L'indirizzo che compare come mittente, dalla rubrica. Vuoto: la casella.
+  mittenteId      String?
+  mittente        IndirizzoRubrica? @relation(fields: [mittenteId], references: [id], onDelete: Restrict)
   nomeMittente    String?
   attivo          Boolean   @default(true)
   /// L'ultima prova di collegamento, e com'è andata (vuoto: bene).
@@ -3769,7 +3795,9 @@ model VisitaDemo {
 model Safeguarding {
   id                   String    @id @default("unico")
   responsabileNome     String    @default("")
-  responsabileEmail    String    @default("")
+  /// L'email del Responsabile, dalla rubrica.
+  responsabileEmailId  String?
+  responsabile         IndirizzoRubrica? @relation(fields: [responsabileEmailId], references: [id], onDelete: Restrict)
   responsabileTelefono String    @default("")
   /// Il modello organizzativo, in Markdown: lo si legge nella pagina.
   modello              String    @default("")

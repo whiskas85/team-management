@@ -544,6 +544,13 @@ export const CATALOGO: Area[] = [
             titolo: 'La mia squadra e prima configurazione',
             preset: [A],
           },
+          {
+            chiave: 'squadra.rubrica',
+            titolo: 'Rubrica delle email',
+            spiega:
+              'Cambiare e togliere gli indirizzi della squadra. Chi compila un modulo che li usa può comunque sceglierli e aggiungerne.',
+            preset: [A],
+          },
           { chiave: 'squadra.campi', titolo: 'Campi', preset: [A] },
           {
             chiave: 'squadra.tipologie',

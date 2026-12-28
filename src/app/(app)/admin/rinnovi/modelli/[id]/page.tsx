@@ -1,3 +1,5 @@
+import { SceltaIndirizzi } from '@/components/SceltaIndirizzi';
+import { leggiRubrica } from '@/lib/rubrica';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { readFile } from 'fs/promises';
@@ -46,9 +48,13 @@ export default async function ModelloPage({ params }: { params: Promise<{ id: st
         include: { tariffa: { include: { cassa: true } }, cassa: true },
       },
       _count: { select: { pratiche: true } },
+      inoltroA: { select: { id: true } },
+      inoltroCc: { select: { id: true } },
+      inoltroCcn: { select: { id: true } },
     },
   });
   if (!m) notFound();
+  const rubrica = await leggiRubrica();
   const campi = campiDi(m.campi);
   const anno = await stagioneIscrizioni();
   // il merchandising: quello proposto, e tutta la vetrina ordinabile fra cui scegliere
@@ -562,24 +568,37 @@ export default async function ModelloPage({ params }: { params: Promise<{ id: st
             <p className="titolo-sezione">Inoltro dei documenti</p>
             <p className="text-[11px] text-muted">
               Quando chi si iscrive ha firmato tutti i documenti segnati «da inoltrare», partono
-              insieme in una mail a questi indirizzi (più indirizzi separati da virgola). Vuoto «A»:
+              insieme in una mail a questi indirizzi, presi dalla rubrica della squadra. Vuoto «A»:
               non si inoltra.
             </p>
             <div className="grid gap-4 sm:grid-cols-3">
-              <Campo label="A">
-                <input
+              <div>
+                <span className="label">A</span>
+                <SceltaIndirizzi
                   name="inoltroA"
-                  defaultValue={m.inoltroA ?? ''}
-                  className="input"
-                  placeholder="segreteria@federazione.it"
+                  rubrica={rubrica}
+                  scelti={m.inoltroA.map((v) => v.id)}
+                  etichetta="A: aggiungi un indirizzo"
                 />
-              </Campo>
-              <Campo label="Cc">
-                <input name="inoltroCc" defaultValue={m.inoltroCc ?? ''} className="input" />
-              </Campo>
-              <Campo label="Ccn">
-                <input name="inoltroCcn" defaultValue={m.inoltroCcn ?? ''} className="input" />
-              </Campo>
+              </div>
+              <div>
+                <span className="label">Cc</span>
+                <SceltaIndirizzi
+                  name="inoltroCc"
+                  rubrica={rubrica}
+                  scelti={m.inoltroCc.map((v) => v.id)}
+                  etichetta="Cc: aggiungi un indirizzo"
+                />
+              </div>
+              <div>
+                <span className="label">Ccn</span>
+                <SceltaIndirizzi
+                  name="inoltroCcn"
+                  rubrica={rubrica}
+                  scelti={m.inoltroCcn.map((v) => v.id)}
+                  etichetta="Ccn: aggiungi un indirizzo"
+                />
+              </div>
             </div>
             <Campo label="Oggetto">
               <CampoConDati

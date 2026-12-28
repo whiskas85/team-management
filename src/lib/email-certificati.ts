@@ -124,7 +124,7 @@ export async function linkPubblici() {
   return { linkCertificati: `${base}/login?dopo=/certificati`, linkGestionale: base, logoUrl };
 }
 
-/** Gli indirizzi scritti a mano, separati da virgole, spazi o a capo. */
+/** Gli indirizzi in un testo, separati da virgole, spazi o a capo. */
 export function indirizzi(grezzo: string): string[] {
   return [
     ...new Set(
@@ -136,13 +136,17 @@ export function indirizzi(grezzo: string): string[] {
   ];
 }
 
+/** Una regola coi suoi indirizzi, letti dalla rubrica al momento dell'invio. */
+type Regola = EmailCertificato & { destinatari: { email: string }[] };
+const conDestinatari = { destinatari: { select: { email: true } } } as const;
+
 /**
- * A chi va: gli indirizzi scritti, e la persona. Anche se non ha verificato la
+ * A chi va: gli indirizzi della rubrica, e la persona. Anche se non ha verificato la
  * sua email: un certificato che scade ferma chi gioca, e l'avviso non può
  * dipendere da una conferma che non ha mai premuto.
  */
-function destinatariDi(r: EmailCertificato, c: Certificato) {
-  const a = indirizzi(r.destinatari);
+function destinatariDi(r: Regola, c: Certificato) {
+  const a = r.destinatari.map((d) => d.email);
   // gli indirizzi segnaposto (@….invalid, dal portale FIGT) non recapitano niente
   const sua = r.allInteressato
     ? indirizzi(c.user.email ?? '').filter((e) => !e.endsWith('.invalid'))
@@ -202,7 +206,7 @@ const SALTATA = 'Non partita: ';
  * motivo (la persona non ha un'email in scheda), così dal Log si
  * vede perché non è arrivata. Appena c'è a chi mandarla, al giro dopo parte.
  */
-async function mandaUnaVolta(r: EmailCertificato, c: Certificato) {
+async function mandaUnaVolta(r: Regola, c: Certificato) {
   const a = destinatariDi(r, c);
   const chiave = { regolaId_certificatoId: { regolaId: r.id, certificatoId: c.id } };
   const prima = await prisma.invioEmailCertificato.findUnique({ where: chiave });
@@ -262,6 +266,7 @@ export async function emailCertificatoApprovato(certificatoId: string) {
   if (!(await serverPosta())) return;
   const regole = await prisma.emailCertificato.findMany({
     where: { quando: 'ACCETTATO', attivo: true },
+    include: conDestinatari,
   });
   if (regole.length === 0) return;
   const c = await caricaCertificato(certificatoId);
@@ -299,6 +304,7 @@ export async function emailScadenzaCertificati(): Promise<{ mandate: number }> {
 
   const regole = await prisma.emailCertificato.findMany({
     where: { quando: 'SCADENZA', attivo: true, giorni: { not: null } },
+    include: conDestinatari,
   });
   if (regole.length === 0) return { mandate: 0 };
   const tappe = [...new Set(regole.map((r) => r.giorni!))].sort((a, b) => a - b);

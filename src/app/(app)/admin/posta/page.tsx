@@ -1,3 +1,5 @@
+import { SceltaIndirizzi } from '@/components/SceltaIndirizzi';
+import { leggiRubrica } from '@/lib/rubrica';
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { fmtDateTime } from '@/lib/format';
@@ -20,7 +22,11 @@ export const dynamic = 'force-dynamic';
  */
 export default async function PostaPage() {
   await requirePermesso('sistema.posta');
-  const s = await prisma.serverPosta.findUnique({ where: { id: 'unico' } });
+  const [s, rubrica] = await Promise.all([
+    prisma.serverPosta.findUnique({ where: { id: 'unico' }, include: { mittente: true } }),
+    leggiRubrica(),
+  ]);
+  const mittente = s?.mittente?.email ?? s?.utente;
 
   return (
     <>
@@ -40,7 +46,7 @@ export default async function PostaPage() {
             )}
           </div>
           <p className="mt-2 text-sm">
-            {s.nomeMittente ? `${s.nomeMittente} <${s.mittente}>` : s.mittente} · {s.host}:{s.porta}
+            {s.nomeMittente ? `${s.nomeMittente} <${mittente}>` : mittente} · {s.host}:{s.porta}
           </p>
           {s.provatoIl && (
             <p className="text-xs text-muted">
@@ -103,14 +109,17 @@ export default async function PostaPage() {
                 autoComplete="new-password"
               />
             </Campo>
-            <Campo label="Mittente (vuoto: la casella)">
-              <input
-                name="mittente"
-                type="email"
-                defaultValue={s && s.mittente !== s.utente ? s.mittente : ''}
-                className="input"
+            <div>
+              <span className="label">Mittente</span>
+              <SceltaIndirizzi
+                name="mittenteId"
+                rubrica={rubrica}
+                scelti={s?.mittenteId ? [s.mittenteId] : []}
+                uno
+                vuota="La casella stessa"
+                etichetta="Mittente"
               />
-            </Campo>
+            </div>
             <Campo label="Nome del mittente">
               <input
                 name="nomeMittente"

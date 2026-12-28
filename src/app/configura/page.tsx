@@ -1,3 +1,5 @@
+import { SceltaIndirizzi } from '@/components/SceltaIndirizzi';
+import { leggiRubrica } from '@/lib/rubrica';
 import { puo } from '@/lib/permessi';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -69,7 +71,7 @@ export default async function ConfiguraPage({
   const dopo = PASSI[indice + 1]?.id;
   const prima = PASSI[indice - 1]?.id;
 
-  const [s, m] = await Promise.all([leggiMiaSquadra(), marchio()]);
+  const [s, m, rubrica] = await Promise.all([leggiMiaSquadra(), marchio(), leggiRubrica()]);
 
   return (
     <main className="mx-auto w-full max-w-3xl px-4 pb-16 pt-8">
@@ -118,7 +120,7 @@ export default async function ConfiguraPage({
 
       <div className="card">
         {passo === 'benvenuto' && <Benvenuto nome={me.nome} squadra={m.nome} />}
-        {passo === 'squadra' && <PassoSquadra s={s} m={m} />}
+        {passo === 'squadra' && <PassoSquadra s={s} m={m} rubrica={rubrica} />}
         {passo === 'tema' && <PassoTema logoUrl={m.logoUrl} />}
         {passo === 'figt' && <PassoFigt />}
         {passo === 'campi' && <PassoCampi />}
@@ -204,7 +206,9 @@ function Benvenuto({ nome, squadra }: { nome: string; squadra: string }) {
 function PassoSquadra({
   s,
   m,
+  rubrica,
 }: {
+  rubrica: Awaited<ReturnType<typeof leggiRubrica>>;
   s: Awaited<ReturnType<typeof leggiMiaSquadra>>;
   m: Awaited<ReturnType<typeof marchio>>;
 }) {
@@ -245,9 +249,16 @@ function PassoSquadra({
                 className="input uppercase"
               />
             </Campo>
-            <Campo label="Email della squadra">
-              <input name="email" type="email" defaultValue={s?.email ?? ''} className="input" />
-            </Campo>
+            <div>
+              <span className="label">Email della squadra</span>
+                <SceltaIndirizzi
+                  name="emailId"
+                  rubrica={rubrica}
+                  scelti={s?.emailId ? [s.emailId] : []}
+                  uno
+                  etichetta="Email della squadra"
+                />
+            </div>
             <Campo label="Telefono della squadra">
               <input name="telefono" defaultValue={s?.telefono ?? ''} className="input" />
             </Campo>

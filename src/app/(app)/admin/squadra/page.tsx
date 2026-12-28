@@ -1,5 +1,9 @@
+import { SceltaIndirizzi } from '@/components/SceltaIndirizzi';
+import { leggiRubrica } from '@/lib/rubrica';
 import Link from 'next/link';
 import { Icona } from '@/components/Icona';
+import { puo } from '@/lib/permessi';
+import { RubricaEmail } from '@/components/RubricaEmail';
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { leggiMiaSquadra, marchio, PARTENZA } from '@/lib/mia-squadra';
@@ -37,7 +41,18 @@ const TIPI_CAMPO: Record<string, string> = {
  * di mostrare fuori.
  */
 export default async function MiaSquadraPage() {
-  await requirePermesso('squadra.configura');
+  const me = await requirePermesso(
+    (u) => puo(u, 'squadra.configura') || puo(u, 'squadra.rubrica'),
+  );
+  // chi gestisce solo la rubrica vede solo quella
+  if (!puo(me, 'squadra.configura'))
+    return (
+      <>
+        <Intestazione titolo="La mia squadra" sottotitolo="La rubrica delle email della squadra" />
+        <RubricaEmail />
+      </>
+    );
+  const rubrica = await leggiRubrica();
   const [s, m, tema, figt, collegate, richieste, whatsapp, referenti, persone, campi] = await Promise.all([
     leggiMiaSquadra(),
     marchio(),
@@ -126,9 +141,16 @@ export default async function MiaSquadraPage() {
                   className="input uppercase"
                 />
               </Campo>
-              <Campo label="Email della squadra">
-                <input name="email" type="email" defaultValue={s?.email ?? ''} className="input" />
-              </Campo>
+              <div>
+                <span className="label">Email della squadra</span>
+                  <SceltaIndirizzi
+                    name="emailId"
+                    rubrica={rubrica}
+                    scelti={s?.emailId ? [s.emailId] : []}
+                    uno
+                    etichetta="Email della squadra"
+                  />
+              </div>
               <Campo label="Telefono della squadra">
                 <input name="telefono" defaultValue={s?.telefono ?? ''} className="input" />
               </Campo>
@@ -222,6 +244,8 @@ export default async function MiaSquadraPage() {
           </li>
         </ul>
       </div>
+
+      {puo(me, 'squadra.rubrica') && <RubricaEmail />}
 
       {/* I campi dove giochiamo noi, gestiti dalla squadra: si correggono
           qui senza passare dall'anagrafica di tutti i campi, che ha anche

@@ -2,6 +2,8 @@
 
 import { useMemo, useRef, useState } from 'react';
 import { Campo } from './ui';
+import { SceltaIndirizzi } from './SceltaIndirizzi';
+import type { VoceRubrica } from '@/lib/rubrica';
 import { BadgeDati, cancellaDatoIntero } from './BadgeDati';
 import { EditoreMarkdown, STRUMENTI_EMAIL } from './EditoreMarkdown';
 import {
@@ -50,7 +52,7 @@ type Valori = {
   formato: string;
   giorni: number | null;
   allInteressato: boolean;
-  destinatari: string;
+  destinatari: { id: string }[];
   oggetto: string;
   testo: string;
   allegato: boolean;
@@ -69,11 +71,13 @@ export function CampiEmailCertificato({
   valori,
   segnaposto,
   stile,
+  rubrica,
 }: {
   valori?: Valori;
   segnaposto: Record<string, string>;
   /** I colori e il nome della squadra, per «Stile della squadra». */
   stile: StileSquadra;
+  rubrica: VoceRubrica[];
 }) {
   const [quando, setQuando] = useState<'ACCETTATO' | 'SCADENZA'>(
     valori?.quando === 'SCADENZA' ? 'SCADENZA' : 'ACCETTATO',
@@ -241,16 +245,15 @@ export function CampiEmailCertificato({
             </span>
           </span>
         </label>
-        <textarea
+        <SceltaIndirizzi
           name="destinatari"
-          rows={2}
-          defaultValue={valori?.destinatari ?? ''}
-          placeholder="segreteria@esempio.it, medico@esempio.it"
-          className="input"
-          aria-label="Altri indirizzi"
+          rubrica={rubrica}
+          scelti={valori?.destinatari.map((d) => d.id) ?? []}
+          etichetta="Aggiungi un indirizzo della rubrica"
         />
         <span className="block text-[11px] text-muted">
-          Altri indirizzi, separati da virgola. Ognuno riceve la sua email e non vede gli altri.
+          Altri indirizzi, dalla rubrica della squadra. Ognuno riceve la sua email e non vede gli
+          altri.
         </span>
       </fieldset>
 
