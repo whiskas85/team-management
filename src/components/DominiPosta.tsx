@@ -18,10 +18,10 @@ export async function DominiPosta({ proposto }: { proposto: string }) {
     include: { _count: { select: { caselle: true } } },
   });
   return (
-    <div id="domini" className="card mt-6 scroll-mt-24">
+    <div id="domini" className="card mt-4 scroll-mt-24">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="titolo-sezione">Caselle della squadra</p>
+          <p className="titolo-sezione">Domini della squadra</p>
           <p className="mt-1 text-xs text-muted">
             {domini.length === 0
               ? 'Aggiungi il dominio: ognuno potrà collegare la sua casella dal profilo, e leggere e scrivere da qui'

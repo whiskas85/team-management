@@ -637,7 +637,7 @@ export const CATALOGO: Area[] = [
           },
           { chiave: 'sistema.stato', titolo: 'Stato del sistema e archivi', preset: [A] },
           { chiave: 'sistema.errori', titolo: 'Registro dei guasti', preset: [A] },
-          { chiave: 'sistema.posta', titolo: 'Server di posta', preset: [A] },
+          { chiave: 'sistema.posta', titolo: 'Impostazioni email: automatiche e domini', preset: [A] },
           {
             chiave: 'sistema.mappe',
             titolo: 'Ricerca dei posti con Google',

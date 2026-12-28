@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { SceltaIndirizzi } from '@/components/SceltaIndirizzi';
 import { leggiRubrica } from '@/lib/rubrica';
 import { DominiPosta } from '@/components/DominiPosta';
@@ -33,9 +34,15 @@ export default async function PostaPage() {
   return (
     <>
       <Intestazione
-        titolo="Posta"
-        sottotitolo="Il server da cui il gestionale manda le email (il recupero della password, per ora): la casella della squadra"
+        titolo="Impostazioni email"
+        sottotitolo="Due cose separate: la casella da cui scrive il gestionale, e quelle con cui scrivono le persone"
       />
+
+      <h2 className="text-lg font-semibold">Email automatiche</h2>
+      <p className="mb-4 mt-1 text-sm text-muted">
+        La casella da cui il gestionale manda da solo, per esempio noreply@: password, verifiche,
+        certificati, iscrizioni. Da qui si manda soltanto: nessuno ci legge o risponde.
+      </p>
 
       {s && (
         <div className="card mb-6">
@@ -161,6 +168,15 @@ export default async function PostaPage() {
         </FormAzione>
       </div>
 
+      <h2 className="mt-10 text-lg font-semibold">Caselle delle persone</h2>
+      <p className="mt-1 text-sm text-muted">
+        Quelle del segretario, del presidente e di chi deve leggere e rispondere. Qui si dice solo
+        su quale dominio stanno; ognuno collega la sua dal{' '}
+        <Link href="/profilo#posta" className="text-nvg hover:underline">
+          profilo
+        </Link>{' '}
+        e la usa da «Posta», nel menu.
+      </p>
       <DominiPosta proposto={dominioDi(s?.utente ?? '')} />
     </>
   );

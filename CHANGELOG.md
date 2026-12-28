@@ -5,6 +5,16 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.129.1 — 28 dicembre 2026
+
+### Cambiato
+
+- **Email automatiche e caselle delle persone, ben divise.** La pagina
+  dell'admin si chiama «Impostazioni email» e ha due parti: la casella da cui il
+  gestionale scrive da solo (per esempio noreply@) e i domini su cui segretario,
+  presidente e gli altri collegano la loro. «Posta», nel menu, è solo quella
+  dove si legge e si risponde.
+
 ## 3.129.0 — 28 dicembre 2026
 
 ### Nuovo
