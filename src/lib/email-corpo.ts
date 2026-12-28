@@ -94,6 +94,16 @@ export function markdownInHtml(md: string, c: Tavolozza = CHIARA): string {
   const fuori: string[] = [];
   let paragrafo: string[] = [];
   let elenco: { tipo: 'ul' | 'ol'; voci: string[] } | null = null;
+  // le righe citate di fila sono una citazione sola, non una per riga
+  let citate: string[] = [];
+  const chiudiCitazione = () => {
+    if (citate.length) {
+      fuori.push(
+        `<blockquote style="margin:0 0 14px;padding-left:12px;border-left:3px solid ${c.bordo};color:${c.citazione}">${citate.map((r) => inLinea(r, c)).join('<br>')}</blockquote>`,
+      );
+      citate = [];
+    }
+  };
 
   const chiudiParagrafo = () => {
     if (paragrafo.length) {
@@ -120,6 +130,7 @@ export function markdownInHtml(md: string, c: Tavolozza = CHIARA): string {
     const numerata = /^\s*\d+[.)]\s+(.*)$/.exec(riga);
     const citazione = /^&gt;\s?(.*)$/.exec(riga);
     // [[Testo del pulsante]](link): un pulsante pieno, da solo sulla riga
+    if (!citazione) chiudiCitazione();
     const bottone = /^\s*\[\[([^\]]+)\]\]\(([^)\s]+)\)\s*$/.exec(riga);
     if (bottone) {
       chiudiParagrafo();
@@ -149,9 +160,7 @@ export function markdownInHtml(md: string, c: Tavolozza = CHIARA): string {
     } else if (citazione) {
       chiudiParagrafo();
       chiudiElenco();
-      fuori.push(
-        `<blockquote style="margin:0 0 14px;padding-left:12px;border-left:3px solid ${c.bordo};color:${c.citazione}">${inLinea(citazione[1], c)}</blockquote>`,
-      );
+      citate.push(citazione[1]);
     } else {
       chiudiElenco();
       paragrafo.push(riga);
@@ -159,6 +168,7 @@ export function markdownInHtml(md: string, c: Tavolozza = CHIARA): string {
   }
   chiudiParagrafo();
   chiudiElenco();
+  chiudiCitazione();
   return fuori.join('\n');
 }
 

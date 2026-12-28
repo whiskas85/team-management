@@ -1,6 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: 'standalone',
+  // parla coi server di posta: si usa com'è, senza impacchettarla
+  serverExternalPackages: ['imapflow'],
   experimental: {
     // Sopra il tetto dei file (20 MB), e non per caso: quando è Next a
     // fermare la richiesta non torna un errore leggibile, torna un 413 che il

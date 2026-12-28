@@ -2,6 +2,8 @@ import { inDemo } from '@/lib/ambiente';
 import { BadgeRuolo } from '@/components/BadgeRuolo';
 import { SELEZIONE_RUOLI } from '@/lib/ruoli';
 import Link from 'next/link';
+import { puo } from '@/lib/permessi';
+import { CaselleProfilo } from '@/components/CaselleProfilo';
 import { requireUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { GIORNI_PREAVVISO_SCADENZA, etichettaStato, statoEffettivo, tonoFigt, tonoStato, vedeAreaTesseramento, vedeAttivitaSquadra } from '@/lib/domain';
@@ -175,6 +177,18 @@ export default async function ProfiloPage({
     orderBy: { usatoIl: 'desc' },
     include: { app: { select: { nome: true } } },
   });
+  // la posta della squadra: solo se un dominio c'è
+  const [domini, caselle] = await Promise.all([
+    prisma.dominioPosta.findMany({
+      orderBy: { creatoIl: 'asc' },
+      select: { dominio: true, fornitore: true },
+    }),
+    prisma.casellaPosta.findMany({
+      where: { userId: utente.id },
+      orderBy: { creatoIl: 'asc' },
+      select: { id: true, email: true, nomeMittente: true, firma: true, avvisi: true, errore: true },
+    }),
+  ]);
   const verificata = emailVerificata(utente);
   const postaAttiva = !!(await prisma.serverPosta.findFirst({
     where: { attivo: true },
@@ -536,6 +550,10 @@ export default async function ProfiloPage({
       )}
 
       {/* -------------------------------------------------- aspetto */}
+      {puo(me, 'posta.usa') && domini.length > 0 && (
+        <CaselleProfilo caselle={caselle} domini={domini} guardando={!!me.vistoDa} />
+      )}
+
       <Fisarmonica titolo="Aspetto e accessibilità">
         <SceltaAspetto
           squadra={await temaSquadra()}

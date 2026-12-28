@@ -637,6 +637,24 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     );
   }
 
+  // la posta: solo per chi ha collegato una casella (dal profilo)
+  if (puo(utente, 'posta.usa')) {
+    const caselle = await prisma.casellaPosta.aggregate({
+      where: { userId: utente.id },
+      _count: true,
+      _sum: { nonLette: true },
+    });
+    if (caselle._count > 0) {
+      voci.push({
+        href: '/posta',
+        label: 'Posta',
+        icona: 'email',
+        gruppo: 'principale',
+        badge: caselle._sum.nonLette ?? 0,
+      });
+    }
+  }
+
   // le note se le scrive chi ha un incarico, e le rilegge solo lui: la voce sta
   // fra le cose operative perché è lì che si usa, non in un'area riservata
   if (puo(utente, 'persone.note')) {

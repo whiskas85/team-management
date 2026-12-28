@@ -343,6 +343,7 @@ model User {
   attivitaDaReferente   ReferenteEvento[]       @relation("ReferenteDi")
   appelliFatti          Event[]                 @relation("AppelloDi")
   iscrizioniPush        IscrizionePush[]        @relation("PushDi")
+  caselle               CasellaPosta[]
   organizzaEventi       Event[]        @relation("OrganizzatoreDi")
   referenteSquadra      ReferenteMiaSquadra[]
   linkCollegamento      LinkCollegamento[]
@@ -3710,6 +3711,51 @@ model SpesaViaggio {
   createdAt  DateTime         @default(now())
 
   @@index([macchinaId])
+}
+
+/// Un dominio di posta della squadra («lamiasquadra.it») e i suoi server: chi ha
+/// una casella lì sopra la collega dal profilo e la usa dal gestionale.
+model DominioPosta {
+  id         String   @id @default(cuid())
+  dominio    String   @unique
+  /// aruba | gmail | altro (lib/posta-domini).
+  fornitore  String   @default("aruba")
+  imapHost   String
+  imapPorta  Int      @default(993)
+  smtpHost   String
+  smtpPorta  Int      @default(465)
+  /// SSL dall'inizio (465). Spento: STARTTLS (587).
+  smtpSicuro Boolean  @default(true)
+  creatoIl   DateTime @default(now())
+
+  caselle CasellaPosta[]
+}
+
+/// La casella di una persona, collegata da lei. Le email restano sul server di
+/// posta: qui ci sono solo le credenziali (cifrate) e a che punto sono gli avvisi.
+model CasellaPosta {
+  id              String       @id @default(cuid())
+  userId          String
+  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dominioId       String
+  dominio         DominioPosta @relation(fields: [dominioId], references: [id], onDelete: Cascade)
+  email           String
+  nomeMittente    String       @default("")
+  passwordCifrata String
+  /// In Markdown, in fondo alle email che si scrivono.
+  firma           String       @default("")
+  /// Una notifica quando arriva posta.
+  avvisi          Boolean      @default(true)
+  /// Fin dove si è guardato nella posta in arrivo: oltre, è posta nuova.
+  uidValidity     String?
+  ultimoUid       Int          @default(0)
+  nonLette        Int          @default(0)
+  /// La password non va più: non si riprova finché non la si riscrive.
+  errore          String?
+  creatoIl        DateTime     @default(now())
+
+  @@unique([userId, email])
+  @@index([dominioId])
 }
 
 /// Il server di posta da cui il gestionale manda le email: uno solo, quello

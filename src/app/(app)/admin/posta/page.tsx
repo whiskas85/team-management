@@ -1,5 +1,7 @@
 import { SceltaIndirizzi } from '@/components/SceltaIndirizzi';
 import { leggiRubrica } from '@/lib/rubrica';
+import { DominiPosta } from '@/components/DominiPosta';
+import { dominioDi } from '@/lib/posta-domini';
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { fmtDateTime } from '@/lib/format';
@@ -158,6 +160,8 @@ export default async function PostaPage() {
           <Invia icona="salva">Salva e prova il collegamento</Invia>
         </FormAzione>
       </div>
+
+      <DominiPosta proposto={dominioDi(s?.utente ?? '')} />
     </>
   );
 }

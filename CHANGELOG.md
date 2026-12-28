@@ -5,6 +5,31 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.129.0 — 28 dicembre 2026
+
+### Nuovo
+
+- **La posta del dominio, dentro il gestionale.** Chi ha una casella della
+  squadra la collega dal profilo, in «Posta della squadra», e nel menu trova
+  «Posta»: legge, cerca, risponde, inoltra, scrive con allegati, sposta e
+  cestina.
+- La casella si accetta solo se è di un dominio della squadra e se esiste
+  davvero: si prova subito a entrarci, per leggere e per mandare.
+- **Una notifica quando arriva un'email**, con chi scrive e l'oggetto. Si
+  spegne per casella. Nel menu, il numero delle non lette.
+- I domini si aggiungono in Sistema → Posta, anche più di uno: Aruba, Google
+  Workspace o altri server IMAP. Microsoft 365 per ora no.
+- La posta è privata: la legge solo chi ha collegato la casella, nemmeno l'admin
+  e nemmeno con «Vedi come». Le email restano dal fornitore; la password è
+  cifrata.
+- Le immagini da internet dentro le email sono spente finché non le chiedi.
+- Permesso nuovo: «Collegare e usare la propria casella della squadra».
+
+### Corretto
+
+- Nelle email, più righe citate di fila sono una citazione sola, non una per
+  riga.
+
 ## 3.128.1 — 28 dicembre 2026
 
 ### Cambiato

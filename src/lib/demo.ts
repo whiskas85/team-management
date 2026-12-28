@@ -36,6 +36,7 @@ export const FIGURE_DEMO = figure as FiguraDemo[];
  */
 export const AZIONI_SPENTE_IN_DEMO = [
   'sistema.posta',
+  'posta.usa',
   'sistema.app',
   'sistema.siti',
   'squadra.collegamenti',

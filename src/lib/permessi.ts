@@ -420,6 +420,19 @@ export const CATALOGO: Area[] = [
         ],
       },
       {
+        chiave: 'comunicazione.posta',
+        titolo: 'Posta',
+        azioni: [
+          {
+            chiave: 'posta.usa',
+            titolo: 'Collegare e usare la propria casella della squadra',
+            spiega:
+              'Dal profilo, con la password della casella e solo sui domini della squadra. Ognuno vede soltanto le sue.',
+            preset: [A, AM, SE, TL, MO, AT],
+          },
+        ],
+      },
+      {
         chiave: 'comunicazione.conversazioni',
         titolo: 'Conversazioni e annunci',
         azioni: [
