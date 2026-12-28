@@ -237,7 +237,7 @@ export function CampiEmailCertificato({
           <span>
             Alla persona del certificato
             <span className="block text-[11px] text-muted">
-              Solo se ha verificato la sua email (dal profilo).
+              All’email della sua scheda, anche se non l’ha ancora verificata.
             </span>
           </span>
         </label>

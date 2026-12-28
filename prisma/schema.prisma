@@ -419,7 +419,7 @@ model EmailCertificato {
   /// giorni prima della scadenza (zero è il giorno stesso).
   quando         String
   giorni         Int?
-  /// Anche alla persona del certificato, se ha verificato la sua email.
+  /// Anche alla persona del certificato, che abbia verificato la sua email o no.
   allInteressato Boolean  @default(false)
   /// Altri indirizzi, separati da virgola.
   destinatari    String   @default("")

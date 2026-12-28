@@ -8,7 +8,6 @@ import { indirizzoPubblico, inviaEmail, serverPosta } from './posta';
 import { componiCorpo, riempi } from './email-corpo';
 import { stileDellaSquadra } from './email-stile';
 import { percorsoAssoluto } from './storage';
-import { emailVerificata } from './verifica-email';
 
 /**
  * Le email automatiche dei certificati medici.
@@ -60,7 +59,6 @@ const includeCertificato = {
       cognome: true,
       callsign: true,
       email: true,
-      emailVerificata: true,
       telefono: true,
       codiceFiscale: true,
       dataNascita: true,
@@ -138,13 +136,18 @@ export function indirizzi(grezzo: string): string[] {
   ];
 }
 
-/** A chi va: gli indirizzi scritti, e la persona se ha l'email verificata. */
+/**
+ * A chi va: gli indirizzi scritti, e la persona. Anche se non ha verificato la
+ * sua email: un certificato che scade ferma chi gioca, e l'avviso non può
+ * dipendere da una conferma che non ha mai premuto.
+ */
 function destinatariDi(r: EmailCertificato, c: Certificato) {
   const a = indirizzi(r.destinatari);
-  if (r.allInteressato && emailVerificata(c.user) && !a.includes(c.user.email.toLowerCase())) {
-    a.unshift(c.user.email);
-  }
-  return a;
+  // gli indirizzi segnaposto (@….invalid, dal portale FIGT) non recapitano niente
+  const sua = r.allInteressato
+    ? indirizzi(c.user.email ?? '').filter((e) => !e.endsWith('.invalid'))
+    : [];
+  return [...new Set([...sua, ...a])];
 }
 
 /** Compone e manda un'email di una regola, per un certificato, a questi indirizzi. */
@@ -196,7 +199,7 @@ const SALTATA = 'Non partita: ';
  * dell'invio: se c'è già, qualcun altro l'ha mandata (o ci sta provando).
  *
  * Senza destinatari non si tace più: nel registro resta «Non partita» col
- * motivo (di solito l'email della persona non è verificata), così dal Log si
+ * motivo (la persona non ha un'email in scheda), così dal Log si
  * vede perché non è arrivata. Appena c'è a chi mandarla, al giro dopo parte.
  */
 async function mandaUnaVolta(r: EmailCertificato, c: Certificato) {
@@ -207,8 +210,8 @@ async function mandaUnaVolta(r: EmailCertificato, c: Certificato) {
   if (a.length === 0) {
     if (!prima) {
       const motivo =
-        r.allInteressato && !emailVerificata(c.user)
-          ? `${c.user.nome} ${c.user.cognome} non ha l’email verificata (la conferma dal suo profilo), e la regola non ha altri indirizzi.`
+        r.allInteressato
+          ? `${c.user.nome} ${c.user.cognome} non ha un’email vera nella scheda, e la regola non ha altri indirizzi.`
           : 'la regola non ha destinatari.';
       await prisma.invioEmailCertificato
         .create({

@@ -5,6 +5,14 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.127.1 — 28 dicembre 2026
+
+### Corretto
+
+- **Le email dei certificati partono anche a chi non ha verificato l'email.**
+  Quelle prima della scadenza rimaste «Non partita» per questo motivo si
+  mandano da sole al primo giro, fra le 9 e le 21.
+
 ## 3.127.0 — 24 dicembre 2026
 
 ### Nuovo
