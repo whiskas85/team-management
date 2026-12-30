@@ -1,3 +1,4 @@
+import { serverPosta } from '@/lib/posta';
 import { Persona } from '@/components/Persona';
 import Link from 'next/link';
 import { prisma } from '@/lib/db';
@@ -68,7 +69,7 @@ export function BarraSchede({
 export async function SchedaMail() {
   const [stile, posta, regole, invii, rubrica] = await Promise.all([
     stileDellaSquadra(),
-    prisma.serverPosta.findFirst({ where: { attivo: true }, select: { id: true } }),
+    serverPosta('certificati'),
     prisma.emailCertificato.findMany({
       orderBy: [{ giorni: 'desc' }, { createdAt: 'asc' }],
       include: { destinatari: { orderBy: { email: 'asc' } } },
@@ -101,10 +102,10 @@ export async function SchedaMail() {
     <>
       {!posta && (
         <div className="mb-5 rounded-md border border-warn/40 bg-warn/10 px-4 py-3 text-sm text-warn">
-          Nessun server di posta collegato: le email si possono preparare, ma non partono finché non
-          lo colleghi in{' '}
+          Nessun account per le email automatiche: si possono preparare, ma non partono finché l’admin
+          non lo collega in{' '}
           <Link href="/admin/posta" className="underline">
-            Posta
+            Email della squadra
           </Link>
           .
         </div>

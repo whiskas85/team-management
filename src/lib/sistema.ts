@@ -169,16 +169,18 @@ export async function controlli(d: Awaited<ReturnType<typeof disco>>): Promise<C
       : 'Ghostscript non c’è su questo server: i PDF si salvano come arrivano (le foto si alleggeriscono lo stesso).',
   });
 
-  const posta = await prisma.serverPosta.findFirst({
-    where: { attivo: true },
-    select: { id: true },
+  const posta = await prisma.mittenteAutomatico.findFirst({
+    where: { tipo: 'predefinita', casella: { passwordCifrata: { not: null } } },
+    select: { casella: { select: { errore: true } } },
   });
   fuori.push({
     nome: 'Posta',
-    stato: posta ? 'ok' : 'attenzione',
-    dice: posta
-      ? 'Server di posta collegato.'
-      : 'Nessun server di posta: email, recupero password e verifiche non partono.',
+    stato: posta && !posta.casella.errore ? 'ok' : 'attenzione',
+    dice: !posta
+      ? 'Nessun account per le email automatiche: recupero password e verifiche non partono.'
+      : posta.casella.errore
+        ? 'L’account delle email automatiche va ricollegato: la password non va più.'
+        : 'Account delle email automatiche collegato.',
   });
 
   try {

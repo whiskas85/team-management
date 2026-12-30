@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
-import { puo } from '@/lib/permessi';
 import { miaCasella, scaricaAllegato } from '@/lib/posta-casella';
 
 export const dynamic = 'force-dynamic';
@@ -13,11 +12,11 @@ export const dynamic = 'force-dynamic';
 export async function GET(req: Request) {
   const me = await getCurrentUser();
   if (!me) return new NextResponse('Non autenticato', { status: 401 });
-  if (me.vistoDa || !puo(me, 'posta.usa')) return new NextResponse('Non permesso', { status: 403 });
+  if (me.vistoDa) return new NextResponse('Non permesso', { status: 403 });
   const q = new URL(req.url).searchParams;
   const uid = Number(q.get('u'));
   const parte = q.get('p') ?? '';
-  const casella = q.get('c') ? await miaCasella(me.id, q.get('c')) : null;
+  const casella = q.get('c') ? await miaCasella(me.id, q.get('c')!, 'leggere') : null;
   if (!casella || !Number.isInteger(uid) || uid < 1 || !/^\d+(\.\d+)*$/.test(parte))
     return new NextResponse('Non trovato', { status: 404 });
   try {

@@ -111,6 +111,7 @@ export async function inviaSafeguarding(_p: StatoForm, fd: FormData): Promise<St
       const valori = { ...comuni, nome: u.nome };
       const corpo = componiCorpo('MARKDOWN', testo, valori, stile);
       const esito = await inviaEmail({
+        tipo: 'safeguarding',
         a: u.email,
         oggetto: riempi(oggetto, valori),
         testo: corpo.testo,

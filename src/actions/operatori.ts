@@ -505,6 +505,7 @@ export async function mandaAccessoEmail(_prev: StatoForm, fd: FormData): Promise
   const { nomeGestionale } = await marchio();
 
   const esito = await posta.inviaEmail({
+    tipo: 'account',
     a: utente.email,
     oggetto: `${nomeGestionale}: il tuo link per entrare`,
     testo: `Ciao ${utente.nome},

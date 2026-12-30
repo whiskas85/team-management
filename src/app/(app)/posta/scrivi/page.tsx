@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { requirePermesso } from '@/lib/auth';
+import { requireUser } from '@/lib/auth';
 import { fmtDateTime } from '@/lib/format';
 import { peso } from '@/lib/allegati';
 import { Campo, Intestazione } from '@/components/ui';
@@ -8,12 +8,12 @@ import { FormAzione } from '@/components/Form';
 import { Invia } from '@/components/Bottone';
 import { CampoFile } from '@/components/CampoFile';
 import { Destinatari } from '@/components/Destinatari';
-import { EditoreMarkdown, STRUMENTI_EMAIL } from '@/components/EditoreMarkdown';
+import { CorpoEmailNuova } from '@/components/CorpoEmailNuova';
 import { mandaEmail } from '@/actions/caselle';
 import { testoDaHtml } from '@/lib/email-corpo';
 import { linkPosta } from '@/lib/posta-link';
 import { leggiRubrica } from '@/lib/rubrica';
-import { leggiMessaggio, miaCasella } from '@/lib/posta-casella';
+import { leggiMessaggio, mieCaselle } from '@/lib/posta-casella';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,10 +25,16 @@ export default async function ScriviEmailPage({
 }: {
   searchParams: Promise<{ c?: string; f?: string; u?: string; modo?: string }>;
 }) {
-  const me = await requirePermesso('posta.usa');
+  const me = await requireUser();
   const q = await searchParams;
-  const casella = me.vistoDa ? null : await miaCasella(me.id, q.c);
-  if (!casella) redirect('/posta');
+  const mie = me.vistoDa
+    ? []
+    : (await mieCaselle(me.id)).filter((x) => x.passwordCifrata);
+  // si risponde solo da una casella che si legge; per scriverne una nuova basta poter mandare
+  const casella = q.modo
+    ? mie.find((x) => x.id === q.c && x.accesso.leggere)
+    : (mie.find((x) => x.id === q.c) ?? mie[0]);
+  if (!casella) redirect('/posta/account');
   const f = q.f || 'INBOX';
   const uid = Number(q.u);
   const [rubrica, m] = await Promise.all([
@@ -66,7 +72,7 @@ export default async function ScriviEmailPage({
             .split('\n')
             .map((r) => `> ${r}`)
             .join('\n')}`);
-  const testo = `${casella.firma ? `\n\n${casella.firma}` : ''}${sotto}`;
+  const firma = casella.accesso.firma;
   const torna = m
     ? linkPosta('/messaggio', { c: casella.id, f, u: uid })
     : linkPosta('', { c: casella.id });
@@ -75,38 +81,49 @@ export default async function ScriviEmailPage({
     <>
       <Intestazione
         titolo={inoltra ? 'Inoltra' : risponde ? 'Rispondi' : 'Nuova email'}
-        sottotitolo={`Da ${casella.nomeMittente ? `${casella.nomeMittente} · ` : ''}${casella.email}`}
+        sottotitolo={m ? `Da ${casella.email}` : undefined}
       />
       <div className="card">
         <FormAzione azione={mandaEmail}>
-          <div>
-            <input type="hidden" name="c" value={casella.id} />
-            {m && (
-              <>
-                <input type="hidden" name="f" value={f} />
-                <input type="hidden" name="u" value={uid} />
-                <input type="hidden" name="modo" value={inoltra ? 'inoltra' : 'rispondi'} />
-              </>
-            )}
-            <Destinatari name="a" etichetta="A *" iniziali={a} rubrica={rubrica} />
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Destinatari name="cc" etichetta="Cc" iniziali={cc} rubrica={rubrica} />
-            <Destinatari name="ccn" etichetta="Ccn" rubrica={rubrica} />
-          </div>
-          <Campo label="Oggetto *">
-            <input
-              name="oggetto"
-              required
-              maxLength={300}
-              defaultValue={oggetto}
-              className="input"
-            />
-          </Campo>
-          <div>
-            <span className="label">Messaggio *</span>
-            <EditoreMarkdown nome="testo" valore={testo} righe={14} strumenti={STRUMENTI_EMAIL} />
-          </div>
+          <CorpoEmailNuova
+            da={
+              m
+                ? null
+                : mie.map((x) => ({
+                    id: x.id,
+                    nome: x.nomeMittente ? `${x.nomeMittente} · ${x.email}` : x.email,
+                    firma: x.accesso.firma,
+                  }))
+            }
+            scelto={casella.id}
+            firma={firma}
+            sotto={sotto}
+          >
+            <div>
+              {m && (
+                <>
+                  <input type="hidden" name="c" value={casella.id} />
+                  <input type="hidden" name="f" value={f} />
+                  <input type="hidden" name="u" value={uid} />
+                  <input type="hidden" name="modo" value={inoltra ? 'inoltra' : 'rispondi'} />
+                </>
+              )}
+              <Destinatari name="a" etichetta="A *" iniziali={a} rubrica={rubrica} />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Destinatari name="cc" etichetta="Cc" iniziali={cc} rubrica={rubrica} />
+              <Destinatari name="ccn" etichetta="Ccn" rubrica={rubrica} />
+            </div>
+            <Campo label="Oggetto *">
+              <input
+                name="oggetto"
+                required
+                maxLength={300}
+                defaultValue={oggetto}
+                className="input"
+              />
+            </Campo>
+          </CorpoEmailNuova>
           {inoltra && m.file.length > 0 && (
             <fieldset>
               <legend className="label">Allegati dell’originale</legend>

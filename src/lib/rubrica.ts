@@ -71,7 +71,7 @@ async function scrittiAMano(): Promise<(Luogo & { testo: string })[]> {
         select: { testo: true, modello: { select: { titolo: true } } },
       }),
       prisma.impostazioni.findFirst({ select: { infoPolizzaProva: true } }),
-      prisma.serverPosta.findFirst({ select: { utente: true } }),
+      prisma.casellaPosta.findMany({ select: { email: true } }),
       prisma.credenzialeFigt.findFirst({ select: { login: true } }),
       prisma.user.findMany({
         where: { email: { not: { endsWith: '.invalid' } } },
@@ -124,9 +124,9 @@ async function scrittiAMano(): Promise<(Luogo & { testo: string })[]> {
     })),
     { dove: 'Info polizza', href: '/admin/info-polizza', testo: unisci(imp?.infoPolizzaProva) },
     {
-      dove: 'Casella da cui partono le email (si cambia con la sua password)',
+      dove: 'Account email della squadra (si cambia con la sua password)',
       href: '/admin/posta',
-      testo: unisci(posta?.utente),
+      testo: unisci(...posta.map((c) => c.email)),
     },
     { dove: 'Accesso al portale FIGT', href: '/admin/squadra#collegamenti', testo: unisci(figt?.login) },
     ...persone.map((p) => ({

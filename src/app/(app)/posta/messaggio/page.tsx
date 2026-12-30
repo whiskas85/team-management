@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { requirePermesso } from '@/lib/auth';
+import { requireUser } from '@/lib/auth';
 import { fmtDateTime } from '@/lib/format';
 import { peso } from '@/lib/allegati';
 import { Intestazione, Vuoto } from '@/components/ui';
@@ -24,10 +24,10 @@ export default async function EmailPage({
 }: {
   searchParams: Promise<{ c?: string; f?: string; u?: string }>;
 }) {
-  const me = await requirePermesso('posta.usa');
+  const me = await requireUser();
   const q = await searchParams;
   const uid = Number(q.u);
-  const casella = !me.vistoDa && q.c ? await miaCasella(me.id, q.c) : null;
+  const casella = !me.vistoDa && q.c ? await miaCasella(me.id, q.c, 'leggere') : null;
   if (!casella || !Number.isInteger(uid) || uid < 1) redirect('/posta');
   const f = q.f || 'INBOX';
 

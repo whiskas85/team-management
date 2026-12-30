@@ -3,14 +3,11 @@ import nodemailer from 'nodemailer';
 import { headers } from 'next/headers';
 import { prisma } from './db';
 import { decifra } from './segreti';
+import type { TipoAutomatico } from './posta-domini';
 
 /**
- * La posta in uscita: le email partono dal server della squadra (SMTP), con
- * la sua casella come mittente.
- *
- * Su Aruba è la casella di posta del dominio: server smtps.aruba.it, porta
- * 465 con SSL, utente l'indirizzo per intero e la password della casella. Gli
- * altri fornitori funzionano allo stesso modo, coi loro dati.
+ * Le email che il gestionale manda da solo: partono da uno degli account
+ * della squadra (SMTP), scelto per tipo.
  *
  * Un'email che non parte non deve mai far fallire quello che l'ha chiesta:
  * qui si restituisce l'esito, e chi chiama decide.
@@ -26,65 +23,6 @@ export type DatiServer = {
   nomeMittente: string | null;
 };
 
-/**
- * I fornitori più comuni, coi dati del loro server già pronti: manca solo la
- * casella. Per gli altri si scrivono a mano, dalle istruzioni «SMTP» del
- * fornitore. La nota dice quello che si sbaglia sempre.
- */
-export const FORNITORI = [
-  {
-    id: 'aruba',
-    nome: 'Aruba',
-    host: 'smtps.aruba.it',
-    porta: 465,
-    sicuro: true,
-    nota: 'Utente: l’indirizzo email intero. Password: quella della casella.',
-  },
-  {
-    id: 'gmail',
-    nome: 'Gmail / Google Workspace',
-    host: 'smtp.gmail.com',
-    porta: 465,
-    sicuro: true,
-    nota: 'Serve una «password per le app» (account Google → Sicurezza, con la verifica in due passaggi attiva): la password normale non funziona.',
-  },
-  {
-    id: 'microsoft',
-    nome: 'Outlook / Microsoft 365',
-    host: 'smtp.office365.com',
-    porta: 587,
-    sicuro: false,
-    nota: 'Porta 587 senza SSL (passa a TLS da sola). Microsoft sta spegnendo l’accesso con utente e password: su molti account va riattivato «SMTP autenticato» dall’amministratore, o non funziona.',
-  },
-  {
-    id: 'libero',
-    nome: 'Libero',
-    host: 'smtp.libero.it',
-    porta: 465,
-    sicuro: true,
-    nota: 'Utente: l’indirizzo email intero.',
-  },
-  {
-    id: 'yahoo',
-    nome: 'Yahoo',
-    host: 'smtp.mail.yahoo.com',
-    porta: 465,
-    sicuro: true,
-    nota: 'Serve una «password per le app» generata dalle impostazioni di sicurezza di Yahoo.',
-  },
-  {
-    id: 'icloud',
-    nome: 'iCloud',
-    host: 'smtp.mail.me.com',
-    porta: 587,
-    sicuro: false,
-    nota: 'Serve una «password specifica per le app» dal sito dell’Apple ID.',
-  },
-] as const;
-
-/** I dati di Aruba: quelli proposti finché non si sceglie altro. */
-export const ARUBA = FORNITORI[0];
-
 const trasporto = (s: DatiServer) =>
   nodemailer.createTransport({
     host: s.host,
@@ -98,32 +36,31 @@ const trasporto = (s: DatiServer) =>
     socketTimeout: 20_000,
   });
 
-/** Il server salvato e acceso, con la password in chiaro; nullo se non c'è. */
-export async function serverPosta(): Promise<DatiServer | null> {
-  const s = await prisma.serverPosta.findUnique({
-    where: { id: 'unico' },
-    include: { mittente: { select: { email: true } } },
+/**
+ * Da dove parte un tipo di email automatica: l'account scelto per quel tipo o,
+ * se non c'è (o la sua password non va più), quello predefinito della squadra.
+ * Nullo se non ce n'è nessuno.
+ */
+export async function serverPosta(tipo: TipoAutomatico = 'account'): Promise<DatiServer | null> {
+  const righe = await prisma.mittenteAutomatico.findMany({
+    where: { tipo: { in: [tipo, 'predefinita'] }, casella: { passwordCifrata: { not: null } } },
+    include: {
+      casella: { include: { dominio: true, mittente: { select: { email: true } } } },
+    },
   });
-  if (!s || !s.attivo) return null;
+  const scelto = righe.find((r) => r.tipo === tipo);
+  const predefinito = righe.find((r) => r.tipo === 'predefinita');
+  const c = (scelto && !scelto.casella.errore ? scelto : (predefinito ?? scelto))?.casella;
+  if (!c?.passwordCifrata) return null;
   return {
-    host: s.host,
-    porta: s.porta,
-    sicuro: s.sicuro,
-    utente: s.utente,
-    password: decifra(s.passwordCifrata),
-    mittente: s.mittente?.email ?? s.utente,
-    nomeMittente: s.nomeMittente,
+    host: c.dominio.smtpHost,
+    porta: c.dominio.smtpPorta,
+    sicuro: c.dominio.smtpSicuro,
+    utente: c.utente ?? c.email,
+    password: decifra(c.passwordCifrata),
+    mittente: c.mittente?.email ?? c.email,
+    nomeMittente: c.nomeMittente || null,
   };
-}
-
-/** Il server risponde e accetta utente e password? Il motivo, se no. */
-export async function provaCollegamento(s: DatiServer): Promise<string | null> {
-  try {
-    await trasporto(s).verify();
-    return null;
-  } catch (e) {
-    return spiega(e);
-  }
 }
 
 /** Un errore del server detto in modo che si capisca cosa fare. */
@@ -141,8 +78,10 @@ function spiega(e: unknown): string {
   return (err.message ?? String(e)).slice(0, 300);
 }
 
-/** Manda un'email. Esito: niente se è partita, il motivo se no. */
+/** Manda un'email automatica. Esito: niente se è partita, il motivo se no. */
 export async function inviaEmail(m: {
+  /** Che email è: decide da quale account parte. */
+  tipo: TipoAutomatico;
   a: string;
   /** Copia e copia nascosta: indirizzi separati da virgola. */
   cc?: string;
@@ -158,8 +97,8 @@ export async function inviaEmail(m: {
     console.log(`[demo] email non mandata: «${m.oggetto}»`);
     return {};
   }
-  const s = await serverPosta();
-  if (!s) return { errore: 'Nessun server di posta collegato.' };
+  const s = await serverPosta(m.tipo);
+  if (!s) return { errore: 'Nessun account email per le email automatiche.' };
   try {
     await trasporto(s).sendMail({
       from: s.nomeMittente ? { name: s.nomeMittente, address: s.mittente } : s.mittente,

@@ -343,7 +343,7 @@ model User {
   attivitaDaReferente   ReferenteEvento[]       @relation("ReferenteDi")
   appelliFatti          Event[]                 @relation("AppelloDi")
   iscrizioniPush        IscrizionePush[]        @relation("PushDi")
-  caselle               CasellaPosta[]
+  caselle               AccessoCasella[]
   organizzaEventi       Event[]        @relation("OrganizzatoreDi")
   referenteSquadra      ReferenteMiaSquadra[]
   linkCollegamento      LinkCollegamento[]
@@ -795,7 +795,7 @@ model IndirizzoRubrica {
 
   squadra       MiaSquadra[]
   safeguarding  Safeguarding[]
-  posta         ServerPosta[]
+  posta         CasellaPosta[]
   certificati   EmailCertificato[]  @relation("DestinatariEmailCertificato")
   inoltriA      ModelloIscrizione[] @relation("InoltroA")
   inoltriCc     ModelloIscrizione[] @relation("InoltroCc")
@@ -3713,8 +3713,8 @@ model SpesaViaggio {
   @@index([macchinaId])
 }
 
-/// Un dominio di posta della squadra («lamiasquadra.it») e i suoi server: chi ha
-/// una casella lì sopra la collega dal profilo e la usa dal gestionale.
+/// Un dominio di posta della squadra («lamiasquadra.it») e i suoi server: gli
+/// account email della squadra stanno solo su questi.
 model DominioPosta {
   id         String   @id @default(cuid())
   dominio    String   @unique
@@ -3731,53 +3731,60 @@ model DominioPosta {
   caselle CasellaPosta[]
 }
 
-/// La casella di una persona, collegata da lei. Le email restano sul server di
-/// posta: qui ci sono solo le credenziali (cifrate) e a che punto sono gli avvisi.
+/// Un account email della squadra (no-reply@, segreteria@…): si collega una
+/// volta sola, e chi lo usa lo decide l'admin (AccessoCasella). Le email
+/// restano sul server di posta: qui ci sono solo le credenziali, cifrate.
 model CasellaPosta {
-  id              String       @id @default(cuid())
-  userId          String
-  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id              String            @id @default(cuid())
   dominioId       String
-  dominio         DominioPosta @relation(fields: [dominioId], references: [id], onDelete: Cascade)
-  email           String
-  nomeMittente    String       @default("")
-  passwordCifrata String
-  /// In Markdown, in fondo alle email che si scrivono.
-  firma           String       @default("")
-  /// Una notifica quando arriva posta.
-  avvisi          Boolean      @default(true)
-  /// Fin dove si è guardato nella posta in arrivo: oltre, è posta nuova.
-  uidValidity     String?
-  ultimoUid       Int          @default(0)
-  nonLette        Int          @default(0)
-  /// La password non va più: non si riprova finché non la si riscrive.
-  errore          String?
-  creatoIl        DateTime     @default(now())
-
-  @@unique([userId, email])
-  @@index([dominioId])
-}
-
-/// Il server di posta da cui il gestionale manda le email: uno solo, quello
-/// della squadra (per esempio la casella su Aruba). La password torna in
-/// chiaro solo per collegarsi: si tiene cifrata (lib/segreti).
-model ServerPosta {
-  id              String    @id @default("unico")
-  host            String
-  porta           Int       @default(465)
-  /// SSL dall'inizio (porta 465). Spento: STARTTLS sulla 587.
-  sicuro          Boolean   @default(true)
-  utente          String
-  passwordCifrata String
+  dominio         DominioPosta      @relation(fields: [dominioId], references: [id], onDelete: Cascade)
+  email           String            @unique
+  /// Con che nome entra nel server, se non è l'indirizzo.
+  utente          String?
+  nomeMittente    String            @default("")
   /// L'indirizzo che compare come mittente, dalla rubrica. Vuoto: la casella.
   mittenteId      String?
   mittente        IndirizzoRubrica? @relation(fields: [mittenteId], references: [id], onDelete: Restrict)
-  nomeMittente    String?
-  attivo          Boolean   @default(true)
-  /// L'ultima prova di collegamento, e com'è andata (vuoto: bene).
-  provatoIl       DateTime?
-  erroreProva     String?
-  aggiornatoIl    DateTime  @updatedAt
+  /// Vuota: assegnata, ma ancora da collegare.
+  passwordCifrata String?
+  /// Fin dove si è guardato nella posta in arrivo: oltre, è posta nuova.
+  uidValidity     String?
+  ultimoUid       Int               @default(0)
+  nonLette        Int               @default(0)
+  /// La password non va più: non si riprova finché non la si riscrive.
+  errore          String?
+  creatoIl        DateTime          @default(now())
+
+  accessi    AccessoCasella[]
+  automatici MittenteAutomatico[]
+
+  @@index([dominioId])
+}
+
+/// Chi usa un account email, e per cosa.
+model AccessoCasella {
+  id        String       @id @default(cuid())
+  casellaId String
+  casella   CasellaPosta @relation(fields: [casellaId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Legge e risponde. Spento: può solo mandare.
+  leggere   Boolean      @default(false)
+  /// Una notifica quando arriva posta.
+  avvisi    Boolean      @default(true)
+  /// In Markdown, in fondo alle email che scrive da qui.
+  firma     String       @default("")
+
+  @@unique([casellaId, userId])
+  @@index([userId])
+}
+
+/// Da quale account partono le email che il gestionale manda da solo: una riga
+/// per tipo (lib/posta-domini, TIPI_AUTOMATICI). Senza riga vale «predefinita».
+model MittenteAutomatico {
+  tipo      String       @id
+  casellaId String
+  casella   CasellaPosta @relation(fields: [casellaId], references: [id], onDelete: Cascade)
 }
 
 /// La chiave di Google per cercare i posti (Places API): facoltativa. Con

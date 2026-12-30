@@ -5,6 +5,32 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.130.0 — 30 dicembre 2026
+
+### Cambiato
+
+- **Gli account email sono della squadra, e l'admin decide chi li usa.** In
+  «Email della squadra» si aggiungono (noreply@, segreteria@, presidente@…) una
+  volta sola e si assegnano: a chi **legge e risponde**, o a chi **manda
+  soltanto**.
+- **«Le mie email»:** ognuno trova gli account che gli sono stati assegnati, con
+  la sua firma e le sue notifiche. La password la può mettere chi legge la
+  posta, senza darla all'admin.
+- **Ogni tipo di email automatica ha il suo mittente:** password e verifiche,
+  certificati, iscrizioni, safeguarding. Lo sceglie chi gestisce la funzione fra
+  i suoi account, o l'admin; altrimenti vale quello predefinito.
+- Scrivendo un'email nuova si sceglie da quale account, e la firma cambia con
+  lui.
+- L'admin gestisce tutti gli account ma non legge la posta: per darsi la lettura
+  serve la password della casella, e chi la leggeva già viene avvisato.
+- La casella delle email automatiche e quelle già collegate passano da sole nel
+  nuovo elenco.
+
+### Tolto
+
+- Il collegamento della casella dal profilo e il suo permesso: ora lo dice
+  l'assegnazione.
+
 ## 3.129.2 — 28 dicembre 2026
 
 ### Sicurezza

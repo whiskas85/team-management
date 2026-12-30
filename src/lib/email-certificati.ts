@@ -184,6 +184,7 @@ async function componiEManda(
   // una per destinatario: chi riceve non vede gli indirizzi degli altri
   for (const indirizzo of a) {
     const esito = await inviaEmail({
+      tipo: 'certificati',
       a: indirizzo,
       oggetto,
       testo: corpo.testo,
@@ -263,7 +264,7 @@ async function mandaUnaVolta(r: Regola, c: Certificato) {
 
 /** Il certificato è appena stato approvato: partono le email «quando lo approvi». */
 export async function emailCertificatoApprovato(certificatoId: string) {
-  if (!(await serverPosta())) return;
+  if (!(await serverPosta('certificati'))) return;
   const regole = await prisma.emailCertificato.findMany({
     where: { quando: 'ACCETTATO', attivo: true },
     include: conDestinatari,
@@ -300,7 +301,7 @@ export async function emailScadenzaCertificati(): Promise<{ mandate: number }> {
   // di giorno, come gli altri avvisi di scadenza
   const ora = new Date().getHours();
   if (ora < 9 || ora >= 21) return { mandate: 0 };
-  if (!(await serverPosta())) return { mandate: 0 };
+  if (!(await serverPosta('certificati'))) return { mandate: 0 };
 
   const regole = await prisma.emailCertificato.findMany({
     where: { quando: 'SCADENZA', attivo: true, giorni: { not: null } },

@@ -1,3 +1,4 @@
+import { serverPosta } from '@/lib/posta';
 import { linkVedi } from '@/lib/vedi';
 import { puo } from '@/lib/permessi';
 import { SELEZIONE_RUOLI, eAdmin } from '@/lib/ruoli';
@@ -62,7 +63,7 @@ export default async function SchedaOperatorePage({ params }: { params: Promise<
   const gestione = puoRuoli || puoAccesso || puoEliminare;
   const postaAttiva =
     puoAccesso &&
-    !!(await prisma.serverPosta.findFirst({ where: { attivo: true }, select: { id: true } }));
+    !!(await serverPosta());
   // I soldi di una persona — quanto deve, quanto ha versato, i suoi
   // movimenti — li vede chi tiene la cassa. La scheda la aprono anche
   // amministrazione e team leader, per il certificato e l'iscrizione: i conti

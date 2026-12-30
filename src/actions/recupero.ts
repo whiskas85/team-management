@@ -58,6 +58,7 @@ export async function chiediRecupero(_prev: StatoRecupero, fd: FormData): Promis
   const { nomeGestionale } = await marchio();
 
   const esito = await inviaEmail({
+    tipo: 'account',
     a: user.email,
     oggetto: `${nomeGestionale}: il tuo link per entrare`,
     testo: `Ciao ${user.nome},

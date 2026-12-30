@@ -49,6 +49,7 @@ export async function mandaVerifica(userId: string, base?: string): Promise<{ er
   const { nomeGestionale } = await marchio();
 
   return inviaEmail({
+    tipo: 'account',
     a: u.email,
     oggetto: `${nomeGestionale}: conferma la tua email`,
     testo: `Ciao ${u.nome},

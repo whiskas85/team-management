@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { requirePermesso } from '@/lib/auth';
+import { requireUser } from '@/lib/auth';
 import { fmtDate, fmtTime } from '@/lib/format';
 import { Intestazione, Vuoto } from '@/components/ui';
 import { Icona } from '@/components/Icona';
@@ -24,20 +24,24 @@ export default async function PostaPersonalePage({
 }: {
   searchParams: Promise<{ c?: string; f?: string; q?: string; p?: string; mandata?: string }>;
 }) {
-  const me = await requirePermesso('posta.usa');
+  const me = await requireUser();
   const q = await searchParams;
   // «Vedi come»: la posta di un altro non la legge nessuno
   if (me.vistoDa)
     return (
       <>
         <Intestazione titolo="Posta" />
-        <Vuoto testo="La posta è privata: la legge solo chi ha collegato la casella." />
+        <Vuoto testo="La posta è privata: la legge solo chi ha l’account assegnato." />
       </>
     );
-  const caselle = await mieCaselle(me.id);
+  const tutte = await mieCaselle(me.id);
+  if (tutte.length === 0) redirect('/dashboard');
+  const caselle = tutte.filter((x) => x.accesso.leggere);
   const casella = caselle.find((x) => x.id === q.c) ?? caselle[0];
-  if (!casella) redirect('/profilo#posta');
+  // solo account da cui mandare: non c'è posta da leggere
+  if (!casella) redirect(q.mandata ? '/posta/account?mandata=1' : '/posta/account');
 
+  const daSistemare = !!casella.errore || !casella.passwordCifrata;
   const cartella = q.f || 'INBOX';
   const cerca = (q.q ?? '').trim().slice(0, 200);
   const pagina = Math.max(1, Math.trunc(Number(q.p)) || 1);
@@ -63,13 +67,18 @@ export default async function PostaPersonalePage({
         titolo="Posta"
         sottotitolo={casella.email}
         azioni={
-          <Link
-            href={linkPosta('/scrivi', { c: casella.id })}
-            prefetch={false}
-            className="btn-primary btn-sm"
-          >
-            <Icona nome="modifica" size={15} /> Scrivi
-          </Link>
+          <div className="flex gap-2">
+            <Link href="/posta/account" prefetch={false} className="btn-ghost btn-sm">
+              Le mie email
+            </Link>
+            <Link
+              href={linkPosta('/scrivi', { c: casella.id })}
+              prefetch={false}
+              className="btn-primary btn-sm"
+            >
+              <Icona nome="modifica" size={15} /> Scrivi
+            </Link>
+          </div>
         }
       />
 
@@ -109,11 +118,11 @@ export default async function PostaPersonalePage({
           testo={errore}
           azione={
             <Link
-              href={casella.errore ? '/profilo#posta' : linkPosta('', { c: casella.id })}
+              href={daSistemare ? '/posta/account' : linkPosta('', { c: casella.id })}
               prefetch={false}
               className="btn-ghost btn-sm"
             >
-              {casella.errore ? 'Vai al profilo' : 'Riprova'}
+              {daSistemare ? 'Le mie email' : 'Riprova'}
             </Link>
           }
         />

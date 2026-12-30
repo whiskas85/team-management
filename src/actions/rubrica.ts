@@ -95,7 +95,7 @@ export async function salvaIndirizzo(_p: StatoForm, fd: FormData): Promise<Stato
         where: { responsabileEmailId: id },
         data: { responsabileEmailId: resta },
       }),
-      prisma.serverPosta.updateMany({ where: { mittenteId: id }, data: { mittenteId: resta } }),
+      prisma.casellaPosta.updateMany({ where: { mittenteId: id }, data: { mittenteId: resta } }),
       prisma.indirizzoRubrica.update({
         where: { id: resta },
         data: {

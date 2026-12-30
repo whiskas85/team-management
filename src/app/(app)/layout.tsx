@@ -637,22 +637,19 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     );
   }
 
-  // la posta: solo per chi ha collegato una casella (dal profilo)
-  if (puo(utente, 'posta.usa')) {
-    const caselle = await prisma.casellaPosta.aggregate({
-      where: { userId: utente.id },
-      _count: true,
-      _sum: { nonLette: true },
+  // la posta: solo per chi ha un account email assegnato
+  const mieEmail = await prisma.accessoCasella.findMany({
+    where: { userId: utente.id },
+    select: { leggere: true, casella: { select: { nonLette: true } } },
+  });
+  if (mieEmail.length > 0) {
+    voci.push({
+      href: '/posta',
+      label: 'Posta',
+      icona: 'email',
+      gruppo: 'principale',
+      badge: mieEmail.reduce((n, a) => n + (a.leggere ? a.casella.nonLette : 0), 0),
     });
-    if (caselle._count > 0) {
-      voci.push({
-        href: '/posta',
-        label: 'Posta',
-        icona: 'email',
-        gruppo: 'principale',
-        badge: caselle._sum.nonLette ?? 0,
-      });
-    }
   }
 
   // le note se le scrive chi ha un incarico, e le rilegge solo lui: la voce sta
@@ -884,7 +881,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       { href: '/admin/info-polizza', label: 'Info polizza', icona: 'scudo', gruppo: 'comando' },
     ],
     // la casella da cui partono le email (Aruba o altro server SMTP)
-    ['sistema.posta', { href: '/admin/posta', label: 'Impostazioni email', icona: 'email', gruppo: 'comando' }],
+    ['sistema.posta', { href: '/admin/posta', label: 'Email della squadra', icona: 'email', gruppo: 'comando' }],
     // la chiave di Google per cercare i posti come su Maps (facoltativa)
     ['sistema.mappe', { href: '/admin/mappe', label: 'Mappe', icona: 'naviga', gruppo: 'comando' }],
     // neve, fuochi, uova: qualche secondo di festa a ogni apertura

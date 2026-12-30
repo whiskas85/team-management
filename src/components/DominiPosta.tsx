@@ -9,8 +9,7 @@ import { salvaDominioPosta, togliDominioPosta } from '@/actions/caselle';
 import { FORNITORI_CASELLE } from '@/lib/posta-domini';
 
 /**
- * I domini della squadra: su questi, e solo su questi, chi ha una casella la
- * collega dal profilo. Qui si vede quante sono, non di chi né cosa c'è dentro.
+ * I domini della squadra: gli account email stanno solo su questi.
  */
 export async function DominiPosta({ proposto }: { proposto: string }) {
   const domini = await prisma.dominioPosta.findMany({
@@ -24,8 +23,8 @@ export async function DominiPosta({ proposto }: { proposto: string }) {
           <p className="titolo-sezione">Domini della squadra</p>
           <p className="mt-1 text-xs text-muted">
             {domini.length === 0
-              ? 'Aggiungi il dominio: ognuno potrà collegare la sua casella dal profilo, e leggere e scrivere da qui'
-              : 'Su questi domini ognuno collega la sua casella dal profilo'}
+              ? 'Si comincia da qui: aggiungi il dominio, poi i suoi account'
+              : 'Gli account email possono stare solo su questi domini'}
           </p>
         </div>
         <BottoneModale
@@ -51,14 +50,14 @@ export async function DominiPosta({ proposto }: { proposto: string }) {
                 <p className="mt-0.5 text-xs text-muted">
                   {FORNITORI_CASELLE.find((f) => f.id === d.fornitore)?.nome ?? d.imapHost} ·{' '}
                   {d._count.caselle === 1
-                    ? '1 casella collegata'
-                    : `${d._count.caselle} caselle collegate`}
+                    ? '1 account'
+                    : `${d._count.caselle} account`}
                 </p>
               </div>
               <BottoneElimina
                 azione={togliDominioPosta}
                 valori={{ id: d.id }}
-                conferma={`Togliere ${d.dominio}? ${d._count.caselle ? 'Le caselle collegate si scollegano. ' : ''}Le email restano dal fornitore.`}
+                conferma={`Togliere ${d.dominio}? ${d._count.caselle ? 'I suoi account si tolgono, e le email automatiche che partono da lì si fermano. ' : ''}Le email restano dal fornitore.`}
                 etichetta={`Togli ${d.dominio}`}
               />
               <BottoneModale

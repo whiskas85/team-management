@@ -88,7 +88,7 @@ export async function accendiEmailCertificato(_prev: StatoForm, fd: FormData): P
 export async function provaEmailCertificatoAMe(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
   if (!puo(me, 'certificati.gestisci')) return { errore: 'Non hai i permessi.' };
-  if (!(await serverPosta())) return { errore: 'Non c’è un server di posta collegato.' };
+  if (!(await serverPosta('certificati'))) return { errore: 'Non c’è un server di posta collegato.' };
   const r = await prisma.emailCertificato.findUnique({ where: { id: str(fd, 'id') } });
   if (!r) return { errore: 'Email non trovata.' };
   const io = await prisma.user.findUnique({ where: { id: me.id }, select: { email: true } });

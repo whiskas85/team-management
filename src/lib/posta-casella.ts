@@ -1,7 +1,7 @@
 import { ImapFlow, type MessageAddressObject, type MessageStructureObject } from 'imapflow';
 import nodemailer from 'nodemailer';
 import MailComposer from 'nodemailer/lib/mail-composer';
-import type { CasellaPosta, DominioPosta } from '@prisma/client';
+import type { AccessoCasella, CasellaPosta, DominioPosta } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { prisma } from './db';
 import { decifra } from './segreti';
@@ -13,36 +13,57 @@ import { decifra } from './segreti';
  * legge via IMAP quando si apre la pagina, si manda via SMTP con la casella di
  * chi scrive. Nel database ci sono solo le credenziali, cifrate.
  *
- * Una casella è di chi l'ha collegata: ogni lettura passa da `miaCasella`, che
- * la cerca **fra quelle della persona**. Non c'è un permesso per leggere la
- * posta di un altro, nemmeno per l'admin.
+ * Un account è della squadra, e lo usa chi l'admin ha scelto: ogni lettura
+ * passa da `miaCasella`, che cerca **fra quelli assegnati alla persona**. Non
+ * c'è un permesso per leggere la posta di un altro, nemmeno per l'admin.
  */
 
-export type Casella = CasellaPosta & { dominio: DominioPosta };
-type Accesso = { email: string; password: string; dominio: DominioPosta };
+export type Casella = CasellaPosta & {
+  dominio: DominioPosta;
+  mittente: { email: string } | null;
+};
+/** Un account visto da chi lo usa: cosa può farci, la sua firma, i suoi avvisi. */
+export type MiaCasella = Casella & { accesso: AccessoCasella };
+type Accesso = { email: string; utente?: string | null; password: string; dominio: DominioPosta };
 
-/** Le caselle di una persona, in ordine di collegamento. */
-export const mieCaselle = (userId: string): Promise<Casella[]> =>
-  prisma.casellaPosta.findMany({
+export const CON_SERVER = {
+  dominio: true,
+  mittente: { select: { email: true } },
+} as const;
+
+/** Gli account assegnati a una persona, quelli da leggere per primi. */
+export async function mieCaselle(userId: string): Promise<MiaCasella[]> {
+  const accessi = await prisma.accessoCasella.findMany({
     where: { userId },
-    include: { dominio: true },
-    orderBy: { creatoIl: 'asc' },
+    include: { casella: { include: CON_SERVER } },
+    orderBy: [{ leggere: 'desc' }, { casella: { creatoIl: 'asc' } }],
   });
+  return accessi.map(({ casella, ...accesso }) => ({ ...casella, accesso }));
+}
 
-/** Una casella della persona: quella chiesta, o la prima. */
-export const miaCasella = (userId: string, id?: string | null): Promise<Casella | null> =>
-  prisma.casellaPosta.findFirst({
-    where: { userId, ...(id ? { id } : {}) },
-    include: { dominio: true },
-    orderBy: { creatoIl: 'asc' },
-  });
+/** Uno dei suoi account, solo se può farci quella cosa. */
+export async function miaCasella(
+  userId: string,
+  id: string,
+  per: 'leggere' | 'mandare',
+): Promise<MiaCasella | null> {
+  const c = (await mieCaselle(userId)).find((x) => x.id === id);
+  return c && (per === 'mandare' || c.accesso.leggere) ? c : null;
+}
 
 // ------------------------------------------------------------ collegamento
 
 /** Il server ha rifiutato la password: riprovare non serve, va riscritta. */
 export class PasswordRifiutata extends Error {
   constructor() {
-    super('Il server non accetta più la password di questa casella: riscrivila dal profilo.');
+    super('Il server non accetta più la password di questa casella: riscrivila in «Le mie email».');
+  }
+}
+
+/** Assegnata, ma la password non l'ha ancora messa nessuno. */
+class DaCollegare extends Error {
+  constructor() {
+    super('Questo account non è ancora collegato: manca la password.');
   }
 }
 
@@ -53,7 +74,7 @@ const apri = (a: Accesso) => {
     secure: a.dominio.imapPorta === 993,
     // fuori dalla 993 si passa a TLS dopo il saluto: se non c'è, ci si ferma
     ...(a.dominio.imapPorta === 993 ? {} : { doSTARTTLS: true }),
-    auth: { user: a.email, pass: a.password },
+    auth: { user: a.utente ?? a.email, pass: a.password },
     logger: false,
     disableAutoIdle: true,
     connectionTimeout: 15_000,
@@ -114,7 +135,9 @@ async function collegamento(c: Casella): Promise<ImapFlow> {
     v.timer.refresh();
     return v.client;
   }
+  if (!c.passwordCifrata) throw new DaCollegare();
   if (c.errore) throw new PasswordRifiutata();
+  if (!c.dominio.imapHost) throw new Error('Con questo fornitore si può solo mandare.');
   const chiave = `${c.id} ${c.passwordCifrata}`;
   const gia = inApertura.get(chiave);
   if (gia) return gia;
@@ -125,7 +148,8 @@ async function collegamento(c: Casella): Promise<ImapFlow> {
 
 async function nuovoCollegamento(c: Casella): Promise<ImapFlow> {
   chiudiCasella(c.id);
-  const client = apri({ email: c.email, password: decifra(c.passwordCifrata), dominio: c.dominio });
+  const chiave = c.passwordCifrata ?? '';
+  const client = apri({ ...c, password: decifra(chiave) });
   try {
     await client.connect();
   } catch (e) {
@@ -134,7 +158,7 @@ async function nuovoCollegamento(c: Casella): Promise<ImapFlow> {
       const n = (rifiuti.get(c.id) ?? 0) + 1;
       rifiuti.set(c.id, n);
       if (n < MAX_RIFIUTI)
-        throw new Error('Il server non ha accettato la password: riprova, o riscrivila dal profilo.');
+        throw new Error('Il server non ha accettato la password: riprova, o riscrivila in «Le mie email».');
       rifiuti.delete(c.id);
       await prisma.casellaPosta.updateMany({
         where: { id: c.id, passwordCifrata: c.passwordCifrata },
@@ -147,7 +171,7 @@ async function nuovoCollegamento(c: Casella): Promise<ImapFlow> {
   rifiuti.delete(c.id);
   const timer = setTimeout(() => chiudiCasella(c.id), INATTIVO);
   timer.unref();
-  aperti.set(c.id, { client, chiave: c.passwordCifrata, timer });
+  aperti.set(c.id, { client, chiave, timer });
   return client;
 }
 
@@ -184,7 +208,7 @@ const trasporto = (a: Accesso) =>
     port: a.dominio.smtpPorta,
     secure: a.dominio.smtpSicuro,
     requireTLS: !a.dominio.smtpSicuro,
-    auth: { user: a.email, pass: a.password },
+    auth: { user: a.utente ?? a.email, pass: a.password },
     connectionTimeout: 15_000,
     greetingTimeout: 15_000,
     socketTimeout: 60_000,
@@ -195,12 +219,13 @@ const trasporto = (a: Accesso) =>
  * riconosce indirizzo e password, per leggere e per mandare. Il motivo, se no.
  */
 export async function provaCasella(a: Accesso): Promise<string | null> {
-  const client = apri(a);
+  // un fornitore da cui si può solo mandare: si prova solo quello
+  const client = a.dominio.imapHost ? apri(a) : null;
   try {
-    await client.connect();
-    await client.logout();
+    await client?.connect();
+    await client?.logout();
   } catch (e) {
-    client.close();
+    client?.close();
     return rifiutata(e)
       ? `${a.email} non esiste, o la password non è giusta: il server di posta non la riconosce.`
       : `Il server di posta (${a.dominio.imapHost}) non risponde: riprova fra un momento.`;
@@ -208,7 +233,9 @@ export async function provaCasella(a: Accesso): Promise<string | null> {
   try {
     await trasporto(a).verify();
   } catch {
-    return `La casella si legge, ma il server per mandare (${a.dominio.smtpHost}) non la accetta: controlla che l’invio SMTP sia attivo.`;
+    return !client
+      ? `${a.dominio.smtpHost} non accetta ${a.email} con questa password.`
+      : `La casella si legge, ma il server per mandare (${a.dominio.smtpHost}) non la accetta: controlla che l’invio SMTP sia attivo.`;
   }
   return null;
 }
@@ -480,10 +507,17 @@ export type DaMandare = {
  * Manda dalla casella e ne tiene una copia fra le inviate. Gmail la copia la
  * fa da sé: metterne un'altra le farebbe vedere doppie.
  */
-export async function mandaDaCasella(c: Casella, m: DaMandare): Promise<{ errore?: string; copia: boolean }> {
+export async function mandaDaCasella(
+  c: Casella,
+  m: DaMandare,
+  /** Una copia fra le inviate: per una prova non serve. */
+  tieniCopia = true,
+): Promise<{ errore?: string; copia: boolean }> {
+  if (!c.passwordCifrata) return { copia: false, errore: new DaCollegare().message };
+  const da = c.mittente?.email ?? c.email;
   const email = {
     messageId: `<${randomUUID()}@${c.dominio.dominio}>`,
-    from: c.nomeMittente ? { name: c.nomeMittente, address: c.email } : c.email,
+    from: c.nomeMittente ? { name: c.nomeMittente, address: da } : da,
     to: m.a,
     cc: m.cc,
     bcc: m.ccn,
@@ -502,24 +536,23 @@ export async function mandaDaCasella(c: Casella, m: DaMandare): Promise<{ errore
   };
   const raw = await new MailComposer(email).compile().build();
   try {
-    await trasporto({
-      email: c.email,
-      password: decifra(c.passwordCifrata),
-      dominio: c.dominio,
-    }).sendMail({ envelope: { from: c.email, to: [...m.a, ...m.cc, ...m.ccn] }, raw });
+    await trasporto({ ...c, password: decifra(c.passwordCifrata) }).sendMail({
+      envelope: { from: da, to: [...m.a, ...m.cc, ...m.ccn] },
+      raw,
+    });
   } catch (e) {
     const err = e as { code?: string; response?: string };
     return {
       copia: false,
       errore:
         err.code === 'EAUTH'
-          ? 'Il server non accetta la password della casella: riscrivila dal profilo.'
+          ? 'Il server non accetta la password della casella: riscrivila in «Le mie email».'
           : err.response
             ? `Il server di posta l’ha rifiutata: ${err.response.slice(0, 200)}`
             : 'Il server di posta non risponde: riprova fra un momento.',
     };
   }
-  if (c.dominio.smtpHost === 'smtp.gmail.com') return { copia: true };
+  if (!tieniCopia || c.dominio.smtpHost === 'smtp.gmail.com' || !c.dominio.imapHost) return { copia: true };
   // è già partita: se la copia non riesce non è un invio fallito
   try {
     const inviate = await cartellaPer(c, '\\Sent');

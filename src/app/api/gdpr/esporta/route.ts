@@ -33,8 +33,10 @@ export async function GET() {
         },
       },
       speseViaggio: true,
-      // le caselle collegate, senza la password
-      caselle: { select: { email: true, nomeMittente: true, firma: true, avvisi: true, creatoIl: true } },
+      // gli account email che usa
+      caselle: {
+        select: { leggere: true, firma: true, avvisi: true, casella: { select: { email: true } } },
+      },
     },
   });
   if (!u) return new NextResponse('Non trovato', { status: 404 });

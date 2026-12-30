@@ -46,15 +46,14 @@ export function CampiDominio({ dominio, proposto }: { dominio?: Dominio; propost
         <p className="mt-1 text-[11px] text-muted">
           {noto
             ? noto.nota
-            : 'Cerca «IMAP» e «SMTP» nelle istruzioni del fornitore. Microsoft 365 per ora non si può: non accetta più utente e password.'}
+            : 'Cerca «IMAP» e «SMTP» nelle istruzioni del fornitore. Senza IMAP si può solo mandare.'}
         </p>
       </Campo>
       {!noto && (
         <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-3">
-          <Campo label="Server per leggere (IMAP) *">
+          <Campo label="Server per leggere (IMAP)">
             <input
               name="imapHost"
-              required
               autoCapitalize="none"
               defaultValue={dominio?.fornitore === 'altro' ? dominio.imapHost : ''}
               className="input"

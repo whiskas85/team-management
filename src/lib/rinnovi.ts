@@ -447,6 +447,7 @@ export async function avvisaInvito(praticaIds: string[], rimandata = false) {
     // il logo della firma: senza l'indirizzo vero nell'email restava il segnaposto e l'immagine rotta
     const corpo = componiCorpo('MARKDOWN', testo, { logoUrl }, stile);
     const esito = await inviaEmail({
+      tipo: 'iscrizioni',
       a: pr.user.email,
       oggetto: `${squadra}: la tua ${cosa}`,
       testo: corpo.testo,
@@ -586,6 +587,7 @@ async function inoltraSeServe(pr: PraticaCompleta) {
   const elenco = (v: { email: string }[]) => v.map((x) => x.email).join(', ');
   const [a, cc, ccn] = [elenco(m.inoltroA), elenco(m.inoltroCc), elenco(m.inoltroCcn)];
   const esito = await inviaEmail({
+    tipo: 'iscrizioni',
     a,
     cc: cc || undefined,
     ccn: ccn || undefined,
