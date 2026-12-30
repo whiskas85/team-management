@@ -5,6 +5,15 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.131.0 — 30 dicembre 2026
+
+### Aggiunto
+
+- **I guasti si leggono anche dall'assistente collegato.** Con il permesso
+  «Registro dei guasti» può vedere quelli da guardare, con la pagina e cosa si
+  stava facendo, e segnarli guardati. Non riceve i nomi delle persone, né i link
+  per entrare o gli indirizzi email finiti nel registro.
+
 ## 3.130.0 — 30 dicembre 2026
 
 ### Cambiato

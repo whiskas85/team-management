@@ -834,7 +834,7 @@ export const AIUTO: VoceAiuto[] = [
     titolo: 'Guasti',
     cosa: 'Gli errori capitati nei browser della squadra, con cosa si stava facendo: servono a chi aggiusta il gestionale.',
     perChi: 'Admin',
-    passi: [{ titolo: 'Pulire', testo: '[[g|Pulisci i guardati]] toglie quelli già visti.' }],
+    passi: [{ titolo: 'Pulire', testo: '[[g|Pulisci i guardati]] toglie quelli già visti.' }, { titolo: 'Con l’assistente', testo: 'Un assistente collegato può leggerli e segnarli guardati per conto dell’admin. Non riceve i nomi delle persone né i link per entrare.' }],
     parole: 'errori bug guasti',
   },
   // ------------------------------------------------------------ altre squadre
