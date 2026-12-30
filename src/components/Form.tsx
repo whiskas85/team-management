@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icona, type NomeIcona } from './Icona';
 import { useModale } from './Modale';
 import { Credenziali } from './Credenziali';
@@ -8,6 +8,7 @@ import { mostraBenvenuto } from './Benvenuto';
 import { ChiaveMcp } from './ChiaveMcp';
 import { ChiaveSito } from './ChiaveSito';
 import { mostraToast } from './Toast';
+import { ContestoAttesa, useAzione } from './usaAzione';
 import type { StatoForm } from '@/lib/form';
 
 type Azione = (prev: StatoForm, fd: FormData) => Promise<StatoForm>;
@@ -42,12 +43,12 @@ export function FormAzione({
   // sparire un istante dopo insieme alla sua riga, e il messaggio con lui.
   const modulo = useRef<HTMLFormElement>(null);
   const inviato = useRef<FormData | null>(null);
-  const [stato, action] = useActionState(async (prev: StatoForm, fd: FormData) => {
+  const { stato, finito, action, onSubmit, attende, tarda } = useAzione(async (prev: StatoForm, fd: FormData) => {
     inviato.current = fd;
     const esito = await azione(prev, fd);
     if (esito.credenziali?.benvenuto) mostraBenvenuto({ ...esito.credenziali, indirizzo });
     return esito;
-  }, {} as StatoForm);
+  }, {});
   const modale = useModale();
 
   useEffect(() => {
@@ -85,7 +86,7 @@ export function FormAzione({
         if (i < valori.length) c.value = valori[i];
       }
     }
-  }, [stato]);
+  }, [stato, finito]);
 
   // salvato: la finestra si chiude da sola sui dati ormai aggiornati
   useEffect(() => {
@@ -96,7 +97,7 @@ export function FormAzione({
   }, [stato.ok, stato.credenziali, stato.chiave, stato.chiaveSito, modale, restaAperto]);
 
   return (
-    <form ref={modulo} action={action} className={className}>
+    <form ref={modulo} action={action} onSubmit={onSubmit} className={className}>
       {stato.errore && (
         <div
           ref={riquadroErrore}
@@ -134,7 +135,23 @@ export function FormAzione({
           indirizzo={stato.chiaveSito.indirizzo}
         />
       )}
-      {children}
+      {tarda && (
+        <div
+          role="status"
+          className="rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-sm text-warn"
+        >
+          La risposta non arriva: forse è la rete. Se stai mandando un file, aspetta ancora.
+          Altrimenti ricarica e controlla: potrebbe essere già salvato.
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="btn-ghost btn-sm ml-auto mt-2 flex"
+          >
+            Ricarica
+          </button>
+        </div>
+      )}
+      <ContestoAttesa.Provider value={attende}>{children}</ContestoAttesa.Provider>
     </form>
   );
 }

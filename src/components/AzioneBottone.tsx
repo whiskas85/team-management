@@ -1,9 +1,9 @@
 'use client';
 
-import { useActionState, useEffect, type ReactNode } from 'react';
-import { useFormStatus } from 'react-dom';
+import { useEffect, type ReactNode } from 'react';
 import { Icona, type NomeIcona } from './Icona';
 import { mostraToast } from './Toast';
+import { ContestoAttesa, useAzione, useInAttesa } from './usaAzione';
 import type { StatoForm } from '@/lib/form';
 
 type Azione = (prev: StatoForm, fd: FormData) => Promise<StatoForm>;
@@ -35,7 +35,7 @@ export function AzioneBottone({
   disabilitato?: boolean;
   attesa?: string;
 }) {
-  const [stato, action] = useActionState(azione, {} as StatoForm);
+  const { stato, action, onSubmit, attende, tarda } = useAzione(azione, {});
 
   // L'esito non si scrive dentro la riga: il testo la allargherebbe, e per far
   // posto si accorcerebbe il nome della persona. Va nella pila di avvisi in
@@ -45,21 +45,30 @@ export function AzioneBottone({
     else if (stato.ok) mostraToast(stato.ok, 'ok');
   }, [stato]);
 
+  useEffect(() => {
+    if (tarda)
+      mostraToast(
+        'La risposta non arriva. Ricarica e controlla: potrebbe essere già fatto.',
+        'warn',
+      );
+  }, [tarda]);
+
   return (
-    <form action={action} className="contents">
+    <form action={action} onSubmit={onSubmit} className="contents">
       {Object.entries(valori).map(([nome, valore]) => (
         <input key={nome} type="hidden" name={nome} value={valore} />
       ))}
-      <Bottone
-        className={className}
-        conferma={conferma}
-        disabilitato={disabilitato}
-        attesa={attesa}
-        icona={icona}
-      >
-        {children}
-      </Bottone>
-
+      <ContestoAttesa.Provider value={attende}>
+        <Bottone
+          className={className}
+          conferma={conferma}
+          disabilitato={disabilitato}
+          attesa={attesa}
+          icona={icona}
+        >
+          {children}
+        </Bottone>
+      </ContestoAttesa.Provider>
     </form>
   );
 }
@@ -79,7 +88,7 @@ function Bottone({
   icona?: NomeIcona;
   children: ReactNode;
 }) {
-  const { pending } = useFormStatus();
+  const pending = useInAttesa();
 
   return (
     <button

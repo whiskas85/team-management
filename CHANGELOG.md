@@ -5,6 +5,19 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.131.1 — 30 dicembre 2026
+
+### Corretto
+
+- **I moduli non restano più su «Attendere…» ad azione già fatta.** Capitava a
+  caso, circa una volta su quattro anche con la rete buona: l'esito arrivava ma
+  la pagina non lo mostrava finché non si chiudeva la finestra.
+- **Con la rete del telefono che va e viene** l'esito si vede appena arriva,
+  senza aspettare tutta la pagina ridisegnata. Se in venti secondi non arriva
+  niente, il modulo lo dice e propone di ricaricare.
+- L'aggiornamento automatico delle pagine controlla prima che il server
+  risponda: su una connessione morta poteva tenere fermi i pulsanti.
+
 ## 3.131.0 — 30 dicembre 2026
 
 ### Aggiunto

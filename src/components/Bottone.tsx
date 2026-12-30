@@ -1,8 +1,8 @@
 'use client';
 
-import { useFormStatus } from 'react-dom';
 import type { ReactNode } from 'react';
 import { Icona, type NomeIcona } from './Icona';
+import { useInAttesa } from './usaAzione';
 
 /** Bottone di invio che si disabilita da solo mentre la server action è in corso. */
 export function Invia({
@@ -16,7 +16,7 @@ export function Invia({
   attesa?: string;
   icona?: NomeIcona;
 }) {
-  const { pending } = useFormStatus();
+  const pending = useInAttesa();
   return (
     <button type="submit" disabled={pending} className={className}>
       {icona && <Icona nome={icona} size={15} />}

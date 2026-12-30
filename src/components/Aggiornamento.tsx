@@ -41,8 +41,26 @@ export function Aggiornamento({ ogni = 25_000 }: { ogni?: number }) {
       return sceglie || document.querySelector('[role="dialog"]') !== null;
     };
 
+    let chiede = false;
     const guarda = () => {
-      if (visibile() && !occupato()) router.refresh();
+      if (!visibile() || occupato() || chiede) return;
+      // Prima si bussa, con un tempo massimo: tornando sull'app la connessione
+      // di prima può essere morta, e un aggiornamento che non finisce mai
+      // terrebbe in coda dietro di sé ogni pulsante premuto dopo.
+      chiede = true;
+      const basta = new AbortController();
+      const orologio = setTimeout(() => basta.abort(), 5000);
+      fetch('/api/stato', { cache: 'no-store', signal: basta.signal })
+        .then((r) => {
+          if (r.ok && visibile() && !occupato()) router.refresh();
+        })
+        .catch(() => {
+          // niente rete: al prossimo giro
+        })
+        .finally(() => {
+          clearTimeout(orologio);
+          chiede = false;
+        });
     };
 
     const orologio = setInterval(guarda, ogni);

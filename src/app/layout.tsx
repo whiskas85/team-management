@@ -2,6 +2,7 @@ import { versioneIcona } from '@/lib/icona-app';
 import { Avvio } from '@/components/Avvio';
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import { Sveglia } from '@/components/Sveglia';
 import { RegistraApp } from '@/components/RegistraApp';
 import { marchio } from '@/lib/mia-squadra';
 import { temaPagina } from '@/lib/tema-server';
@@ -64,6 +65,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="min-h-[100dvh] antialiased">
         <Avvio />
         <RegistraApp />
+        <Sveglia />
         {children}
       </body>
     </html>
