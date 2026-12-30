@@ -18,7 +18,7 @@ import {
   vedeAreaTesseramento,
   vedeAttivitaSquadra,
 } from '@/lib/domain';
-import { attivitaDaCoprire } from '@/lib/assicurazione';
+import { pallinoPolizze } from '@/lib/assicurazione';
 import { loRiguarda } from '@/lib/sondaggi';
 import { filtroBacheche, puoCreareBacheche } from '@/lib/bacheche';
 import { iconaBacheca } from '@/lib/icone-bacheca';
@@ -355,13 +355,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       })
     : 0;
 
-  // Le polizze giornaliere ancora da fare: ospiti che hanno pagato, non sono
-  // coperti e hanno i dati per esserlo. Il pallino conta esattamente quello
-  // che la pagina mostra — è la stessa lettura — perché un numero che dice
-  // tre davanti a un elenco di due non lo si guarda più.
-  const polizzeDaFare = puo(utente, 'assicurazioni.gestisci')
-    ? (await attivitaDaCoprire()).reduce((t, a) => t + a.daFare, 0)
-    : 0;
+  // Le polizze giornaliere per cui serve qualcuno: quelle da fare a mano per
+  // una giocata imminente, e quelle che mancano dove si fanno da sole.
+  const polizzeDaFare = puo(utente, 'assicurazioni.gestisci') ? await pallinoPolizze() : 0;
 
   // I guasti arrivati dai browser e non ancora guardati: senza il pallino,
   // un registro che si riempie da solo non lo apre mai nessuno.

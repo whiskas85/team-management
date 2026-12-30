@@ -298,10 +298,8 @@ export type AttivitaDaCoprire = {
 /**
  * Le attività in programma con gli ospiti che ci vengono.
  *
- * Sta qui e non nella pagina perché la stessa risposta serve al pallino del
- * menu: contare le cose da fare con una query diversa da quella che le mostra
- * è il modo sicuro per avere un pallino che dice tre e una pagina che ne
- * elenca due.
+ * Sta qui e non nella pagina perché da questa stessa lettura escono anche il
+ * pallino del menu (pallinoPolizze) e le polizze automatiche.
  *
  * Solo le attività **rilasciate e non ancora passate**: su una giocata di
  * marzo non c'è più niente da assicurare, e su una bozza non si è ancora
@@ -460,5 +458,76 @@ export async function attivitaDaCoprire(): Promise<AttivitaDaCoprire[]> {
         0,
       ),
     };
+  });
+}
+
+/** Quante polizze brucia un'attività: una per persona e per giorno ancora scoperto. */
+export const polizzeCheServono = (a: Pick<AttivitaDaCoprire, 'nuovi'>) =>
+  a.nuovi.reduce(
+    (s, n) => s + n.giorni.filter((g) => g.serve && g.copertura !== 'ASSICURATO').length,
+    0,
+  );
+
+/**
+ * Il conto delle polizze giocata per giocata, nell'ordine in cui arrivano: si
+ * parte da quelle in cassa e si scalano quelle che ogni giocata brucerebbe.
+ * Dove il residuo va sotto zero, qualcuno resta scoperto. `inCassa` nullo: non
+ * si è mai letto il portale, e non si sa.
+ */
+export function contoPolizze(attivita: AttivitaDaCoprire[], inCassa: number | null) {
+  const conto = new Map<string, { serve: number; residuo: number | null }>();
+  let residuo = inCassa;
+  for (const a of attivita) {
+    const serve = polizzeCheServono(a);
+    if (serve === 0) continue;
+    if (residuo !== null) residuo -= serve;
+    conto.set(a.id, { serve, residuo });
+  }
+  return conto;
+}
+
+/** Quanti giorni prima una giocata è «imminente»: il giovedì per la domenica. */
+export const GIORNI_IMMINENTE = 3;
+
+/**
+ * Il pallino delle polizze: solo quello per cui serve davvero qualcuno.
+ *
+ * - **A mano**: le polizze pronte da fare, quando la giocata è imminente. Prima
+ *   c'è tempo, e un numero acceso per settimane non lo guarda più nessuno.
+ * - **Automatiche**: niente, si fanno da sole. A meno che non bastino: allora
+ *   quante ne mancano, e subito, anche se manca un mese — comprarle passa dalla
+ *   segreteria federale e non è immediato.
+ */
+export function polizzeDaSegnalare(
+  attivita: AttivitaDaCoprire[],
+  { automatiche, inCassa }: { automatiche: boolean; inCassa: number | null },
+  adesso = new Date(),
+): number {
+  const conto = contoPolizze(attivita, inCassa);
+  const limite = new Date(adesso);
+  limite.setHours(0, 0, 0, 0);
+  limite.setDate(limite.getDate() + GIORNI_IMMINENTE + 1);
+  return attivita.reduce((t, a) => {
+    if (!(a.assicuraAuto ?? automatiche)) return t + (a.quando < limite ? a.daFare : 0);
+    const c = conto.get(a.id);
+    if (!c || c.residuo === null || c.residuo >= 0) return t;
+    return t + Math.min(c.serve, -c.residuo);
+  }, 0);
+}
+
+/** Il numero accanto a «Polizze giornaliere» nel menu. */
+export async function pallinoPolizze(): Promise<number> {
+  const attivita = await attivitaDaCoprire();
+  if (!attivita.some((a) => polizzeCheServono(a) > 0)) return 0;
+  const [conf, giacenza] = await Promise.all([
+    prisma.impostazioni.findUnique({ where: { id: 'app' }, select: { assicuraAuto: true } }),
+    prisma.credenzialeFigt.findUnique({
+      where: { id: 'figt' },
+      select: { polizzeResidue: true, polizzeLetteIl: true },
+    }),
+  ]);
+  return polizzeDaSegnalare(attivita, {
+    automatiche: conf?.assicuraAuto ?? false,
+    inCassa: giacenza?.polizzeLetteIl ? giacenza.polizzeResidue : null,
   });
 }

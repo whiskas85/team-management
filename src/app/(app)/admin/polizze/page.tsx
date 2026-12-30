@@ -8,7 +8,9 @@ import {
   SCORTA_POLIZZE,
   TONO_ASSICURAZIONE,
   attivitaDaCoprire,
+  contoPolizze,
   etichettaGiorno,
+  polizzeCheServono,
 } from '@/lib/assicurazione';
 import { Avatar, Badge, Intestazione, Statistica, Vuoto } from '@/components/ui';
 import { BottoneModale } from '@/components/Modale';
@@ -40,14 +42,6 @@ export default async function PolizzePage() {
 
   const attivita = await attivitaDaCoprire();
 
-  // Quante polizze brucia un'attivita': una per persona e per giorno da
-  // coprire, contando solo quelli che non sono gia' assicurati.
-  const daCoprire = (a: (typeof attivita)[number]) =>
-    a.nuovi.reduce(
-      (s, n) => s + n.giorni.filter((g) => g.serve && g.copertura !== 'ASSICURATO').length,
-      0,
-    );
-
   // la giacenza: da qui parte il conto di quante polizze restano, attività per attività
   const giacenza = await prisma.credenzialeFigt.findUnique({
     where: { id: 'figt' },
@@ -68,22 +62,11 @@ export default async function PolizzePage() {
   const daFare = conOspiti.reduce((t, a) => t + a.daFare, 0);
   // si contano i giorni, non le persone: uno che viene sabato e domenica ha
   // due polizze da fare, e contarlo una volta sola nasconderebbe la seconda
-  const scoperti = conOspiti.reduce((t, a) => t + daCoprire(a), 0);
+  const scoperti = conOspiti.reduce((t, a) => t + polizzeCheServono(a), 0);
 
-  // Il conto delle polizze giocata per giocata, nell'ordine in cui arrivano:
-  // si parte da quelle in cassa e si scalano quelle che ogni giocata
-  // brucerebbe. Dove il residuo va sotto zero, qualcuno resta scoperto.
+  // giocata per giocata: dove il residuo va sotto zero, qualcuno resta scoperto
   const inCassa = giacenza?.polizzeLetteIl ? giacenza.polizzeResidue : null;
-  const conto = new Map<string, { serve: number; residuo: number | null }>();
-  {
-    let residuo = inCassa;
-    for (const a of conOspiti) {
-      const serve = daCoprire(a);
-      if (serve === 0) continue;
-      if (residuo !== null) residuo -= serve;
-      conto.set(a.id, { serve, residuo });
-    }
-  }
+  const conto = contoPolizze(conOspiti, inCassa);
 
   return (
     <>

@@ -5,6 +5,15 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.131.4 — 30 dicembre 2026
+
+### Cambiato
+
+- **Il numero accanto a «Polizze giornaliere» si accende solo quando serve
+  qualcuno.** Per le attività a mano, da tre giorni prima; per quelle
+  automatiche mai, a meno che le polizze in cassa non bastino: allora dice
+  quante ne mancano.
+
 ## 3.131.3 — 30 dicembre 2026
 
 ### Cambiato
