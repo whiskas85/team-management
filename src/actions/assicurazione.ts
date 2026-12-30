@@ -502,6 +502,34 @@ export async function impostaPolizzeAutomatiche(
   };
 }
 
+/** Da quanti giorni prima si accende il numero delle polizze nel menu. */
+export async function impostaPreavvisoPolizze(
+  _prev: StatoForm,
+  fd: FormData,
+): Promise<StatoForm> {
+  const me = await requireUser();
+  if (!puo(me, 'assicurazioni.gestisci')) {
+    return { errore: 'Solo chi gestisce le polizze può cambiarlo.' };
+  }
+  const giorni = intOpt(fd, 'giorni');
+  if (giorni === null || giorni < 0 || giorni > 90) {
+    return { errore: 'Scrivi un numero di giorni fra 0 e 90.' };
+  }
+  await prisma.impostazioni.upsert({
+    where: { id: 'app' },
+    create: { id: 'app', polizzePreavvisoGiorni: giorni },
+    update: { polizzePreavvisoGiorni: giorni },
+  });
+  // il numero sta nel menu, quindi in ogni pagina
+  revalidatePath('/', 'layout');
+  return {
+    ok:
+      giorni === 0
+        ? 'Salvato: ti avvisa il giorno stesso.'
+        : `Salvato: ti avvisa da ${giorni} ${giorni === 1 ? 'giorno' : 'giorni'} prima.`,
+  };
+}
+
 /**
  * Le polizze automatiche di una sola attività, dalla sua card nelle polizze:
  * segue l'interruttore generale, si assicura da sola, o solo a mano. È lo

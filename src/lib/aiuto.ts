@@ -675,7 +675,7 @@ export const AIUTO: VoceAiuto[] = [
     passi: [
       { titolo: 'Assicurare', testo: 'Per ogni ospite vedi se la quota è saldata e se i dati sono completi. Quando è pronto, [[g:tessera|Assicura]] attiva la polizza sul portale. I soci non compaiono: hanno la tessera annuale.' },
       { titolo: 'Automatiche', testo: 'Si possono attivare da sole poco prima dell’attività. Ogni card dice se per quella attività partono **automatiche** o vanno fatte **a mano** («· generale» se lo decide l’impostazione generale); il pulsante [[g:impostazioni|Automatiche]] sulla card la cambia solo per quella attività.' },
-      { titolo: 'Il numero nel menu', testo: 'Si accende solo quando serve qualcuno: per le attività **a mano**, da tre giorni prima, conta le polizze pronte da fare; per quelle **automatiche** conta le polizze che mancano, se quelle in cassa non bastano.' },
+      { titolo: 'Il numero nel menu', testo: 'Si accende solo quando serve qualcuno, e solo per le attività vicine: da quanti giorni prima lo scegli in **Quando avvisare** (di partenza 14). Per le attività **a mano** conta le polizze pronte da fare; per quelle **automatiche** quelle che mancano, se in cassa non bastano.' },
     ],
     parole: 'assicurazione polizza giornaliera ospiti',
   },

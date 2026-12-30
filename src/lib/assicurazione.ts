@@ -486,29 +486,33 @@ export function contoPolizze(attivita: AttivitaDaCoprire[], inCassa: number | nu
   return conto;
 }
 
-/** Quanti giorni prima una giocata è «imminente»: il giovedì per la domenica. */
-export const GIORNI_IMMINENTE = 3;
+/** Quanti giorni prima una giocata è «imminente», se non si è scelto altro. */
+export const PREAVVISO_POLIZZE = 14;
 
 /**
- * Il pallino delle polizze: solo quello per cui serve davvero qualcuno.
+ * Il pallino delle polizze: solo quello per cui serve davvero qualcuno, e solo
+ * per le giocate imminenti (i giorni si scelgono in Polizze giornaliere).
  *
- * - **A mano**: le polizze pronte da fare, quando la giocata è imminente. Prima
- *   c'è tempo, e un numero acceso per settimane non lo guarda più nessuno.
+ * - **A mano**: le polizze pronte da fare.
  * - **Automatiche**: niente, si fanno da sole. A meno che non bastino: allora
- *   quante ne mancano, e subito, anche se manca un mese — comprarle passa dalla
- *   segreteria federale e non è immediato.
+ *   quante ne mancano.
  */
 export function polizzeDaSegnalare(
   attivita: AttivitaDaCoprire[],
-  { automatiche, inCassa }: { automatiche: boolean; inCassa: number | null },
+  {
+    automatiche,
+    inCassa,
+    giorni,
+  }: { automatiche: boolean; inCassa: number | null; giorni: number },
   adesso = new Date(),
 ): number {
   const conto = contoPolizze(attivita, inCassa);
   const limite = new Date(adesso);
   limite.setHours(0, 0, 0, 0);
-  limite.setDate(limite.getDate() + GIORNI_IMMINENTE + 1);
+  limite.setDate(limite.getDate() + giorni + 1);
   return attivita.reduce((t, a) => {
-    if (!(a.assicuraAuto ?? automatiche)) return t + (a.quando < limite ? a.daFare : 0);
+    if (a.quando >= limite) return t;
+    if (!(a.assicuraAuto ?? automatiche)) return t + a.daFare;
     const c = conto.get(a.id);
     if (!c || c.residuo === null || c.residuo >= 0) return t;
     return t + Math.min(c.serve, -c.residuo);
@@ -520,7 +524,10 @@ export async function pallinoPolizze(): Promise<number> {
   const attivita = await attivitaDaCoprire();
   if (!attivita.some((a) => polizzeCheServono(a) > 0)) return 0;
   const [conf, giacenza] = await Promise.all([
-    prisma.impostazioni.findUnique({ where: { id: 'app' }, select: { assicuraAuto: true } }),
+    prisma.impostazioni.findUnique({
+      where: { id: 'app' },
+      select: { assicuraAuto: true, polizzePreavvisoGiorni: true },
+    }),
     prisma.credenzialeFigt.findUnique({
       where: { id: 'figt' },
       select: { polizzeResidue: true, polizzeLetteIl: true },
@@ -529,5 +536,6 @@ export async function pallinoPolizze(): Promise<number> {
   return polizzeDaSegnalare(attivita, {
     automatiche: conf?.assicuraAuto ?? false,
     inCassa: giacenza?.polizzeLetteIl ? giacenza.polizzeResidue : null,
+    giorni: conf?.polizzePreavvisoGiorni ?? PREAVVISO_POLIZZE,
   });
 }

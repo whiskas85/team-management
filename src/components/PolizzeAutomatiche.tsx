@@ -3,7 +3,8 @@ import { nomeCompleto } from '@/lib/format';
 import { FormAzione } from './Form';
 import { Invia } from './Bottone';
 import { Badge } from './ui';
-import { impostaPolizzeAutomatiche } from '@/actions/assicurazione';
+import { PREAVVISO_POLIZZE } from '@/lib/assicurazione';
+import { impostaPolizzeAutomatiche, impostaPreavvisoPolizze } from '@/actions/assicurazione';
 
 /**
  * L'interruttore delle polizze che si attivano da sole.
@@ -83,6 +84,49 @@ export async function PolizzeAutomatiche() {
             aria-label="Quanti minuti prima"
           />
           <span className="text-muted">minuti prima</span>
+        </label>
+        <Invia className="btn-ghost btn-sm" icona="salva">
+          Salva
+        </Invia>
+      </FormAzione>
+    </div>
+  );
+}
+
+/** Da quando il numero nel menu avvisa: vale per tutti quelli che gestiscono le polizze. */
+export async function PreavvisoPolizze() {
+  const conf = await prisma.impostazioni.findUnique({
+    where: { id: 'app' },
+    select: { polizzePreavvisoGiorni: true },
+  });
+  const giorni = conf?.polizzePreavvisoGiorni ?? PREAVVISO_POLIZZE;
+
+  return (
+    <div className="card mb-6 md:flex md:items-center md:gap-6">
+      <div className="min-w-0 md:flex-1">
+        <p className="titolo-sezione">Quando avvisare</p>
+        <p className="mt-1.5 text-xs text-muted">
+          Il numero nel menu guarda solo le attività entro questi giorni: conta le polizze pronte
+          da fare a mano e, dove sono automatiche, quelle che mancano se in cassa non bastano.
+        </p>
+      </div>
+      <FormAzione
+        azione={impostaPreavvisoPolizze}
+        className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 md:mt-0 md:shrink-0 md:justify-end"
+      >
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            key={giorni}
+            type="number"
+            name="giorni"
+            required
+            min={0}
+            max={90}
+            defaultValue={giorni}
+            className="input num w-20"
+            aria-label="Quanti giorni prima"
+          />
+          <span className="text-muted">giorni prima</span>
         </label>
         <Invia className="btn-ghost btn-sm" icona="salva">
           Salva

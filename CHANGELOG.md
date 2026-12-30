@@ -5,6 +5,15 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.132.0 — 30 dicembre 2026
+
+### Aggiunto
+
+- **Si sceglie da quanti giorni prima avvisa il numero delle polizze.** In
+  «Polizze giornaliere», «Quando avvisare»: di partenza due settimane. Vale
+  anche per le polizze automatiche che non bastano: prima si segnalavano subito,
+  anche per una giocata lontana.
+
 ## 3.131.4 — 30 dicembre 2026
 
 ### Cambiato

@@ -2854,6 +2854,9 @@ model Impostazioni {
   /// Quanti minuti prima. Un'ora: il tempo in cui si è già in viaggio e
   /// nessuno sta più guardando il gestionale.
   assicuraAnticipoMin Int      @default(60)
+  /// Da quanti giorni prima di un'attività si accende il numero delle polizze
+  /// nel menu (lib/assicurazione, polizzeDaSegnalare).
+  polizzePreavvisoGiorni Int   @default(14)
   /// Chi l'ha accesa. Le polizze automatiche partono a nome suo: una spesa ha
   /// sempre una firma, anche quando parte da sola.
   assicuraAutoDaId    String?

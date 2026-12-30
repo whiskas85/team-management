@@ -16,7 +16,7 @@ import { Avatar, Badge, Intestazione, Statistica, Vuoto } from '@/components/ui'
 import { BottoneModale } from '@/components/Modale';
 import { FormGiornaliera } from '@/components/FormGiornaliera';
 import { GiacenzaPolizze } from '@/components/GiacenzaPolizze';
-import { PolizzeAutomatiche } from '@/components/PolizzeAutomatiche';
+import { PolizzeAutomatiche, PreavvisoPolizze } from '@/components/PolizzeAutomatiche';
 import { PolizzeEvento } from '@/components/PolizzeEvento';
 import { prisma } from '@/lib/db';
 
@@ -94,6 +94,7 @@ export default async function PolizzePage() {
       {/* sotto i numeri, per tutta la larghezza: chi ci pensa quando nessuno
           apre il gestionale */}
       <PolizzeAutomatiche />
+      <PreavvisoPolizze />
 
       <div>
         <div className="min-w-0">
