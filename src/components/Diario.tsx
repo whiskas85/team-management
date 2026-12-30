@@ -23,7 +23,7 @@ import { registraErrore } from '@/actions/errori';
 /**
  * Quello che non è un guasto, e va lasciato fuori dal registro.
  *
- * Due famiglie, entrambe rumore puro:
+ * Tre famiglie, tutte rumore puro:
  *
  * - **la rete che non c'è.** «NetworkError», «Failed to fetch», «Load
  *   failed»: il telefono è passato sotto un ponte, il wifi è caduto, oppure
@@ -33,6 +33,10 @@ import { registraErrore } from '@/actions/errori';
  *   l'errore arriva da uno script di un'altra origine — quasi sempre
  *   un'estensione del browser di chi naviga. Non ha stack, non ha riga, non
  *   ha niente: non è raccontabile nemmeno volendo.
+ * - **«ResizeObserver loop…».** Un avviso, non un errore: il browser rimanda
+ *   al fotogramma dopo una misura che ne ha cambiata un'altra. La pagina resta
+ *   giusta, ma spedirlo consumerebbe l'unico invio della pagina e un guasto
+ *   vero, subito dopo, non arriverebbe.
  *
  * Restano nel diario di bordo, che è il posto giusto: se poi si rompe
  * qualcosa davvero, lì si legge che quel momento la rete non c'era.
@@ -45,6 +49,7 @@ const rumore = (messaggio: string) => {
     m.includes('load failed') ||
     m.includes('fetch failed') ||
     m.includes('network request failed') ||
+    m.includes('resizeobserver loop') ||
     m === 'script error.' ||
     m === 'script error'
   );

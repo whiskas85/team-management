@@ -5,6 +5,14 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.131.2 — 30 dicembre 2026
+
+### Corretto
+
+- **Il registro dei guasti non raccoglie più un avviso innocuo del browser**
+  («ResizeObserver loop…»). Oltre a fare confusione, occupava l'unico invio
+  della pagina: un guasto vero capitato subito dopo non veniva registrato.
+
 ## 3.131.1 — 30 dicembre 2026
 
 ### Corretto
