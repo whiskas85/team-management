@@ -5,6 +5,15 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.131.3 — 30 dicembre 2026
+
+### Cambiato
+
+- **La percentuale di iscrizioni e rinnovi conta ogni quota obbligatoria.**
+  Prima le quote insieme valevano un pezzo solo, che scattava con l'ultima: chi
+  ne aveva pagate due su tre non vedeva salire niente. Ora ognuna pesa per sé,
+  anche pagata in parte, appena la cassa conferma. Il merchandising non conta.
+
 ## 3.131.2 — 30 dicembre 2026
 
 ### Corretto

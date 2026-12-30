@@ -286,6 +286,14 @@ export function statoQuota(q: QuotaPratica): StatoQuotaPratica {
   return q.status === 'PARZIALE' ? 'parziale' : 'aperta';
 }
 
+/** Quanto di una quota è pagato, da 0 a 1. */
+const partePagata = (q: QuotaPratica) => {
+  if (q.status === 'PAGATO' || q.status === 'NON_GESTITO') return 1;
+  const importo = Number(q.importo);
+  // finché la cassa non la chiude, intera non è
+  return importo > 0 ? Math.min(0.99, Math.max(0, Number(q.pagato) / importo)) : 0;
+};
+
 /** Quante quote sono pagate e quanto è entrato. Le annullate non contano. */
 export function contaQuote(quote: QuotaPratica[]) {
   const vive = quote.filter((q) => q.status !== 'ANNULLATO');
@@ -333,15 +341,25 @@ export function avanzamento(pr: PraticaCompleta) {
       : attive.every((q) => q.status === 'PAGATO' || q.status === 'NON_GESTITO');
   const dati = !!pr.datiIl;
 
-  // i pezzi, per la barra: accettazione, dati, ogni lettura, ogni firma, la quota
-  const conQuota = pr.stato !== 'INVIATA' && attive.length > 0;
-  const totale = 2 + letture.length + firme.length + (conQuota ? 1 : 0);
+  // I pezzi, per la barra: accettazione, dati, ogni lettura, ogni firma, ogni
+  // quota obbligatoria (quelle del modello: il merchandising scelto è un ordine
+  // a parte). Una quota pagata in parte conta per la parte pagata; una solo
+  // segnalata no, finché la cassa non conferma. Da accettare, le quote non sono
+  // ancora nate ma si sa quante saranno: contano già, se no accettando la
+  // percentuale scenderebbe.
+  const daPagare =
+    pr.stato === 'INVIATA'
+      ? pr.modello.quote.filter((v) => importoVoce(v) > 0).length
+      : attive.length;
+  const quotePagate =
+    pr.stato === 'INVIATA' ? 0 : attive.reduce((t, q) => t + partePagata(q), 0);
+  const totale = 2 + letture.length + firme.length + daPagare;
   const fatti =
     (pr.stato !== 'INVIATA' ? 1 : 0) +
     (dati ? 1 : 0) +
     lettureFatte +
     firmeFatte +
-    (conQuota && pagato ? 1 : 0);
+    quotePagate;
 
   const tappa: Tappa =
     pr.stato === 'COMPLETATA'
@@ -367,7 +385,8 @@ export function avanzamento(pr: PraticaCompleta) {
     quota,
     fatti,
     totale,
-    percento: Math.round((fatti / Math.max(1, totale)) * 100),
+    // per difetto: 100% solo quando è fatto davvero tutto
+    percento: Math.floor((fatti / totale) * 100 + 1e-6),
     tappa,
     completabile: pr.stato === 'ACCETTATA' && tappa === 'fatto',
   };
