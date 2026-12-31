@@ -5,6 +5,15 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.133.0 — 31 dicembre 2026
+
+### Cambiato
+
+- **I fuochi d'artificio sono fuochi veri.** Razzi con la scia che si aprono in
+  forme diverse: peonie a due colori, crisantemi, salici d'oro, palme, anelli,
+  scoppietti e fiori che sbocciano due volte, con il lampo nel cielo. Una salva
+  per cominciare e il gran finale per chiudere.
+
 ## 3.132.0 — 30 dicembre 2026
 
 ### Aggiunto

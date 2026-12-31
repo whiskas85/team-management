@@ -10,7 +10,7 @@ import type { RegoleFile } from './storage';
  */
 export const TIPI_EFFETTO = {
   NEVE: { nome: 'Nevicata', spiega: 'Fiocchi che scendono e si posano sul menu in fondo.' },
-  FUOCHI: { nome: 'Fuochi d’artificio', spiega: 'Razzi che salgono e scoppiano in cielo.' },
+  FUOCHI: { nome: 'Fuochi d’artificio', spiega: 'Peonie, salici d’oro, palme, anelli e scoppietti, con il gran finale.' },
   UOVA: { nome: 'Uova di Pasqua', spiega: 'Uova colorate che cadono e rimbalzano.' },
   CORIANDOLI: { nome: 'Coriandoli', spiega: 'Una pioggia di coriandoli colorati.' },
   CUORI: { nome: 'Cuori', spiega: 'Cuori che salgono leggeri.' },

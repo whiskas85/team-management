@@ -125,10 +125,16 @@ export function avviaEffetto(tipo: string, durata: number, prova = false) {
     const trascorso = ora - t0;
     // nell'ultimo secondo non nasce più niente: quello che c'è finisce la sua strada
     const nasce = trascorso < totale - 1000;
-    ctx.clearRect(0, 0, L, H);
+    if (scena.scia) {
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.fillStyle = `rgba(0,0,0,${1 - Math.exp(-scena.scia * dt)})`;
+      ctx.fillRect(0, 0, L, H);
+      ctx.globalCompositeOperation = 'source-over';
+    } else ctx.clearRect(0, 0, L, H);
     scena.passo(ctx, stato, dt, L, H, nasce);
-    if (trascorso > totale - 600 && tela.style.opacity !== '0') tela.style.opacity = '0';
-    if (trascorso > totale) return chiudi();
+    const chiude = totale + (scena.coda ?? 0) * 1000;
+    if (trascorso > chiude - 600 && tela.style.opacity !== '0') tela.style.opacity = '0';
+    if (trascorso > chiude) return chiudi();
     fotogramma = requestAnimationFrame(passo);
   };
   fotogramma = requestAnimationFrame(passo);
@@ -137,6 +143,10 @@ export function avviaEffetto(tipo: string, durata: number, prova = false) {
 /* ------------------------------------------------------------------ scene */
 
 type Scena<S> = {
+  /** La tela non si cancella, sbiadisce: quanto in fretta (più alto, scie più corte). */
+  scia?: number;
+  /** Secondi in più oltre la durata, per finire quello che è partito. */
+  coda?: number;
   inizia: (L: number, H: number) => S;
   passo: (
     ctx: CanvasRenderingContext2D,
@@ -256,83 +266,285 @@ const NEVE: Scena<{ fiocchi: Fiocco[]; cumulo: Float32Array; passo: number }> = 
   },
 };
 
-/* Fuochi d'artificio: razzi che salgono e scoppiano in una corona di scintille
-   che ricadono e si spengono. */
+/* Fuochi d'artificio: razzi che salgono con la loro scia e scoppiano in forme
+   diverse — peonie a due colori, crisantemi, salici d'oro, palme, anelli,
+   girandole di scoppietti — con un lampo che illumina il cielo. Si apre con una
+   salva e si chiude con il gran finale. Le scie le lascia la tela, che sbiadisce
+   invece di cancellarsi (`scia`). */
 type Scintilla = {
   x: number;
   y: number;
   vx: number;
   vy: number;
-  vita: number;
+  /** Quanto frena l'aria, e quanto pesa: un salice frena poco e cade molto. */
+  freno: number;
+  peso: number;
+  eta: number;
+  dura: number;
   colore: string;
-  razzo?: boolean;
-  scoppio?: number;
+  /** Il colore a cui passa a metà vita. */
+  poi?: string;
+  spessore: number;
+  /** Negli ultimi istanti brilla a intermittenza. */
+  brilla?: boolean;
+  /** Finendo, scoppia ancora: in poche scintille chiare o in un fiore piccolo. */
+  fine?: 'crepita' | 'fiore';
 };
-const COLORI_FUOCHI = ['#ffd166', '#ef476f', '#06d6a0', '#4cc9f0', '#f72585', '#ffffff', '#ff9f1c'];
-const FUOCHI: Scena<{ p: Scintilla[]; attesa: number }> = {
-  inizia: () => ({ p: [], attesa: 0 }),
+type Razzo = { x: number; y: number; vx: number; vy: number; g: number; manca: number };
+type Lampo = { x: number; y: number; r: number; vita: number; colore: string };
+type Cielo = {
+  p: Scintilla[];
+  razzi: Razzo[];
+  lampi: Lampo[];
+  attesa: number;
+  tempo: number;
+  finale: boolean;
+};
+
+const COLORI_FUOCHI = ['#ffc93c', '#ff3d5a', '#19e6a0', '#3db8ff', '#ff4fc3', '#b26bff', '#ff8a1f'];
+const ORO = '#ffc457';
+/** Oltre, i telefoni meno recenti vanno a scatti. */
+const MAX_SCINTILLE = 1900;
+const uno = <T,>(v: readonly T[]) => v[Math.floor(Math.random() * v.length)];
+
+/** Una direzione a caso su una sfera, vista di fronte: lo scoppio è pieno, non un cerchio. */
+function direzione(): [number, number] {
+  const z = caso(-1, 1);
+  const a = caso(0, Math.PI * 2);
+  const r = Math.sqrt(1 - z * z);
+  return [Math.cos(a) * r, Math.sin(a) * r];
+}
+
+/** Lo scoppio di un razzo in x, y: `R` è il raggio a cui arriva. */
+function scoppia(s: Cielo, x: number, y: number, R: number) {
+  const colore = uno(COLORI_FUOCHI);
+  const altro = uno(COLORI_FUOCHI.filter((c) => c !== colore));
+  const metti = (dx: number, dy: number, r: number, resto: Partial<Scintilla>) => {
+    if (s.p.length >= MAX_SCINTILLE) return;
+    const freno = resto.freno ?? 2.6;
+    // con il freno dell'aria, la strada che fa è velocità / freno
+    s.p.push({
+      x,
+      y,
+      vx: dx * r * freno,
+      vy: dy * r * freno,
+      freno,
+      peso: 45,
+      eta: 0,
+      dura: caso(1.1, 1.6),
+      colore,
+      spessore: 2.2,
+      ...resto,
+    });
+  };
+  const sfera = (n: number, r: number, resto: () => Partial<Scintilla>) => {
+    for (let k = 0; k < n; k++) {
+      const [dx, dy] = direzione();
+      metti(dx, dy, r * caso(0.92, 1.05), resto());
+    }
+  };
+
+  switch (
+    uno(['peonia', 'peonia', 'crisantemo', 'salice', 'palma', 'anello', 'crepita', 'fiori'])
+  ) {
+    case 'peonia': // la corolla di un colore che vira, e un cuore dell'altro
+      sfera(120, R, () => ({ poi: altro, brilla: true }));
+      sfera(45, R * 0.45, () => ({ colore: altro, dura: caso(0.8, 1.2) }));
+      break;
+    case 'crisantemo': // raggi regolari e lunghi, con la punta che brilla
+      for (let g = 0; g < 3; g++)
+        for (let k = 0; k < 40; k++) {
+          const a = ((k + g / 3) / 40) * Math.PI * 2;
+          metti(Math.cos(a), Math.sin(a), R * (1.1 - g * 0.32), {
+            colore: g === 1 ? '#fff4d0' : colore,
+            brilla: true,
+            dura: caso(1.3, 1.7),
+          });
+        }
+      break;
+    case 'salice': // oro che ricade in lunghe frange
+      sfera(110, R * 0.95, () => ({
+        colore: ORO,
+        poi: '#ff8a1f',
+        freno: 2,
+        peso: 125,
+        dura: caso(1.6, 2.3),
+        spessore: 1.8,
+        brilla: true,
+      }));
+      break;
+    case 'palma': // pochi rami grossi, ognuno fatto di più scintille
+      for (let k = 0; k < 11; k++) {
+        const a = (k / 11) * Math.PI * 2 + caso(-0.12, 0.12);
+        for (let q = 0; q < 9; q++)
+          metti(Math.cos(a + caso(-0.05, 0.05)), Math.sin(a), R * (0.72 + q * 0.055), {
+            colore: q > 6 ? '#ffe9a8' : ORO,
+            peso: 90,
+            spessore: 2,
+            dura: caso(1.2, 1.7),
+          });
+      }
+      sfera(40, R * 0.35, () => ({ dura: 0.9 }));
+      break;
+    case 'anello': {
+      // un anello inclinato, come un pianeta, attorno a una sfera
+      const incl = caso(0.25, 0.6);
+      const gira = caso(-0.7, 0.7);
+      for (let k = 0; k < 70; k++) {
+        const a = (k / 70) * Math.PI * 2;
+        const [u, v] = [Math.cos(a), Math.sin(a) * incl];
+        metti(
+          u * Math.cos(gira) - v * Math.sin(gira),
+          u * Math.sin(gira) + v * Math.cos(gira),
+          R * 1.2,
+          { colore: altro, spessore: 2.6 },
+        );
+      }
+      sfera(80, R * 0.6, () => ({ brilla: true }));
+      break;
+    }
+    case 'crepita': // si apre e finisce in una pioggia di scoppietti bianchi
+      sfera(80, R, () => ({ colore: ORO, dura: caso(0.7, 1.25), fine: 'crepita' }));
+      break;
+    default: // sette stelle che si allargano e sbocciano a loro volta
+      for (let k = 0; k < 7; k++) {
+        const a = (k / 7) * Math.PI * 2 - Math.PI / 2;
+        metti(Math.cos(a), Math.sin(a), R * 1.05, {
+          colore: k % 2 ? altro : colore,
+          spessore: 3.4,
+          dura: 0.6,
+          fine: 'fiore',
+        });
+      }
+      sfera(40, R * 0.4, () => ({ colore: '#fff4d0', dura: 0.8 }));
+  }
+  s.lampi.push({ x, y, r: R * 1.7, vita: 1, colore });
+}
+
+const FUOCHI: Scena<Cielo> = {
+  scia: 5.5,
+  // l'ultimo razzo parte quando «non nasce più niente»: gli serve il tempo di
+  // salire, aprirsi e spegnersi
+  coda: 1.8,
+  inizia: () => ({ p: [], razzi: [], lampi: [], attesa: 0, tempo: 0, finale: false }),
   passo: (ctx, s, dt, L, H, nasce) => {
+    const lancia = (x: number, ritardo = 0) => {
+      // il tempo di salita decide spinta e gravità: arriva in cima quasi fermo
+      const sale = caso(0.6, 0.85);
+      const h = H - caso(H * 0.14, H * 0.46);
+      s.razzi.push({
+        x,
+        y: H + ritardo * H,
+        vx: caso(-25, 25),
+        vy: (-2 * h) / sale,
+        g: (2 * h) / (sale * sale),
+        manca: sale,
+      });
+    };
+    const salva = (n: number) => {
+      for (let k = 0; k < n; k++) lancia(L * (0.14 + (0.72 * (k + caso(0.2, 0.8))) / n), k * 0.03);
+    };
+    if (s.tempo === 0) salva(3);
+    s.tempo += dt;
     s.attesa -= dt;
     if (nasce && s.attesa <= 0) {
-      s.attesa = caso(0.25, 0.55);
-      s.p.push({
-        x: caso(L * 0.15, L * 0.85),
-        y: H,
-        vx: caso(-30, 30),
-        vy: -caso(H * 0.75, H * 1.05),
-        vita: 1,
-        colore: '#fff3c4',
-        razzo: true,
-        scoppio: caso(H * 0.18, H * 0.45),
-      });
+      s.attesa = caso(0.16, 0.34);
+      lancia(caso(L * 0.12, L * 0.88));
     }
-    const nuove: Scintilla[] = [];
+    if (!nasce && !s.finale) {
+      s.finale = true;
+      salva(L > 700 ? 7 : 5);
+    }
+
     ctx.globalCompositeOperation = 'lighter';
-    s.p = s.p.filter((q) => {
-      if (q.razzo) {
-        q.x += q.vx * dt;
-        q.y += q.vy * dt;
-        q.vy += 260 * dt;
-        if (q.y <= (q.scoppio ?? 0) || q.vy >= 0) {
-          const colore = COLORI_FUOCHI[Math.floor(Math.random() * COLORI_FUOCHI.length)];
-          const n = 64;
-          const forza = caso(120, 200);
-          for (let k = 0; k < n; k++) {
-            const a = (k / n) * Math.PI * 2;
-            const f = forza * caso(0.7, 1);
-            nuove.push({
-              x: q.x,
-              y: q.y,
-              vx: Math.cos(a) * f,
-              vy: Math.sin(a) * f,
-              vita: 1,
-              colore,
-            });
-          }
-          return false;
-        }
-        ctx.fillStyle = q.colore;
-        ctx.beginPath();
-        ctx.arc(q.x, q.y, 2.2, 0, Math.PI * 2);
-        ctx.fill();
-        return true;
-      }
-      q.vx *= 0.985;
-      q.vy = q.vy * 0.985 + 90 * dt;
-      q.x += q.vx * dt;
-      q.y += q.vy * dt;
-      q.vita -= dt * 0.75;
-      if (q.vita <= 0) return false;
-      ctx.globalAlpha = Math.max(0, q.vita);
-      ctx.strokeStyle = q.colore;
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.moveTo(q.x, q.y);
-      ctx.lineTo(q.x - q.vx * 0.06, q.y - q.vy * 0.06);
-      ctx.stroke();
+    ctx.lineCap = 'round';
+
+    // il lampo dello scoppio: un alone che si spegne in un attimo
+    s.lampi = s.lampi.filter((l) => {
+      l.vita -= dt * 5;
+      if (l.vita <= 0) return false;
+      const alone = ctx.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r);
+      alone.addColorStop(0, '#ffffff');
+      alone.addColorStop(0.12, l.colore);
+      alone.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.globalAlpha = l.vita * 0.13;
+      ctx.fillStyle = alone;
+      ctx.fillRect(l.x - l.r, l.y - l.r, l.r * 2, l.r * 2);
       return true;
     });
-    s.p.push(...nuove);
+
+    s.razzi = s.razzi.filter((q) => {
+      const [px, py] = [q.x, q.y];
+      q.x += q.vx * dt;
+      q.y += q.vy * dt;
+      q.vy += q.g * dt;
+      q.manca -= dt;
+      ctx.globalAlpha = 0.95;
+      ctx.strokeStyle = '#ffe2a0';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(q.x, q.y);
+      ctx.stroke();
+      if (q.manca > 0) return true;
+      scoppia(s, q.x, q.y, Math.min(L * 0.42, H * 0.3) * caso(0.75, 1.1));
+      return false;
+    });
+
+    // quello che nasce qui dentro si aggiunge dopo, a giro finito
+    const vive = s.p;
+    s.p = [];
+    const nate: Scintilla[] = [];
+    for (const q of vive) {
+      q.eta += dt;
+      if (q.eta >= q.dura) {
+        const n = q.fine === 'fiore' ? 26 : q.fine === 'crepita' ? 7 : 0;
+        for (let k = 0; k < n && vive.length + nate.length < MAX_SCINTILLE; k++) {
+          const [dx, dy] = direzione();
+          const v = q.fine === 'fiore' ? Math.min(L, H) * 0.33 : caso(50, 190);
+          nate.push({
+            x: q.x,
+            y: q.y,
+            vx: dx * v,
+            vy: dy * v,
+            freno: 3,
+            peso: 40,
+            eta: 0,
+            dura: q.fine === 'fiore' ? caso(0.7, 1) : caso(0.12, 0.3),
+            colore: q.fine === 'fiore' ? q.colore : '#fff0b8',
+            spessore: q.fine === 'fiore' ? 1.9 : 1.1,
+            brilla: q.fine === 'fiore',
+          });
+        }
+        continue;
+      }
+      const [px, py] = [q.x, q.y];
+      const f = Math.exp(-q.freno * dt);
+      q.vx *= f;
+      q.vy = q.vy * f + q.peso * dt;
+      q.x += q.vx * dt;
+      q.y += q.vy * dt;
+      s.p.push(q);
+
+      const resta = 1 - q.eta / q.dura;
+      // a intermittenza quando sta per spegnersi
+      if (q.brilla && resta < 0.45 && Math.random() < 0.45) continue;
+      const luce = Math.min(1, resta * 1.8);
+      ctx.strokeStyle = q.poi && resta < 0.55 ? q.poi : q.colore;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(q.x, q.y);
+      // appena nata è incandescente: un alone largo sotto il tratto vivo
+      if (resta > 0.7) {
+        ctx.globalAlpha = 0.22;
+        ctx.lineWidth = q.spessore * 3.2;
+        ctx.stroke();
+      }
+      ctx.globalAlpha = luce;
+      ctx.lineWidth = q.spessore;
+      ctx.stroke();
+    }
+    s.p.push(...nate);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
   },
