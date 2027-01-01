@@ -44,8 +44,7 @@ export function MetodiPersonali({ metodi, userId }: { metodi: Metodo[]; userId?:
         </BottoneModale>
       </div>
       <p className="text-sm text-muted">
-        Come vuoi essere pagato quando la squadra ti deve dei soldi: un rimborso, una spesa che hai
-        anticipato. Chi registra l’uscita in cassa li vede, con i link per pagarti.
+        Chi registra l’uscita in cassa li vede, con i link per pagarti.
       </p>
       <p className="text-xs text-muted">
         Dal telefono Android, con l’app installata: nell’app di PayPal, Satispay o della banca premi

@@ -172,7 +172,7 @@ export function RegistroCassa({
                       metodi={metodi}
                     />
                   )
-                ) : modificabile && v.movimento && (
+                ) : modificabile && v.movimento && !v.movimento.riflessoDiId && (
                   // sul telefono la matita sta accanto al cestino, solo icona
                   <span className="flex items-center gap-1.5">
                     <ModificaMovimento
@@ -197,7 +197,7 @@ export function RegistroCassa({
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Badge tono={v.movimento ? 'neutro' : 'info'}>
-                  {v.movimento ? 'a mano' : 'attività'}
+                  {v.movimento?.riflessoDiId ? 'da un’altra cassa' : v.movimento ? 'a mano' : 'attività'}
                 </Badge>
                 <span
                   className={`num text-sm font-semibold ${v.entrata ? 'text-nvg' : 'text-danger'}`}
@@ -258,7 +258,7 @@ export function RegistroCassa({
                     </td>
                     <td>
                       <Badge tono={v.movimento ? 'neutro' : 'info'}>
-                        {v.movimento ? 'a mano' : 'attività'}
+                        {v.movimento?.riflessoDiId ? 'da un’altra cassa' : v.movimento ? 'a mano' : 'attività'}
                       </Badge>
                     </td>
                     <td className="text-muted">{v.categoria ?? '—'}</td>
@@ -280,7 +280,7 @@ export function RegistroCassa({
                             descrizione={v.descrizione}
                             metodi={metodi}
                           />
-                        ) : v.movimento && modificabile ? (
+                        ) : v.movimento && modificabile && !v.movimento.riflessoDiId ? (
                           <div className="flex items-center gap-2">
                             <ModificaMovimento
                               movimento={v.movimento}
@@ -292,7 +292,7 @@ export function RegistroCassa({
                           </div>
                         ) : (
                           <span className="text-[11px] text-muted">
-                            {v.movimento ? '—' : 'dal pagamento'}
+                            {v.movimento?.riflessoDiId ? 'dall’altra cassa' : v.movimento ? '—' : 'dal pagamento'}
                           </span>
                         )}
                       </td>

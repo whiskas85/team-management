@@ -1,5 +1,6 @@
 'use server';
 
+import { cassaIncassiDi, SELEZIONE_INCASSI } from '@/lib/casse';
 import { leggiMetodo } from '@/lib/metodi-tipi';
 import { puo } from '@/lib/permessi';
 import { revalidatePath } from 'next/cache';
@@ -43,6 +44,32 @@ export async function salvaMetodoPersonale(_prev: StatoForm, fd: FormData): Prom
     aggiorna();
     return { ok: 'Metodo aggiornato.' };
   }
+  // riceve in una sua cassa: il metodo nuovo va lì, l'elenco è uno solo
+  // (ci si arriva da «Condividi» del telefono)
+  const chi =
+    userId === me.id
+      ? await prisma.user.findUnique({ where: { id: me.id }, select: SELEZIONE_INCASSI })
+      : null;
+  const cassa = chi && cassaIncassiDi(chi);
+  if (cassa) {
+    const fondo = await prisma.metodoPagamento.aggregate({
+      where: { cassaId: cassa.id },
+      _max: { ordine: true },
+    });
+    await prisma.metodoPagamento.create({
+      data: {
+        cassaId: cassa.id,
+        nome,
+        ...dati,
+        selfService: true,
+        ordine: (fondo._max.ordine ?? -1) + 1,
+      },
+    });
+    revalidatePath('/cassa');
+    aggiorna();
+    return { ok: 'Metodo aggiunto alla cassa in cui ricevi.' };
+  }
+
   const ultimo = await prisma.metodoPersonale.aggregate({
     where: { userId },
     _max: { ordine: true },

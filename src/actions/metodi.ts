@@ -40,6 +40,7 @@ function aggiorna() {
   revalidatePath('/dashboard');
   revalidatePath('/admin/pagamenti');
   revalidatePath('/pagamenti');
+  revalidatePath('/profilo');
 }
 
 /**

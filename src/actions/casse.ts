@@ -6,6 +6,7 @@ import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { str, type StatoForm } from '@/lib/form';
 import { vedeAttivitaSquadra } from '@/lib/domain';
+import { puoGestireCassa } from '@/lib/casse';
 
 function aggiorna() {
   revalidatePath('/admin/casse');
@@ -13,6 +14,7 @@ function aggiorna() {
   revalidatePath('/cassa');
   revalidatePath('/pagamenti');
   revalidatePath('/profilo');
+  revalidatePath('/admin/cassa');
 }
 
 /** Configura questa cassa: chi le configura tutte, o chi se l'è creata. */
@@ -41,11 +43,71 @@ export async function creaCassaPersonale(_prev: StatoForm, fd: FormData): Promis
   if (await prisma.cassa.count({ where: { nome } })) {
     return { errore: `Esiste già una cassa chiamata «${nome}»: scegli un altro nome.` };
   }
-  await prisma.cassa.create({
+  const nuova = await prisma.cassa.create({
     data: { nome, titolareId: me.id, gestori: { connect: { id: me.id } } },
   });
+  await portaMetodi(me.id, nuova.id);
+  // chi non aveva ancora scelto riceve qui: se l'è creata per i suoi soldi
+  const scelta = await prisma.user.updateMany({
+    where: { id: me.id, cassaIncassiId: null },
+    data: { cassaIncassiId: nuova.id },
+  });
   aggiorna();
-  return { ok: 'Cassa creata: aprila e aggiungi come ti si paga.' };
+  return {
+    ok: scelta.count
+      ? 'Cassa creata: da adesso ricevi qui anche i soldi che la squadra ti deve.'
+      : 'Cassa creata.',
+  };
+}
+
+/** I metodi della persona in una cassa che non ne ha: non si riscrivono due volte. */
+async function portaMetodi(userId: string, cassaId: string) {
+  if (await prisma.metodoPagamento.count({ where: { cassaId } })) return 0;
+  const miei = await prisma.metodoPersonale.findMany({
+    where: { userId },
+    orderBy: [{ ordine: 'asc' }, { createdAt: 'asc' }],
+  });
+  await prisma.metodoPagamento.createMany({
+    data: miei.map((m, ordine) => ({
+      cassaId,
+      ordine,
+      nome: m.nome,
+      tipo: m.tipo,
+      intestatario: m.intestatario,
+      iban: m.iban,
+      link: m.link,
+      istruzioni: m.istruzioni,
+      selfService: true,
+    })),
+  });
+  return miei.length;
+}
+
+/**
+ * Dove ricevo i soldi che la squadra mi deve: in una cassa che gestisco, o
+ * direttamente a me (vuota).
+ */
+export async function scegliCassaIncassi(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
+  const me = await requireUser();
+  const cassaId = str(fd, 'cassaId') || null;
+  if (!cassaId) {
+    await prisma.user.update({ where: { id: me.id }, data: { cassaIncassiId: null } });
+    aggiorna();
+    return { ok: 'I soldi arrivano direttamente a te, con i tuoi metodi.' };
+  }
+  const cassa = await prisma.cassa.findUnique({ where: { id: cassaId } });
+  if (!cassa || !(await puoGestireCassa(me, cassaId))) {
+    return { errore: 'Puoi scegliere solo una cassa che gestisci.' };
+  }
+  if (!cassa.attiva) return { errore: 'Questa cassa è spenta: riaccendila, prima.' };
+  const portati = await portaMetodi(me.id, cassaId);
+  await prisma.user.update({ where: { id: me.id }, data: { cassaIncassiId: cassaId } });
+  aggiorna();
+  return {
+    ok: portati
+      ? `Ricevi in «${cassa.nome}»: ci ho portato i tuoi metodi.`
+      : `Ricevi in «${cassa.nome}», con i suoi metodi.`,
+  };
 }
 
 /**

@@ -218,6 +218,11 @@ model User {
   modo                 String?
   /// Come essere pagati: IBAN, PayPal, Satispay… Senza cassa: sono della persona.
   metodiPersonali      MetodoPersonale[]
+  /// La cassa, fra quelle che gestisce, in cui riceve i soldi che la squadra
+  /// gli deve: valgono i metodi di quella cassa al posto dei suoi, e l'uscita
+  /// registrata per lui ci entra da sola. Vuota: arrivano a lui.
+  cassaIncassiId       String?
+  cassaIncassi         Cassa?            @relation("CassaIncassi", fields: [cassaIncassiId], references: [id], onDelete: SetNull)
   movimentiRicevuti    MovimentoCassa[]  @relation("BeneficiarioMovimento")
   ruoli                Ruolo[]        @relation("RuoliPersona")
   modificheRuoli       ModificaRuolo[] @relation("ModificheRuoli")
@@ -1828,6 +1833,8 @@ model Cassa {
   /// configurata dalla segreteria.
   titolareId    String?           @unique
   titolare      User?             @relation("TitolareCassa", fields: [titolareId], references: [id], onDelete: SetNull)
+  /// Chi ha scelto di ricevere qui i soldi che la squadra gli deve.
+  incassiDi     User[]            @relation("CassaIncassi")
   metodi        MetodoPagamento[]
   payments      Payment[]
   quoteAttivita QuotaCassa[]
@@ -2011,6 +2018,12 @@ model MovimentoCassa {
   /// Le altre casse hanno i loro movimenti a mano, che vede solo chi le gestisce.
   cassaId  String?
   cassa    Cassa?   @relation(fields: [cassaId], references: [id], onDelete: Restrict)
+
+  /// L'entrata nata da un'uscita di un'altra cassa: i soldi sono gli stessi, e
+  /// segue lei. Si corregge e si elimina da là.
+  riflessoDiId String?         @unique
+  riflessoDi   MovimentoCassa? @relation("Riflesso", fields: [riflessoDiId], references: [id], onDelete: Cascade)
+  riflesso     MovimentoCassa? @relation("Riflesso")
 
   @@index([data])
   @@index([cassaId])

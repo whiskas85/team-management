@@ -1,5 +1,7 @@
 import { puo } from './permessi';
+import type { Prisma } from '@prisma/client';
 import { prisma } from './db';
+import { CAMPI_METODO } from './metodi-tipi';
 
 /**
  * Le casse: quella del club e le altre.
@@ -67,3 +69,45 @@ export async function quoteTutteSaldate(eventId: string, userId: string): Promis
 /** Il nome della cassa di partenza, quella del club. */
 export const CASSA_CLUB = 'Cassa del club';
 
+
+// ------------------------------------------------------ dove una persona riceve
+
+/** Quello che serve per sapere come pagare una persona (`comePagare`). */
+export const SELEZIONE_INCASSI = {
+  id: true,
+  metodiPersonali: {
+    orderBy: [{ ordine: 'asc' }, { createdAt: 'asc' }],
+    select: CAMPI_METODO,
+  },
+  cassaIncassi: {
+    select: {
+      id: true,
+      attiva: true,
+      gestori: { select: { id: true } },
+      metodi: {
+        // un account business collegato paga solo le quote: qui servono un
+        // link o un IBAN
+        where: { attivo: true, business: false },
+        orderBy: [{ ordine: 'asc' }, { nome: 'asc' }],
+        select: CAMPI_METODO,
+      },
+    },
+  },
+} satisfies Prisma.UserSelect;
+
+type ConIncassi = Prisma.UserGetPayload<{ select: typeof SELEZIONE_INCASSI }>;
+
+/**
+ * La cassa in cui riceve, se vale ancora: accesa, e ancora sua da gestire. Chi
+ * non la tiene più non ci deve trovare dentro i propri soldi.
+ */
+export const cassaIncassiDi = (u: Pick<ConIncassi, 'id' | 'cassaIncassi'>) =>
+  u.cassaIncassi?.attiva && u.cassaIncassi.gestori.some((g) => g.id === u.id)
+    ? u.cassaIncassi
+    : null;
+
+/** I metodi con cui pagarla: quelli della sua cassa, o i suoi. */
+export function comePagare(u: ConIncassi) {
+  const dellaCassa = cassaIncassiDi(u)?.metodi ?? [];
+  return dellaCassa.length > 0 ? dellaCassa : u.metodiPersonali;
+}

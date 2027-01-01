@@ -31,8 +31,7 @@ import { CampoTelefono } from '@/components/CampoTelefono';
 import { SceltaAspetto } from '@/components/SceltaAspetto';
 import { puo } from '@/lib/permessi';
 import { CAMPI_METODO } from '@/lib/metodi-tipi';
-import { MetodiPersonali } from '@/components/MetodiPersonali';
-import { CassaPersonale } from '@/components/CassaPersonale';
+import { MieCasse } from '@/components/MieCasse';
 import { temaSquadra } from '@/lib/tema-server';
 import { eTemaPersonale } from '@/lib/tema';
 import { emailVerificata } from '@/lib/verifica-email';
@@ -59,16 +58,26 @@ export default async function ProfiloPage({
   // entrato con un codice di recupero: la sezione si apre e lo dice
   const conRecupero = (await searchParams).mfa === 'recupero';
 
-  // la cassa che si è creato da qui: c'è anche se poi il permesso è stato tolto
-  const cassaMia = await prisma.cassa.findUnique({
-    where: { titolareId: me.id },
-    select: {
-      id: true,
-      nome: true,
-      attiva: true,
-      _count: { select: { gestori: { where: { id: me.id } } } },
-    },
-  });
+  // le casse che gestisce, e quella che si è creato da qui: c'è anche se poi
+  // qualcuno gliene ha tolto la gestione
+  const casse = (
+    await prisma.cassa.findMany({
+      where: { OR: [{ gestori: { some: { id: me.id } } }, { titolareId: me.id }] },
+      orderBy: [{ attiva: 'desc' }, { nome: 'asc' }],
+      select: {
+        id: true,
+        nome: true,
+        attiva: true,
+        titolareId: true,
+        gestori: { where: { id: me.id }, select: { id: true } },
+        metodi: { orderBy: [{ ordine: 'asc' }, { nome: 'asc' }] },
+      },
+    })
+  ).map(({ titolareId, gestori, ...c }) => ({
+    ...c,
+    mia: titolareId === me.id,
+    gestita: gestori.length > 0,
+  }));
 
   const utente = await prisma.user.findUniqueOrThrow({
     where: { id: me.id },
@@ -103,6 +112,10 @@ export default async function ProfiloPage({
       },
     },
   });
+
+  // la cassa in cui riceve, se la gestisce ancora ed è accesa (lib/casse)
+  const incassi =
+    casse.find((c) => c.id === utente.cassaIncassiId && c.gestita && c.attiva) ?? null;
 
   const tesserato = vedeAreaTesseramento(utente.stato);
   const daCompilare = utente.memberships.find((m) => m.status === 'INVITATA');
@@ -577,25 +590,25 @@ export default async function ProfiloPage({
           </FormAzione>
         </Fisarmonica>
 
-        {/* ------------------------------------------- come essere pagato */}
-        {vedeAttivitaSquadra(utente.stato) && (
-          <Fisarmonica titolo="Come essere pagato">
-            <MetodiPersonali
-              metodi={await prisma.metodoPersonale.findMany({
+        {/* ------------------------------ le sue casse, e dove riceve */}
+        {(casse.length > 0 || vedeAttivitaSquadra(utente.stato)) && (
+          <Fisarmonica titolo="Le mie casse e come essere pagato">
+            <MieCasse
+              casse={casse}
+              proposta={
+                puo(me, 'casse.propria') &&
+                vedeAttivitaSquadra(utente.stato) &&
+                !casse.some((c) => c.mia)
+                  ? `Cassa di ${utente.callsign ?? `${utente.nome} ${utente.cognome}`}`
+                  : null
+              }
+              incassi={incassi}
+              metodiCassa={incassi?.metodi ?? []}
+              metodiPersonali={await prisma.metodoPersonale.findMany({
                 where: { userId: utente.id },
                 orderBy: [{ ordine: 'asc' }, { createdAt: 'asc' }],
                 select: CAMPI_METODO,
               })}
-            />
-          </Fisarmonica>
-        )}
-
-        {/* ------------------------------------------------ la mia cassa */}
-        {(cassaMia || (puo(me, 'casse.propria') && vedeAttivitaSquadra(utente.stato))) && (
-          <Fisarmonica titolo="La mia cassa">
-            <CassaPersonale
-              cassa={cassaMia && { ...cassaMia, gestita: cassaMia._count.gestori > 0 }}
-              proposta={`Cassa di ${utente.callsign ?? `${utente.nome} ${utente.cognome}`}`}
             />
           </Fisarmonica>
         )}

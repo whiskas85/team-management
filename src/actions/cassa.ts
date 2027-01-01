@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { vedeAttivitaSquadra } from '@/lib/domain';
-import { puoGestireCassa } from '@/lib/casse';
+import { CASSA_CLUB, cassaIncassiDi, puoGestireCassa, SELEZIONE_INCASSI } from '@/lib/casse';
 import { bool, data, enumVal, intOpt, num, str, strOpt, type StatoForm } from '@/lib/form';
 import { eliminaAllegato, salvaAllegato } from '@/lib/storage';
 
@@ -16,6 +16,64 @@ function aggiorna() {
   revalidatePath('/cassa');
   revalidatePath('/admin/statistiche');
   revalidatePath('/admin/magazzino');
+}
+
+const RIFLESSO =
+  'Questa entrata viene da un’uscita di un’altra cassa: si corregge e si elimina da là.';
+
+/**
+ * I soldi pagati a una persona che ha scelto di riceverli in una sua cassa:
+ * l'uscita di qui è l'entrata di là. È una riga che segue l'uscita — stesso
+ * importo, stessa data — e sparisce con lei.
+ *
+ * La cassa si decide quando si registra l'uscita: se la persona poi ne sceglie
+ * un'altra, quello che è già entrato resta dov'è. Torna se c'è un'entrata.
+ */
+async function allineaRiflesso(
+  uscita: {
+    id: string;
+    tipo: string;
+    descrizione: string;
+    importo: number;
+    data: Date;
+    categoria: string | null;
+    beneficiarioId: string | null;
+  },
+  cassaId: string | null,
+  primaA: string | null,
+  chiRegistra: string,
+): Promise<boolean> {
+  const { id, descrizione, importo, data: quando, categoria } = uscita;
+  const a = uscita.tipo === 'USCITA' ? uscita.beneficiarioId : null;
+  const valori = { descrizione, importo, data: quando, categoria };
+  if (a && a === primaA) {
+    const fatto = await prisma.movimentoCassa.updateMany({
+      where: { riflessoDiId: id },
+      data: valori,
+    });
+    return fatto.count > 0;
+  }
+  await prisma.movimentoCassa.deleteMany({ where: { riflessoDiId: id } });
+  if (!a) return false;
+
+  const [chi, da] = await Promise.all([
+    prisma.user.findUnique({ where: { id: a }, select: SELEZIONE_INCASSI }),
+    cassaId ? prisma.cassa.findUnique({ where: { id: cassaId }, select: { nome: true } }) : null,
+  ]);
+  const dove = chi && cassaIncassiDi(chi);
+  // pagato dalla sua stessa cassa: i soldi ne escono e basta
+  if (!dove || dove.id === cassaId) return false;
+  await prisma.movimentoCassa.create({
+    data: {
+      ...valori,
+      tipo: 'ENTRATA',
+      cassaId: dove.id,
+      note: `Da: ${da?.nome ?? CASSA_CLUB}`,
+      riflessoDiId: id,
+      registratoById: chiRegistra,
+    },
+  });
+  return true;
 }
 
 /**
@@ -74,7 +132,7 @@ export async function salvaMovimento(_prev: StatoForm, fd: FormData): Promise<St
   const prima = id
     ? await prisma.movimentoCassa.findUnique({
         where: { id },
-        select: { cassaId: true, allegatoPath: true },
+        select: { cassaId: true, allegatoPath: true, beneficiarioId: true, riflessoDiId: true },
       })
     : null;
   if (id && !prima) return { errore: 'Movimento non trovato.' };
@@ -82,6 +140,7 @@ export async function salvaMovimento(_prev: StatoForm, fd: FormData): Promise<St
   if (!(await puoGestireCassa(me, cassaId))) {
     return { errore: 'Muove questa cassa solo chi la gestisce.' };
   }
+  if (prima?.riflessoDiId) return { errore: RIFLESSO };
   // la cassa del club: modificare lo fa l'admin, come eliminare
   if (id && !cassaId && !puo(me, 'cassa.club')) {
     return { errore: 'Solo l’admin corregge un movimento della cassa del club.' };
@@ -148,6 +207,7 @@ export async function salvaMovimento(_prev: StatoForm, fd: FormData): Promise<St
 
   if (id) {
     await prisma.movimentoCassa.update({ where: { id }, data: { ...valori, ...(allegato ?? {}) } });
+    await allineaRiflesso({ id, ...valori }, cassaId, prima?.beneficiarioId ?? null, me.id);
     // il magazzino è del club: le spese delle altre casse non ci entrano
     if (!cassaId) await allineaMagazzino(id, valori.tipo, importo, fd);
     aggiorna();
@@ -159,6 +219,8 @@ export async function salvaMovimento(_prev: StatoForm, fd: FormData): Promise<St
   });
   if (!cassaId) await allineaMagazzino(movimento.id, valori.tipo, importo, fd);
 
+  const entrata = await allineaRiflesso({ id: movimento.id, ...valori }, cassaId, null, me.id);
+
   const pezzi = intOpt(fd, 'quantita');
   const inMagazzino =
     !cassaId && valori.tipo === 'USCITA' && strOpt(fd, 'articoloId') && pezzi && pezzi > 0;
@@ -169,20 +231,24 @@ export async function salvaMovimento(_prev: StatoForm, fd: FormData): Promise<St
       ? `Uscita registrata, e ${pezzi} pezzi sono entrati in magazzino.`
       : valori.tipo === 'ENTRATA'
         ? 'Entrata registrata.'
-        : 'Uscita registrata.',
+        : entrata
+          ? 'Uscita registrata, ed entrata nella cassa di chi li riceve.'
+          : 'Uscita registrata.',
   };
 }
 
 export async function eliminaMovimento(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
   const id = str(fd, 'id');
-  const quale = await prisma.movimentoCassa.findUnique({ where: { id }, select: { cassaId: true } });
+  const quale = await prisma.movimentoCassa.findUnique({ where: { id }, select: { cassaId: true, riflessoDiId: true } });
   if (!quale) return { errore: 'Movimento non trovato.' };
   // del club: solo l'admin; di un'altra cassa: chi la gestisce
   const permesso = quale.cassaId
     ? await puoGestireCassa(me, quale.cassaId)
     : puo(me, 'cassa.club');
   if (!permesso) return { errore: 'Non puoi eliminare un movimento di questa cassa.' };
+
+  if (quale.riflessoDiId) return { errore: RIFLESSO };
 
   const movimento = await prisma.movimentoCassa.delete({ where: { id } });
   if (movimento.allegatoPath) await eliminaAllegato(movimento.allegatoPath).catch(() => null);

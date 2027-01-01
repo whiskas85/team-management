@@ -1,6 +1,7 @@
 import { prisma } from './db';
 import { fmtEuro, umanizza } from './format';
-import { CAMPI_METODO, type DatiMetodo } from './metodi-tipi';
+import { comePagare, SELEZIONE_INCASSI } from './casse';
+import { type DatiMetodo } from './metodi-tipi';
 import { conTariffa, type Tariffa } from './trattenuta';
 import { vedeAttivitaSquadra } from './domain';
 
@@ -35,6 +36,8 @@ export type Movimento = {
   /** Scontrino, fattura o ricevuta: foto o PDF. */
   allegatoPath?: string | null;
   allegatoNome?: string | null;
+  /** Nato da un'uscita di un'altra cassa: si corregge da là. */
+  riflessoDiId?: string | null;
 };
 
 export type Metodo = { id: string; nome: string; tariffa: Tariffa | null };
@@ -120,14 +123,7 @@ export async function leggiRegistro(cassaId: string | null) {
         // in silenzio la merce entrata con quella spesa
         carico: { select: { articoloId: true, quantita: true } },
         beneficiario: {
-          select: {
-            nome: true,
-            cognome: true,
-            metodiPersonali: {
-              orderBy: [{ ordine: 'asc' }, { createdAt: 'asc' }],
-              select: CAMPI_METODO,
-            },
-          },
+          select: { nome: true, cognome: true, ...SELEZIONE_INCASSI },
         },
       },
     }),
@@ -252,7 +248,14 @@ export async function leggiRegistro(cassaId: string | null) {
     metodo: m.metodo?.nome ?? null,
     registratoDa: m.registratoBy ? `${m.registratoBy.nome} ${m.registratoBy.cognome}` : null,
     link: null,
-    movimento: m,
+    movimento: {
+      ...m,
+      beneficiario: m.beneficiario && {
+        nome: m.beneficiario.nome,
+        cognome: m.beneficiario.cognome,
+        metodiPersonali: comePagare(m.beneficiario),
+      },
+    },
   }));
 
   const daAttivita: Voce[] = pagamenti
@@ -358,20 +361,16 @@ export async function operatoriPerUscite(): Promise<Operatore[]> {
     await prisma.user.findMany({
       orderBy: [{ cognome: 'asc' }, { nome: 'asc' }],
       select: {
-        id: true,
         nome: true,
         cognome: true,
         callsign: true,
         stato: true,
-        metodiPersonali: {
-          orderBy: [{ ordine: 'asc' }, { createdAt: 'asc' }],
-          select: CAMPI_METODO,
-        },
+        ...SELEZIONE_INCASSI,
       },
     })
   )
     .filter((u) => vedeAttivitaSquadra(u.stato))
-    .map((u) => ({ id: u.id, nome: nome(u), metodi: u.metodiPersonali }));
+    .map((u) => ({ id: u.id, nome: nome(u), metodi: comePagare(u) }));
 }
 
 /** Il magazzino del club: una spesa della sua cassa può essere un acquisto. */

@@ -5,6 +5,18 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.141.0 — 1 gennaio 2027
+
+### Cambiato
+
+- **Le casse e «come essere pagato» sono una cosa sola.** Nel profilo si vedono
+  tutte le casse che si gestiscono, anche quelle affidate dalla segreteria, e si
+  sceglie dove ricevere i soldi che la squadra deve: direttamente o in una cassa.
+- Scelta una cassa, i metodi sono i suoi: un elenco solo. Se non ne ha, ci vanno
+  quelli della persona.
+- Quando un'altra cassa registra un'uscita per quella persona, l'entrata si scrive
+  da sola nella sua, e segue l'uscita se viene corretta o eliminata.
+
 ## 3.140.1 — 1 gennaio 2027
 
 ### Corretto
