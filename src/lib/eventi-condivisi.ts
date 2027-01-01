@@ -1,3 +1,4 @@
+import { CAMPI_METODO, comeTesto } from './metodi-tipi';
 import { revalidatePath } from 'next/cache';
 import type { CollegamentoSquadra, Prisma } from '@prisma/client';
 import { prisma } from './db';
@@ -74,13 +75,14 @@ export async function eventoDaCondividere(eventId: string): Promise<EventoCondiv
   if (!e) return null;
   // i metodi di pagamento del club: sono quelli con cui ci pagano gli ospiti
   const metodi = e.costoOspiti
-    ? await prisma.metodoPagamento.findMany({
+    ? (await prisma.metodoPagamento.findMany({
         // quelli della cassa in cui vanno i soldi degli ospiti
         // quelli abilitati per le squadre esterne: gli altri sono per i nostri
         where: { attivo: true, esterni: true, cassaId: e.cassaOspitiId ?? null },
         orderBy: { ordine: 'asc' },
-        select: { nome: true, descrizione: true, istruzioni: true },
-      })
+        select: { ...CAMPI_METODO, descrizione: true },
+        // l'altra squadra legge solo il testo: intestatario, IBAN e link ci vanno dentro
+      })).map((m) => ({ nome: m.nome, descrizione: m.descrizione, istruzioni: comeTesto(m) }))
     : [];
   const iso = (d: Date | null) => (d ? d.toISOString() : null);
   return {

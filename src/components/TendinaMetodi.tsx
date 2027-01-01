@@ -1,12 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { primoIban, primoLink } from '@/lib/link';
+import { daMostrare, type DatiMetodo } from '@/lib/metodi-tipi';
 import { MetodiPagamento } from './MetodiPagamento';
 import { Icona } from './Icona';
 import { TendinaCerca } from './TendinaCerca';
 
-export type MetodoPersona = { id: string; nome: string; istruzioni: string | null };
+export type MetodoPersona = DatiMetodo & { id: string; nome: string };
 
 /**
  * I metodi per pagare una persona, in una tendina che si apre e si chiude:
@@ -46,13 +46,7 @@ export function TendinaMetodi({
       </summary>
       <div className="px-3 pb-3 text-ink">
         <MetodiPagamento
-          metodi={metodi.map((m) => ({
-            id: m.id,
-            nome: m.nome,
-            istruzioni: m.istruzioni,
-            link: primoLink(m.istruzioni),
-            iban: primoIban(m.istruzioni),
-          }))}
+          metodi={metodi.map(daMostrare)}
         />
       </div>
     </details>

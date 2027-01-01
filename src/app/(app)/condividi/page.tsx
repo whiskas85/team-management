@@ -1,9 +1,11 @@
+import type { TipoMetodo } from '@prisma/client';
 import Link from 'next/link';
 import { requireUser } from '@/lib/auth';
 import { vedeAttivitaSquadra } from '@/lib/domain';
 import { primoIban, primoLink } from '@/lib/link';
 import { salvaMetodoPersonale } from '@/actions/metodi-personali';
-import { Campo, Intestazione } from '@/components/ui';
+import { CampiTipoMetodo } from '@/components/CampiTipoMetodo';
+import { Intestazione } from '@/components/ui';
 import { FormAzione } from '@/components/Form';
 import { Invia } from '@/components/Bottone';
 
@@ -21,6 +23,14 @@ function nomeDa(link: string | null, iban: string | null): string {
   }
   if (iban) return 'Bonifico';
   return '';
+}
+
+/** E il tipo, che decide i campi. */
+function tipoDa(link: string | null, iban: string | null): TipoMetodo {
+  const nome = nomeDa(link, iban);
+  if (nome === 'PayPal') return 'PAYPAL';
+  if (nome === 'Satispay') return 'SATISPAY';
+  return nome === 'Bonifico' ? 'BONIFICO' : 'ALTRO';
 }
 
 /**
@@ -71,33 +81,17 @@ export default async function CondividiPage({
           </p>
         ) : (
           <FormAzione azione={salvaMetodoPersonale} className="space-y-4">
-            <Campo label="Nome *" span>
-              <input
-                name="nome"
-                required
-                maxLength={40}
-                defaultValue={nomeDa(link, iban)}
-                className="input"
-                placeholder="Bonifico, PayPal, Satispay…"
-              />
-            </Campo>
-            <Campo label="Come pagarti *" span>
-              <textarea
-                name="istruzioni"
-                required
-                rows={4}
-                maxLength={500}
-                defaultValue={testo || tutto}
-                className="input"
-              />
-              <span className="mt-1 block text-[11px] text-muted">
-                {link
-                  ? 'Il link diventa il pulsante «Paga» per chi ti paga dalla cassa.'
-                  : iban
-                    ? 'L’IBAN diventa il pulsante «Copia IBAN».'
-                    : 'Non ho trovato un link o un IBAN: controlla il testo.'}
-              </span>
-            </Campo>
+            <CampiTipoMetodo
+              metodo={{
+                nome: nomeDa(link, iban),
+                tipo: tipoDa(link, iban),
+                intestatario: null,
+                iban,
+                link,
+                // trovato il link o l'IBAN, il resto è la frase dell'app
+                istruzioni: link || iban ? null : testo || tutto,
+              }}
+            />
             <Invia icona="salva">Aggiungi ai miei metodi</Invia>
           </FormAzione>
         )}

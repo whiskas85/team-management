@@ -1,3 +1,7 @@
+import { PiedeFinestra } from '@/components/PiedeFinestra';
+import type { TipoMetodo } from '@prisma/client';
+import { cosaManca, ibanLeggibile } from '@/lib/metodi-tipi';
+import { CampiTipoMetodo } from '@/components/CampiTipoMetodo';
 import { Badge, Campo } from '@/components/ui';
 import { AllegatoObbligatorioCampi } from '@/components/AllegatoObbligatorioCampi';
 import { TariffaMetodo } from '@/components/TariffaMetodo';
@@ -13,6 +17,10 @@ export type MetodoCassa = {
   id: string;
   nome: string;
   descrizione: string | null;
+  tipo: TipoMetodo;
+  intestatario: string | null;
+  iban: string | null;
+  link: string | null;
   istruzioni: string | null;
   selfService: boolean;
   esterni: boolean;
@@ -70,7 +78,9 @@ export function MetodiCassa({
       <FormAzione azione={salvaMetodo}>
         {cassa.id && <input type="hidden" name="cassaId" value={cassa.id} />}
         <CampiMetodo />
-        <Invia icona="salva">Aggiungi</Invia>
+        <PiedeFinestra>
+          <Invia icona="salva">Aggiungi</Invia>
+        </PiedeFinestra>
       </FormAzione>
     </BottoneModale>
   );
@@ -93,6 +103,9 @@ export function MetodiCassa({
               sottotitolo={
                 <>
                   {m.descrizione && <span className="block">{m.descrizione}</span>}
+                  {m.intestatario && <span className="block">Intestato a {m.intestatario}</span>}
+                  {m.iban && <span className="num block">{ibanLeggibile(m.iban)}</span>}
+                  {m.link && <span className="block [overflow-wrap:anywhere]">{m.link}</span>}
                   {m.istruzioni && (
                     <span className="block whitespace-pre-line">{m.istruzioni}</span>
                   )}
@@ -100,33 +113,38 @@ export function MetodiCassa({
               }
               elimina={
                 modificabile && (
-                  <BottoneElimina
-                    azione={eliminaMetodo}
-                    valori={{ id: m.id }}
-                    conferma={`Eliminare «${m.nome}»? Se è già stato usato verrà solo spento.`}
-                    etichetta={`Elimina ${m.nome}`}
-                  />
-                )
-              }
-              azioni={
-                modificabile && (
-                  <BottoneModale
-                    etichetta="Modifica"
-                    icona="modifica"
-                    titolo={`Modifica «${m.nome}»`}
-                    className="btn-ghost btn-sm"
-                  >
-                    <FormAzione azione={salvaMetodo}>
-                      <input type="hidden" name="id" value={m.id} />
-                      <CampiMetodo metodo={m} />
-                      <Invia icona="salva">Salva</Invia>
-                    </FormAzione>
-                  </BottoneModale>
+                  <span className="flex items-center gap-1.5">
+                    <BottoneModale
+                      etichetta="Modifica"
+                      icona="modifica"
+                      titolo={`Modifica «${m.nome}»`}
+                      className="btn-ghost btn-sm"
+                    >
+                      <FormAzione azione={salvaMetodo}>
+                        <input type="hidden" name="id" value={m.id} />
+                        <CampiMetodo metodo={m} />
+                        <PiedeFinestra>
+                          <Invia icona="salva">Salva</Invia>
+                        </PiedeFinestra>
+                      </FormAzione>
+                    </BottoneModale>
+                    <BottoneElimina
+                      azione={eliminaMetodo}
+                      valori={{ id: m.id }}
+                      conferma={`Eliminare «${m.nome}»? Se è già stato usato verrà solo spento.`}
+                      etichetta={`Elimina ${m.nome}`}
+                    />
+                  </span>
                 )
               }
             >
-              {(m.selfService || m.esterni || m.allegatoObbligatorio || !m.attivo) && (
+              {(m.selfService ||
+                m.esterni ||
+                m.allegatoObbligatorio ||
+                !m.attivo ||
+                cosaManca(m)) && (
                 <span className="flex flex-wrap gap-2">
+                  {cosaManca(m) && <Badge tono="warn">{cosaManca(m)}</Badge>}
                   {m.selfService && <Badge tono="ok">dichiarabile</Badge>}
                   {m.allegatoObbligatorio && (
                     <Badge tono="warn">allegato: {m.titoloAllegato ?? 'Ricevuta'}</Badge>
@@ -202,15 +220,7 @@ export function MetodiCassa({
 function CampiMetodo({ metodo }: { metodo?: MetodoCassa }) {
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      <Campo label="Nome *" span>
-        <input
-          name="nome"
-          required
-          defaultValue={metodo?.nome}
-          className="input"
-          placeholder="es. Bonifico a Mario"
-        />
-      </Campo>
+      <CampiTipoMetodo metodo={metodo} />
 
       <Campo label="Descrizione" span>
         <input
@@ -219,22 +229,6 @@ function CampiMetodo({ metodo }: { metodo?: MetodoCassa }) {
           className="input"
           placeholder="Quando si usa"
         />
-      </Campo>
-
-      <Campo label="Istruzioni per chi paga" span>
-        <textarea
-          name="istruzioni"
-          rows={2}
-          defaultValue={metodo?.istruzioni ?? ''}
-          className="input"
-          placeholder="IBAN, numero Satispay, «contanti al corso»…"
-        />
-        {/* chi scrive le istruzioni deve sapere che un indirizzo non resta
-            testo: altrimenti lo spezza, o lo mette in un posto dove non serve */}
-        <p className="mt-1 text-[11px] text-muted">
-          Se dentro c’è un link — paypal.me/…, un link Satispay — chi paga trova il pulsante «Paga
-          con …» che lo porta lì.
-        </p>
       </Campo>
 
       <label className="flex min-w-0 items-start gap-2 text-sm sm:col-span-2">

@@ -1,5 +1,6 @@
 'use server';
 
+import { leggiMetodo } from '@/lib/metodi-tipi';
 import { puo } from '@/lib/permessi';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
@@ -29,13 +30,16 @@ export async function salvaMetodoPersonale(_prev: StatoForm, fd: FormData): Prom
 
   const nome = str(fd, 'nome');
   if (!nome) return { errore: 'Scrivi il nome del metodo (es. Bonifico, PayPal, Satispay).' };
-  const istruzioni = strOpt(fd, 'istruzioni');
-  if (!istruzioni) {
+  const letto = leggiMetodo(fd);
+  if ('errore' in letto) return letto;
+  const dati = letto.dati;
+  // vuoto non serve a chi deve pagare: almeno un dato ci vuole
+  if (dati.tipo !== 'CONTANTI' && !dati.iban && !dati.link && !dati.istruzioni) {
     return { errore: 'Scrivi come pagarti: l’IBAN, il link PayPal o Satispay, il numero…' };
   }
 
   if (esistente) {
-    await prisma.metodoPersonale.update({ where: { id }, data: { nome, istruzioni } });
+    await prisma.metodoPersonale.update({ where: { id }, data: { nome, ...dati } });
     aggiorna();
     return { ok: 'Metodo aggiornato.' };
   }
@@ -44,7 +48,7 @@ export async function salvaMetodoPersonale(_prev: StatoForm, fd: FormData): Prom
     _max: { ordine: true },
   });
   await prisma.metodoPersonale.create({
-    data: { userId, nome, istruzioni, ordine: (ultimo._max.ordine ?? -1) + 1 },
+    data: { userId, nome, ...dati, ordine: (ultimo._max.ordine ?? -1) + 1 },
   });
   aggiorna();
   return { ok: 'Metodo aggiunto: chi ti paga dalla cassa lo trova già pronto.' };

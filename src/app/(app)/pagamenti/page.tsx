@@ -19,7 +19,7 @@ import { AzioneBottone } from '@/components/AzioneBottone';
 import { daSaldare } from '@/lib/da-saldare';
 import { MetodiPagamento } from '@/components/MetodiPagamento';
 import { AllegatoMetodo } from '@/components/AllegatoMetodo';
-import { primoIban, primoLink } from '@/lib/link';
+import { CAMPI_METODO, daMostrare } from '@/lib/metodi-tipi';
 import { SceltaCassa } from '@/components/SceltaCassa';
 import { annullaVersamentoCredito, segnalaVersamentoCredito } from '@/actions/versamenti-credito';
 
@@ -65,10 +65,8 @@ export default async function MieiPagamentiPage({
       where: { attivo: true, selfService: true },
       orderBy: [{ ordine: 'asc' }, { nome: 'asc' }],
       select: {
-        id: true,
-        nome: true,
+        ...CAMPI_METODO,
         descrizione: true,
-        istruzioni: true,
         cassaId: true,
         allegatoObbligatorio: true,
         titoloAllegato: true,
@@ -243,14 +241,7 @@ export default async function MieiPagamentiPage({
                               Tocca il metodo con cui paghi: lo trovi già scelto qui sotto.
                             </p>
                             <MetodiPagamento
-                              metodi={c.metodi.map((m) => ({
-                                id: m.id,
-                                nome: m.nome,
-                                descrizione: m.descrizione,
-                                istruzioni: m.istruzioni,
-                                link: primoLink(m.istruzioni),
-                                iban: primoIban(m.istruzioni),
-                              }))}
+                              metodi={c.metodi.map(daMostrare)}
                               campoMetodo={campo}
                             />
                           </div>

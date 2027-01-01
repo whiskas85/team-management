@@ -17,6 +17,7 @@ const centesimi = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 export function tariffaDi(m: {
   nome: string;
+  tipo?: string;
   trattenutaPerc?: unknown;
   trattenutaFissa?: unknown;
 }): Tariffa | null {
@@ -25,13 +26,14 @@ export function tariffaDi(m: {
     // zero e zero: questo metodo non trattiene niente, nemmeno se è PayPal
     return t.perc > 0 || t.fissa > 0 ? t : null;
   }
-  return /pay\s*pal/i.test(m.nome) ? TARIFFA_PAYPAL : null;
+  return m.tipo === 'PAYPAL' || /pay\s*pal/i.test(m.nome) ? TARIFFA_PAYPAL : null;
 }
 
 /** Il metodo come serve ai moduli d'incasso: senza Decimal, con la sua tariffa. */
 export const conTariffa = (m: {
   id: string;
   nome: string;
+  tipo?: string;
   trattenutaPerc?: unknown;
   trattenutaFissa?: unknown;
 }) => ({ id: m.id, nome: m.nome, tariffa: tariffaDi(m) });

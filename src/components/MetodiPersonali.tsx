@@ -1,44 +1,14 @@
+import { PiedeFinestra } from './PiedeFinestra';
 import { eliminaMetodoPersonale, salvaMetodoPersonale } from '@/actions/metodi-personali';
-import { primoIban, primoLink } from '@/lib/link';
+import { cosaManca, ibanDi, ibanLeggibile, linkDi, type DatiMetodo } from '@/lib/metodi-tipi';
+import { CampiTipoMetodo } from './CampiTipoMetodo';
 import { BottoneModale } from './Modale';
 import { FormAzione } from './Form';
 import { Invia } from './Bottone';
 import { BottoneElimina } from './CardRiga';
-import { Badge, Campo } from './ui';
+import { Badge } from './ui';
 
-type Metodo = { id: string; nome: string; istruzioni: string | null };
-
-function CampiMetodo({ metodo }: { metodo?: Metodo }) {
-  return (
-    <div className="space-y-4">
-      <Campo label="Nome *" span>
-        <input
-          name="nome"
-          required
-          maxLength={40}
-          defaultValue={metodo?.nome}
-          className="input"
-          placeholder="Bonifico, PayPal, Satispay…"
-        />
-      </Campo>
-      <Campo label="Come pagarti *" span>
-        <textarea
-          name="istruzioni"
-          required
-          rows={3}
-          maxLength={500}
-          defaultValue={metodo?.istruzioni ?? ''}
-          className="input"
-          placeholder="IT60 X054 2811 1010 0000 0123 456 intestato a Mario Rossi — oppure paypal.me/mariorossi"
-        />
-        <span className="mt-1 block text-[11px] text-muted">
-          Un link (paypal.me/…, Satispay) diventa il pulsante «Paga», un IBAN il pulsante «Copia
-          IBAN».
-        </span>
-      </Campo>
-    </div>
-  );
-}
+type Metodo = DatiMetodo & { id: string; nome: string };
 
 /**
  * I modi per pagare una persona, dal suo profilo: chi le deve dei soldi dalla
@@ -66,8 +36,10 @@ export function MetodiPersonali({ metodi, userId }: { metodi: Metodo[]; userId?:
         >
           <FormAzione azione={salvaMetodoPersonale} className="space-y-4">
             {userId && <input type="hidden" name="userId" value={userId} />}
-            <CampiMetodo />
-            <Invia icona="salva">Aggiungi</Invia>
+            <CampiTipoMetodo />
+            <PiedeFinestra>
+              <Invia icona="salva">Aggiungi</Invia>
+            </PiedeFinestra>
           </FormAzione>
         </BottoneModale>
       </div>
@@ -89,12 +61,20 @@ export function MetodiPersonali({ metodi, userId }: { metodi: Metodo[]; userId?:
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="text-sm font-medium">{m.nome}</p>
+                  {m.intestatario && (
+                    <p className="text-xs text-muted">Intestato a {m.intestatario}</p>
+                  )}
+                  {m.iban && <p className="num text-xs text-muted">{ibanLeggibile(m.iban)}</p>}
+                  {m.link && (
+                    <p className="text-xs text-muted [overflow-wrap:anywhere]">{m.link}</p>
+                  )}
                   <p className="whitespace-pre-line break-words text-xs text-muted">
                     {m.istruzioni}
                   </p>
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {primoLink(m.istruzioni) && <Badge tono="ok">link: diventa «Paga»</Badge>}
-                    {primoIban(m.istruzioni) && <Badge tono="info">IBAN: si copia</Badge>}
+                    {linkDi(m) && <Badge tono="ok">link: diventa «Paga»</Badge>}
+                    {ibanDi(m) && <Badge tono="info">IBAN: si copia</Badge>}
+                    {cosaManca(m) && <Badge tono="warn">{cosaManca(m)}</Badge>}
                   </div>
                 </div>
                 <span className="flex shrink-0 items-center gap-1.5">
@@ -106,8 +86,10 @@ export function MetodiPersonali({ metodi, userId }: { metodi: Metodo[]; userId?:
                   >
                     <FormAzione azione={salvaMetodoPersonale} className="space-y-4">
                       <input type="hidden" name="id" value={m.id} />
-                      <CampiMetodo metodo={m} />
-                      <Invia icona="salva">Salva</Invia>
+                      <CampiTipoMetodo metodo={m} />
+                      <PiedeFinestra>
+                        <Invia icona="salva">Salva</Invia>
+                      </PiedeFinestra>
                     </FormAzione>
                   </BottoneModale>
                   <BottoneElimina

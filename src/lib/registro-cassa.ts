@@ -1,5 +1,6 @@
 import { prisma } from './db';
 import { fmtEuro, umanizza } from './format';
+import { CAMPI_METODO, type DatiMetodo } from './metodi-tipi';
 import { conTariffa, type Tariffa } from './trattenuta';
 import { vedeAttivitaSquadra } from './domain';
 
@@ -29,7 +30,7 @@ export type Movimento = {
   beneficiario?: {
     nome: string;
     cognome: string;
-    metodiPersonali: { id: string; nome: string; istruzioni: string | null }[];
+    metodiPersonali: (DatiMetodo & { id: string; nome: string })[];
   } | null;
   /** Scontrino, fattura o ricevuta: foto o PDF. */
   allegatoPath?: string | null;
@@ -40,7 +41,7 @@ export type Metodo = { id: string; nome: string; tariffa: Tariffa | null };
 export type Operatore = {
   id: string;
   nome: string;
-  metodi: { id: string; nome: string; istruzioni: string | null }[];
+  metodi: (DatiMetodo & { id: string; nome: string })[];
 };
 /** Un articolo di magazzino, come si sceglie: categoria e nome. */
 export type Merce = { id: string; nome: string; categoria: string | null };
@@ -124,7 +125,7 @@ export async function leggiRegistro(cassaId: string | null) {
             cognome: true,
             metodiPersonali: {
               orderBy: [{ ordine: 'asc' }, { createdAt: 'asc' }],
-              select: { id: true, nome: true, istruzioni: true },
+              select: CAMPI_METODO,
             },
           },
         },
@@ -364,7 +365,7 @@ export async function operatoriPerUscite(): Promise<Operatore[]> {
         stato: true,
         metodiPersonali: {
           orderBy: [{ ordine: 'asc' }, { createdAt: 'asc' }],
-          select: { id: true, nome: true, istruzioni: true },
+          select: CAMPI_METODO,
         },
       },
     })

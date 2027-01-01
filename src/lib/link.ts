@@ -40,7 +40,8 @@ export function primoIban(testo: string | null | undefined): string | null {
   return null;
 }
 
-function ibanValido(iban: string) {
+export function ibanValido(iban: string) {
+  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(iban)) return false;
   const girato = iban.slice(4) + iban.slice(0, 4);
   const cifre = girato.replace(/[A-Z]/g, (c) => String(c.charCodeAt(0) - 55));
   let resto = 0;

@@ -1279,11 +1279,29 @@ model TipoAttivita {
 }
 
 /// Modalità con cui si incassa una quota, gestite nei dati di base.
+/// Con cosa si paga. Il nome lo scrive chi lo configura, il tipo dice al
+/// gestionale quali dati chiedere e come mostrarli a chi paga.
+enum TipoMetodo {
+  CONTANTI
+  BONIFICO
+  PAYPAL
+  SATISPAY
+  ALTRO
+}
+
 model MetodoPagamento {
   id          String   @id @default(cuid())
   nome        String
+  /// Con cosa si paga: decide quali campi ha.
+  tipo        TipoMetodo @default(ALTRO)
+  /// Bonifico: a chi è intestato il conto, e l'IBAN senza spazi.
+  intestatario String?
+  iban        String?
+  /// PayPal, Satispay o altro: l'indirizzo che apre «Paga con …».
+  link        String?
   descrizione String?
-  /// Indicazioni per chi paga: IBAN, numero Satispay, e simili.
+  /// Altre indicazioni per chi paga. Prima dei campi qui sopra conteneva anche
+  /// IBAN e link: quelli scritti qui si riconoscono ancora (lib/metodi-tipi).
   istruzioni  String?
   /// Se vero l'operatore può dichiararlo da sé quando salda.
   selfService Boolean  @default(false)
@@ -1673,6 +1691,13 @@ model MetodoPersonale {
   userId     String
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   nome       String
+  /// Con cosa si paga: decide quali campi ha.
+  tipo        TipoMetodo @default(ALTRO)
+  /// Bonifico: a chi è intestato il conto, e l'IBAN senza spazi.
+  intestatario String?
+  iban        String?
+  /// PayPal, Satispay o altro: l'indirizzo che apre «Paga con …».
+  link        String?
   istruzioni String?
   ordine     Int      @default(0)
   createdAt  DateTime @default(now())

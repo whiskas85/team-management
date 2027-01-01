@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { ibanLeggibile } from '@/lib/metodi-tipi';
 import { Icona } from './Icona';
 
 export type MetodoDaMostrare = {
@@ -9,10 +10,14 @@ export type MetodoDaMostrare = {
   /** Cos'è, in due parole: «Bonifico al conto del club», «Satispay di Mario». */
   descrizione?: string | null;
   istruzioni: string | null;
-  /** Il link pescato dalle istruzioni, se c'è: diventa «Paga con …». */
+  /** Il link per pagare, se c'è: diventa «Paga con …». */
   link: string | null;
-  /** L'IBAN pescato dalle istruzioni, se c'è: diventa «Copia IBAN». */
+  /** L'IBAN, se c'è: diventa «Copia IBAN». */
   iban: string | null;
+  /** A chi è intestato il conto. */
+  intestatario?: string | null;
+  /** L'IBAN sta già scritto nelle istruzioni: non si ripete. */
+  ibanNelTesto?: boolean;
 };
 
 /**
@@ -122,6 +127,16 @@ export function MetodiPagamento({
           <div className="min-w-0">
             <p className="font-medium text-ink">{m.nome}</p>
             {m.descrizione && <p className="mt-0.5 text-xs text-ink/80">{m.descrizione}</p>}
+            {m.intestatario && (
+              <p className="mt-1 break-words text-xs text-ink">
+                <span className="text-muted">Intestato a:</span> {m.intestatario}
+              </p>
+            )}
+            {m.iban && !m.ibanNelTesto && (
+              <p className="num mt-0.5 text-xs text-ink [overflow-wrap:anywhere]">
+                <span className="text-muted">IBAN:</span> {ibanLeggibile(m.iban)}
+              </p>
+            )}
             {m.istruzioni && (
               <p className="mt-0.5 whitespace-pre-line break-words text-xs text-muted [overflow-wrap:anywhere]">
                 {m.istruzioni}
@@ -154,6 +169,15 @@ export function MetodiPagamento({
                   className="btn-ghost btn-sm flex-1 justify-center sm:flex-none"
                 >
                   {copiato === m.id ? 'IBAN copiato' : 'Copia IBAN'}
+                </button>
+              )}
+              {m.iban && m.intestatario && (
+                <button
+                  type="button"
+                  onClick={() => copia(m.id, m.intestatario!, `${m.id}:intestatario`)}
+                  className="btn-ghost btn-sm flex-1 justify-center sm:flex-none"
+                >
+                  {copiato === `${m.id}:intestatario` ? 'Nome copiato' : 'Copia intestatario'}
                 </button>
               )}
               {m.iban && causale && (

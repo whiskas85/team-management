@@ -2,6 +2,7 @@ import { BottoneVersamentoCredito } from '@/components/CreditiCassa';
 import { daMostrare, perQuote, vistaArchivio } from '@/lib/archivio';
 import { SceltaArchivio } from '@/components/SceltaArchivio';
 import { Persona } from '@/components/Persona';
+import { comeTesto } from '@/lib/metodi-tipi';
 import Link from 'next/link';
 import { AnnullaSegnalazione } from '@/components/AnnullaSegnalazione';
 import { AnnullaIncasso } from '@/components/AnnullaIncasso';
@@ -177,8 +178,8 @@ export default async function CassaPage({
 
   // come si paga, da mettere nel messaggio: i metodi che chi paga usa da sé
   const comePagare = metodi
-    .filter((m) => m.selfService && m.istruzioni)
-    .map((m) => `${m.nome}: ${m.istruzioni}`)
+    .filter((m) => m.selfService && comeTesto(m))
+    .map((m) => `${m.nome}: ${comeTesto(m)}`)
     .join('\n');
 
   /**

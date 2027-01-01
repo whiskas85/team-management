@@ -23,6 +23,7 @@ import { aggiornaConsensi, aggiornaProfilo, cambiaPassword } from '@/actions/ope
 import { CampoTelefono } from '@/components/CampoTelefono';
 import { SceltaAspetto } from '@/components/SceltaAspetto';
 import { puo } from '@/lib/permessi';
+import { CAMPI_METODO } from '@/lib/metodi-tipi';
 import { MetodiPersonali } from '@/components/MetodiPersonali';
 import { CassaPersonale } from '@/components/CassaPersonale';
 import { temaSquadra } from '@/lib/tema-server';
@@ -540,7 +541,7 @@ export default async function ProfiloPage({
             metodi={await prisma.metodoPersonale.findMany({
               where: { userId: utente.id },
               orderBy: [{ ordine: 'asc' }, { createdAt: 'asc' }],
-              select: { id: true, nome: true, istruzioni: true },
+              select: CAMPI_METODO,
             })}
           />
         </Fisarmonica>

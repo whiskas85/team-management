@@ -10,7 +10,7 @@ import { SceltaPagamento } from '@/components/SceltaPagamento';
 import { AzioneBottone } from '@/components/AzioneBottone';
 import { MetodiPagamento, type MetodoDaMostrare } from '@/components/MetodiPagamento';
 import { AllegatoMetodo } from '@/components/AllegatoMetodo';
-import { primoIban, primoLink } from '@/lib/link';
+import { daMostrare, type DatiMetodo } from '@/lib/metodi-tipi';
 
 /*
  * Il «Paga» di una quota: come si paga, il credito, la segnalazione. Lo usano
@@ -44,14 +44,13 @@ export function Dichiara({
     /** I movimenti del credito legati a questa quota: dicono quanto ne ha pagato. */
     crediti?: { importo: unknown }[];
   };
-  metodi: {
+  metodi: (DatiMetodo & {
     id: string;
     nome: string;
     descrizione: string | null;
-    istruzioni: string | null;
     allegatoObbligatorio: boolean;
     titoloAllegato: string | null;
-  }[];
+  })[];
   /** A chi va pagata, se non al club: il nome della sua cassa. */
   cassa?: string | null;
   /** Il credito disponibile nella cassa di questa quota. */
@@ -154,14 +153,7 @@ export function Dichiara({
   // I metodi con quello che serve per usarli: il link diventa «Paga con …»,
   // l'IBAN «Copia IBAN». Si pescano qui, sul server, e al browser arrivano già
   // pronti.
-  const comePagare: MetodoDaMostrare[] = metodi.map((m) => ({
-    id: m.id,
-    nome: m.nome,
-    descrizione: m.descrizione,
-    istruzioni: m.istruzioni,
-    link: primoLink(m.istruzioni),
-    iban: primoIban(m.istruzioni),
-  }));
+  const comePagare: MetodoDaMostrare[] = metodi.map(daMostrare);
   const giaSegnalato = !!pagamento.dichiaratoIl;
 
   // i metodi di sempre e la segnalazione: da soli, o come alternativa al credito

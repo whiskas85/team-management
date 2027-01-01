@@ -257,15 +257,15 @@ async function main() {
   if ((await prisma.metodoPagamento.count()) === 0) {
     await prisma.metodoPagamento.createMany({
       data: [
-        { nome: 'Contanti', ordine: 1, descrizione: 'Consegnati a mano al referente' },
+        { nome: 'Contanti', tipo: 'CONTANTI', ordine: 1, descrizione: 'Consegnati a mano al referente' },
         {
           nome: 'Bonifico',
           ordine: 2,
           selfService: true,
-          istruzioni: 'IBAN da inserire nei dati di base',
+          tipo: 'BONIFICO',
         },
-        { nome: 'Satispay', ordine: 3, selfService: true },
-        { nome: 'PayPal', ordine: 4, selfService: true },
+        { nome: 'Satispay', tipo: 'SATISPAY', ordine: 3, selfService: true },
+        { nome: 'PayPal', tipo: 'PAYPAL', ordine: 4, selfService: true },
         { nome: 'Altro', ordine: 9 },
       ],
     });

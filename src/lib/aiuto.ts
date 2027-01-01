@@ -206,7 +206,7 @@ export const AIUTO: VoceAiuto[] = [
     titolo: 'Il mio profilo',
     cosa: 'La tua pagina: i tuoi dati, la situazione (presenze, certificato, tessera, quote, credito) e le impostazioni personali.',
     passi: [
-      { titolo: 'Come essere pagato', testo: 'Nella sezione **Come essere pagato** scrivi i tuoi metodi — IBAN, PayPal, Satispay — con [[g:aggiungi|Aggiungi metodo]]. Quando la squadra ti deve dei soldi, chi registra l’uscita in cassa li trova già pronti: un link diventa «Paga», un IBAN si copia. Da Android, con l’app installata, puoi anche **condividere** il tuo link PayPal/Satispay o l’IBAN dall’app che lo mostra: scegli questa app e arrivi al modulo già compilato.' },
+      { titolo: 'Come essere pagato', testo: 'Nella sezione **Come essere pagato** aggiungi i tuoi metodi — bonifico con intestatario e IBAN, PayPal, Satispay — con [[g:aggiungi|Aggiungi metodo]]. Quando la squadra ti deve dei soldi, chi registra l’uscita in cassa li trova già pronti: un link diventa «Paga», un IBAN si copia. Da Android, con l’app installata, puoi anche **condividere** il tuo link PayPal/Satispay o l’IBAN dall’app che lo mostra: scegli questa app e arrivi al modulo già compilato.' },
       { titolo: 'La mia cassa', testo: 'Per i soldi che raccogli tu: [[g:aggiungi|Crea la mia cassa]], poi la trovi nel menu con i suoi metodi, le quote da confermare, entrate e uscite e i crediti. La gestisci solo tu. Le quote di un’attività ci arrivano se chi la organizza la sceglie come cassa.' },
       { titolo: 'In cima', testo: 'Foto, nome e i riquadri della tua situazione: presenze dell’anno, certificato, tessera FIGT, da saldare, credito, da quando sei nel club. Tocca la foto per cambiarla o ritagliarla.' },
       { titolo: 'I dati', testo: 'Ogni sezione si apre toccandone il titolo e ha il suo pulsante: [[p:salva|Salva anagrafica]], [[p:salva|Salva recapiti]], [[p:salva|Salva dati di emergenza]]. Quelle ancora incomplete si aprono da sole.' },
@@ -511,9 +511,10 @@ export const AIUTO: VoceAiuto[] = [
     cosa: 'Stanno in cima alla Cassa del club. Con cosa si pagano le quote del club: nome, descrizione e istruzioni (IBAN, link PayPal o Satispay…).',
     perChi: 'Admin',
     passi: [
+      { titolo: 'Con cosa si paga', testo: 'Scegli il tipo e compaiono i suoi campi: **Bonifico** chiede intestatario e IBAN (controllato mentre salvi), **PayPal** e **Satispay** il link. Chi paga trova il pulsante che apre il link, o quelli per copiare IBAN, intestatario e causale. Un avviso giallo dice se manca qualcosa.' },
       { titolo: 'Allegato obbligatorio', testo: 'Chi segnala di aver pagato con questo metodo deve allegare un file, col titolo che scegli (es. «Ricevuta» per il bonifico). Chi conferma lo apre accanto al pagamento.' },
       { titolo: 'Aggiungere', testo: '[[p:aggiungi|Aggiungi metodo]]; per cambiarne uno [[g:modifica|Modifica]].' },
-      { titolo: 'Le spunte', testo: '**Chi paga può dichiararlo da sé**: chi paga lo segnala da solo (la segreteria conferma comunque). **Lo usano anche le squadre esterne**: lo vedono le collegate per versare la loro parte. Un link nelle istruzioni diventa il pulsante «Paga con …».' },
+      { titolo: 'Le spunte', testo: '**Chi paga può dichiararlo da sé**: chi paga lo segnala da solo (la segreteria conferma comunque). **Lo usano anche le squadre esterne**: lo vedono le collegate per versare la loro parte.' },
     ],
     parole: 'paypal iban satispay bonifico contanti metodi',
   },

@@ -5,6 +5,23 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.138.0 — 1 gennaio 2027
+
+### Aggiunto
+
+- **I metodi di pagamento hanno un tipo.** Bonifico, PayPal, Satispay, contanti o
+  altro: scelto il tipo compaiono i suoi campi. Il bonifico ha intestatario e
+  IBAN separati, PayPal e Satispay il link. Vale per tutte le casse e per i
+  metodi con cui ognuno si fa pagare.
+- L'IBAN si controlla quando si salva, e chi paga copia anche l'intestatario.
+- Un avviso dice se a un metodo manca l'IBAN, l'intestatario o il link.
+
+### Cambiato
+
+- I metodi già scritti continuano a funzionare. Aprendoli con la matita, IBAN e
+  link trovati nel testo sono già nei campi nuovi: basta salvare.
+- Nella card «Come si paga» matita e cestino stanno insieme, in alto a destra.
+
 ## 3.137.0 — 1 gennaio 2027
 
 ### Aggiunto

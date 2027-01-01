@@ -1,5 +1,6 @@
 'use server';
 
+import { leggiMetodo } from '@/lib/metodi-tipi';
 import { puo } from '@/lib/permessi';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
@@ -54,6 +55,9 @@ export async function salvaMetodo(_prev: StatoForm, fd: FormData): Promise<Stato
   const nome = str(fd, 'nome');
   if (!nome) return { errore: 'Il nome del metodo è obbligatorio.' };
 
+  const letto = leggiMetodo(fd);
+  if ('errore' in letto) return letto;
+
   // lo stesso nome può stare in due casse — «Contanti» del club e quelli del
   // corso — ma non due volte nella stessa
   const doppione = await prisma.metodoPagamento.findFirst({ where: { nome, cassaId } });
@@ -71,7 +75,7 @@ export async function salvaMetodo(_prev: StatoForm, fd: FormData): Promise<Stato
   const valori = {
     nome,
     descrizione: strOpt(fd, 'descrizione'),
-    istruzioni: strOpt(fd, 'istruzioni'),
+    ...letto.dati,
     selfService: bool(fd, 'selfService'),
     esterni: bool(fd, 'esterni'),
     // chi segnala di aver pagato così allega un file; «Ricevuta» se non si dice altro
