@@ -35,19 +35,28 @@ export function SchedeProfilo({
 
   const scegli = (k: string) => {
     setAttiva(k);
-    window.history.replaceState(window.history.state, '', `#${k}`);
+    // senza lo stato di Next: così anche lui impara l'indirizzo nuovo. Passandogli
+    // il suo, dopo un salvataggio rimetteva quello senza la scheda
+    window.history.replaceState(null, '', `#${k}`);
   };
   return <Contesto.Provider value={{ attiva, scegli }}>{children}</Contesto.Provider>;
 }
 
 export function BarraProfilo({ schede }: { schede: { chiave: string; titolo: string }[] }) {
   const c = useContext(Contesto);
+  const attiva = c?.attiva;
+  // sul telefono non ci stanno tutte: quella aperta si porta in vista
+  useEffect(() => {
+    const barra = document.getElementById(BARRA);
+    const b = barra?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (barra && b) barra.scrollLeft = b.offsetLeft - (barra.clientWidth - b.offsetWidth) / 2;
+  }, [attiva]);
   return (
     <div
       id={BARRA}
       role="tablist"
       aria-label="Sezioni del profilo"
-      className="mb-5 flex scroll-mt-24 gap-1 overflow-x-auto border-b border-line pb-3 [scrollbar-width:none] md:justify-center"
+      className="relative mb-5 flex scroll-mt-24 gap-1 overflow-x-auto border-b border-line pb-3 [scrollbar-width:none] md:justify-center"
     >
       {schede.map((s) => (
         <button

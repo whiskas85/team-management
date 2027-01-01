@@ -96,8 +96,8 @@ export default async function CondividiPage({
           </FormAzione>
         )}
         <p className="mt-4 text-xs text-muted">
-          I tuoi metodi li trovi nel <Link href="/profilo#dati" className="text-nvg hover:underline">profilo</Link>,
-          nella scheda «Dati», in «Le mie casse e come essere pagato».
+          I tuoi metodi li trovi nel <Link href="/profilo#pagamenti" className="text-nvg hover:underline">profilo</Link>,
+          nella scheda «Pagamenti».
         </p>
       </div>
     </>

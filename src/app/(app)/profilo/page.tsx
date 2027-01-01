@@ -92,7 +92,10 @@ export default async function ProfiloPage({
         orderBy: { createdAt: 'desc' },
         include: { stagione: { select: { nome: true } } },
       },
-      payments: true,
+      payments: {
+        orderBy: [{ scadenza: 'asc' }, { createdAt: 'asc' }],
+        include: { cassa: { select: { nome: true } } },
+      },
       rsvps: {
         include: {
           // l'id serve perché dalla riga si va sull'attività
@@ -181,6 +184,9 @@ export default async function ProfiloPage({
     : null;
 
   const conto = daSaldare(utente.payments);
+  const quoteAperte = utente.payments.filter(
+    (p) => p.status === 'DA_PAGARE' || p.status === 'PARZIALE',
+  );
   // il credito versato e non ancora usato, in tutte le casse
   const credito = Number(
     (
@@ -224,6 +230,7 @@ export default async function ProfiloPage({
   const schede = [
     { chiave: 'panoramica', titolo: 'Panoramica' },
     { chiave: 'attivita', titolo: 'Attività' },
+    { chiave: 'pagamenti', titolo: 'Pagamenti' },
     { chiave: 'dati', titolo: 'Dati' },
     { chiave: 'impostazioni', titolo: 'Impostazioni' },
   ];
@@ -589,28 +596,79 @@ export default async function ProfiloPage({
             <Invia icona="salva">Salva dati di emergenza</Invia>
           </FormAzione>
         </Fisarmonica>
+      </SchedaProfilo>
+
+      <SchedaProfilo chiave="pagamenti">
+        {/* ------------------------------ quello che deve, in breve */}
+        <section className="card mb-6">
+          <div className="mb-3 flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="titolo-sezione">Quello che devi pagare</p>
+              <p className="mt-0.5 text-[11px] text-muted">
+                {[
+                  quoteAperte.length === 0 ? 'sei in pari' : `${fmtEuro(conto.importo)} da saldare`,
+                  conto.inVerifica > 0 ? `${fmtEuro(conto.inVerifica)} in verifica` : null,
+                  credito > 0.001 ? `${fmtEuro(credito)} di credito` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+            </div>
+            <Link href="/pagamenti" className="btn-ghost btn-sm shrink-0">
+              <Icona nome="pagamenti" size={15} />
+              Tutti i pagamenti
+            </Link>
+          </div>
+          {quoteAperte.length === 0 ? (
+            <p className="text-sm text-muted">Nessuna quota aperta.</p>
+          ) : (
+            <ul className="divide-y divide-line border-t border-line">
+              {quoteAperte.map((p) => (
+                <li key={p.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                  <span className="min-w-0">
+                    <span className="block break-words font-medium">{p.descrizione}</span>
+                    <span className="num block text-xs text-muted">
+                      {[
+                        fmtEuro(Number(p.importo) - Number(p.pagato)),
+                        p.scadenza ? `entro il ${fmtDate(p.scadenza)}` : null,
+                        p.cassa ? `a ${p.cassa.nome}` : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                  </span>
+                  {p.dichiaratoIl ? (
+                    <Badge tono="info">In verifica</Badge>
+                  ) : (
+                    <Link href="/pagamenti" className="btn-primary btn-sm shrink-0">
+                      Paga
+                    </Link>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
 
         {/* ------------------------------ le sue casse, e dove riceve */}
         {(casse.length > 0 || vedeAttivitaSquadra(utente.stato)) && (
-          <Fisarmonica titolo="Le mie casse e come essere pagato">
-            <MieCasse
-              casse={casse}
-              proposta={
-                puo(me, 'casse.propria') &&
-                vedeAttivitaSquadra(utente.stato) &&
-                !casse.some((c) => c.mia)
-                  ? `Cassa di ${utente.callsign ?? `${utente.nome} ${utente.cognome}`}`
-                  : null
-              }
-              incassi={incassi}
-              metodiCassa={incassi?.metodi ?? []}
-              metodiPersonali={await prisma.metodoPersonale.findMany({
-                where: { userId: utente.id },
-                orderBy: [{ ordine: 'asc' }, { createdAt: 'asc' }],
-                select: CAMPI_METODO,
-              })}
-            />
-          </Fisarmonica>
+          <MieCasse
+            casse={casse}
+            proposta={
+              puo(me, 'casse.propria') &&
+              vedeAttivitaSquadra(utente.stato) &&
+              !casse.some((c) => c.mia)
+                ? `Cassa di ${utente.callsign ?? `${utente.nome} ${utente.cognome}`}`
+                : null
+            }
+            incassi={incassi}
+            metodiCassa={incassi?.metodi ?? []}
+            metodiPersonali={await prisma.metodoPersonale.findMany({
+              where: { userId: utente.id },
+              orderBy: [{ ordine: 'asc' }, { createdAt: 'asc' }],
+              select: CAMPI_METODO,
+            })}
+          />
         )}
       </SchedaProfilo>
 

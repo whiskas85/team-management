@@ -45,7 +45,7 @@ export function MieCasse({
   const scelte = casse.filter((c) => c.gestita && c.attiva);
   return (
     <div className="space-y-6">
-      <section>
+      <section className="card">
         <div className="mb-3 flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="titolo-sezione">Le casse che gestisci</p>
@@ -93,7 +93,7 @@ export function MieCasse({
         )}
       </section>
 
-      <section className="border-t border-line pt-5">
+      <section className="card">
         <p className="titolo-sezione">Quando la squadra ti deve dei soldi</p>
         <p className="mt-1 text-sm text-muted">
           Un rimborso, una spesa che hai anticipato. {scelte.length > 0 && 'Scegli dove riceverli:'}
