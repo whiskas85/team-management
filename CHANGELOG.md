@@ -5,6 +5,16 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.134.0 — 1 gennaio 2027
+
+### Aggiunto
+
+- **Rinnovi e iscrizioni anche a chi non le gestisce.** Due permessi nuovi nei
+  ruoli: «Vedere rinnovi e iscrizioni in corso e completate», solo per guardare,
+  e «Mandare rinnovi e iscrizioni», che aggiunge la scheda Invia. Modelli, anno,
+  documenti firmati e rifiutate restano a chi gestisce. Nessun ruolo li ha di
+  partenza, tranne l'Admin.
+
 ## 3.133.0 — 31 dicembre 2026
 
 ### Cambiato

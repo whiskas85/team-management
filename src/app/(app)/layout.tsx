@@ -1,4 +1,4 @@
-import { puo, type ChiavePermesso } from '@/lib/permessi';
+import { puo, type ChiavePermesso, vedeIscrizioni } from '@/lib/permessi';
 import { effettoDiOggi, logoFesta } from '@/lib/feste';
 import { EffettoAllApertura } from '@/components/EffettiFesta';
 import { FasciaVediCome } from '@/components/VediCome';
@@ -690,15 +690,17 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     });
   }
 
+  // rinnovi e iscrizioni a modelli: ognuno ci trova le schede che può usare
+  if (vedeIscrizioni(utente)) {
+    voci.push({
+      href: '/admin/rinnovi',
+      label: 'Rinnovi e iscrizioni',
+      icona: 'tessera',
+      gruppo: 'amministrazione',
+    });
+  }
   if (puo(utente, 'nuovi.iscrizioni')) {
     voci.push(
-      // rinnovi e iscrizioni a modelli: invio, avanzamento, completate, modelli
-      {
-        href: '/admin/rinnovi',
-        label: 'Rinnovi e iscrizioni',
-        icona: 'tessera',
-        gruppo: 'amministrazione',
-      },
       {
         href: '/admin/inviti',
         label: 'Invio richieste',

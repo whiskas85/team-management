@@ -275,7 +275,23 @@ export const CATALOGO: Area[] = [
           {
             chiave: 'nuovi.iscrizioni',
             titolo: 'Inviti di iscrizione e moduli da approvare',
+            spiega:
+              'Tutta la pagina «Rinnovi e iscrizioni», modelli e documenti firmati compresi: con questa le due qui sotto non servono.',
             preset: [A, AM],
+          },
+          {
+            chiave: 'nuovi.iscrizioni_vedi',
+            titolo: 'Vedere rinnovi e iscrizioni in corso e completate',
+            spiega:
+              'Solo guardare: a che punto è ognuno e le quote pagate. Niente documenti firmati, rifiuti e modelli.',
+            preset: [A],
+          },
+          {
+            chiave: 'nuovi.iscrizioni_invia',
+            titolo: 'Mandare rinnovi e iscrizioni',
+            spiega:
+              'La scheda «Invia»: mandarle subito o programmarle, e cambiare gli invii programmati. Comprende vedere quelle in corso e completate.',
+            preset: [A],
           },
         ],
       },
@@ -763,6 +779,14 @@ export const puoAlmeno = (chi: ConPermessi, chiave: ChiavePermesso) =>
 /** Può farlo su questa cosa (che è sua o no)? */
 export const puoSu = (chi: ConPermessi, chiave: ChiavePermesso, eSua: boolean) =>
   chi.permessi.includes(chiave) || (eSua && chi.permessi.includes(chiave + PROPRIE));
+
+/** Rinnovi e iscrizioni: può mandarle (chi le gestisce può già tutto). */
+export const mandaIscrizioni = (chi: ConPermessi) =>
+  puo(chi, 'nuovi.iscrizioni') || puo(chi, 'nuovi.iscrizioni_invia');
+
+/** Rinnovi e iscrizioni: può vedere quelle in corso e completate. */
+export const vedeIscrizioni = (chi: ConPermessi) =>
+  mandaIscrizioni(chi) || puo(chi, 'nuovi.iscrizioni_vedi');
 
 /**
  * I permessi di una persona dai suoi ruoli: l'unione, e per un Admin tutto

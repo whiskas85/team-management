@@ -11,7 +11,7 @@ import { prisma } from '@/lib/db';
 import { fmtDateTime } from '@/lib/format';
 import { requireUser } from '@/lib/auth';
 import { vociScelte } from '@/lib/rubrica';
-import { puo } from '@/lib/permessi';
+import { mandaIscrizioni, puo } from '@/lib/permessi';
 import { bool, data, enumVal, num, str, strOpt, type StatoForm } from '@/lib/form';
 import {
   UPLOAD_DIR,
@@ -47,6 +47,12 @@ const aggiorna = () => {
 async function gestore() {
   const me = await requireUser();
   return puo(me, GESTIONE) ? me : null;
+}
+
+/** Chi può mandarle: chi le gestisce, o chi ha solo il permesso di mandarle. */
+async function mittente() {
+  const me = await requireUser();
+  return mandaIscrizioni(me) ? me : null;
 }
 
 // ------------------------------------------------------------------ anno
@@ -461,8 +467,8 @@ function quandoDalModulo(fd: FormData): { quando?: Date; errore?: string } {
  * mette l'invio in calendario e partono da sole all'ora scelta.
  */
 export async function inviaPratiche(_p: StatoForm, fd: FormData): Promise<StatoForm> {
-  const me = await gestore();
-  if (!me) return { errore: 'Le iscrizioni le manda chi le gestisce.' };
+  const me = await mittente();
+  if (!me) return { errore: 'Non hai il permesso di mandare le iscrizioni.' };
   const stagione = await stagioneIscrizioni();
   const { gruppi, errore } = await gruppiDalModulo(fd);
   if (!gruppi) return { errore };
@@ -499,8 +505,8 @@ export async function inviaPratiche(_p: StatoForm, fd: FormData): Promise<StatoF
 
 /** Un invio programmato si cambia finché non è partito: quando, chi, con che modello. */
 export async function salvaInvioProgrammato(_p: StatoForm, fd: FormData): Promise<StatoForm> {
-  const me = await gestore();
-  if (!me) return { errore: 'Le iscrizioni le gestisce chi ne ha il permesso.' };
+  const me = await mittente();
+  if (!me) return { errore: 'Non hai il permesso di mandare le iscrizioni.' };
   const id = str(fd, 'invioId');
   const { gruppi, errore } = await gruppiDalModulo(fd);
   if (!gruppi) return { errore };
@@ -517,8 +523,8 @@ export async function salvaInvioProgrammato(_p: StatoForm, fd: FormData): Promis
 
 /** «Manda ora»: l'invio programmato parte adesso, invece che alla sua ora. */
 export async function mandaOraInvio(_p: StatoForm, fd: FormData): Promise<StatoForm> {
-  const me = await gestore();
-  if (!me) return { errore: 'Le iscrizioni le manda chi le gestisce.' };
+  const me = await mittente();
+  if (!me) return { errore: 'Non hai il permesso di mandare le iscrizioni.' };
   const esito = await partiInvio(str(fd, 'id'));
   aggiorna();
   if (!esito) return { errore: 'Questo invio è già partito.' };
@@ -527,8 +533,8 @@ export async function mandaOraInvio(_p: StatoForm, fd: FormData): Promise<StatoF
 
 /** Toglie un invio programmato che non è ancora partito. */
 export async function eliminaInvioProgrammato(_p: StatoForm, fd: FormData): Promise<StatoForm> {
-  const me = await gestore();
-  if (!me) return { errore: 'Le iscrizioni le gestisce chi ne ha il permesso.' };
+  const me = await mittente();
+  if (!me) return { errore: 'Non hai il permesso di mandare le iscrizioni.' };
   const tolto = await prisma.invioIscrizioni.deleteMany({
     where: { id: str(fd, 'id'), inviatoIl: null },
   });

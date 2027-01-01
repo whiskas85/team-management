@@ -1,6 +1,7 @@
 import { linkVedi } from '@/lib/vedi';
 import Link from 'next/link';
 import { requirePermesso } from '@/lib/auth';
+import { mandaIscrizioni, puo, vedeIscrizioni } from '@/lib/permessi';
 import { prisma } from '@/lib/db';
 import {
   fmtDate,
@@ -58,13 +59,20 @@ type Scheda = (typeof SCHEDE)[number]['chiave'];
  * ordinati per giocate), **In corso** (a che punto è ognuno, con la barra),
  * **Completate** (chi ha finito: è in squadra), **Modelli** (iscrizione
  * nuovi, reiscrizione tesserati… con dati, letture, firme, quota, inoltro).
+ *
+ * Chi ha solo il permesso di vedere trova In corso e Completate, senza pulsanti
+ * né documenti firmati; chi può anche mandare ha in più la scheda Invia.
  */
 export default async function RinnoviPage({
   searchParams,
 }: {
   searchParams: Promise<{ scheda?: string; modello?: string }>;
 }) {
-  await requirePermesso('nuovi.iscrizioni');
+  const me = await requirePermesso(vedeIscrizioni);
+  const gestisce = puo(me, 'nuovi.iscrizioni');
+  const schede = SCHEDE.filter((s) =>
+    s.chiave === 'modelli' ? gestisce : s.chiave === 'invia' ? mandaIscrizioni(me) : true,
+  );
   const sp = await searchParams;
   const stagione = await stagioneIscrizioni();
   const [stagioni, modelli, pratiche0] = await Promise.all([
@@ -122,11 +130,11 @@ export default async function RinnoviPage({
     .sort((x, y) => (y.p.completataIl?.getTime() ?? 0) - (x.p.completataIl?.getTime() ?? 0));
   const rifiutate = conStato.filter(({ p }) => p.stato === 'RIFIUTATA');
 
-  const scheda: Scheda = SCHEDE.some((s) => s.chiave === sp.scheda)
+  const scheda: Scheda = schede.some((s) => s.chiave === sp.scheda)
     ? (sp.scheda as Scheda)
-    : modelli.length === 0
+    : gestisce && modelli.length === 0
       ? 'modelli'
-      : 'invia';
+      : schede[0].chiave;
 
   return (
     <>
@@ -134,31 +142,33 @@ export default async function RinnoviPage({
         titolo="Rinnovi e iscrizioni"
         sottotitolo={`Anno ${stagione.nome} · ${inCorso.length} in corso · ${completate.length} completate`}
         azioni={
-          <BottoneModale
-            etichetta="Cambia anno"
-            icona="calendario"
-            titolo="L’anno delle iscrizioni"
-            className="btn-ghost btn-sm"
-          >
-            <FormAzione azione={impostaAnnoIscrizioni}>
-              <p className="text-xs text-muted">
-                Tutte le iscrizioni e i rinnovi che mandi valgono per questo anno: chi completa
-                entra in squadra lì.
-              </p>
-              <SceltaAnno
-                stagioni={stagioni.map((s) => ({
-                  id: s.id,
-                  nome: s.nome + (s.chiusa ? ' (chiusa)' : ''),
-                }))}
-                attuale={stagione.id}
-                proposta={proponiAnno(stagione.nome)}
-                inizio={inputDate(new Date(stagione.fine.getTime() + 86_400_000))}
-              />
-              <PiedeFinestra>
-                <Invia icona="salva">Salva</Invia>
-              </PiedeFinestra>
-            </FormAzione>
-          </BottoneModale>
+          gestisce && (
+            <BottoneModale
+              etichetta="Cambia anno"
+              icona="calendario"
+              titolo="L’anno delle iscrizioni"
+              className="btn-ghost btn-sm"
+            >
+              <FormAzione azione={impostaAnnoIscrizioni}>
+                <p className="text-xs text-muted">
+                  Tutte le iscrizioni e i rinnovi che mandi valgono per questo anno: chi completa
+                  entra in squadra lì.
+                </p>
+                <SceltaAnno
+                  stagioni={stagioni.map((s) => ({
+                    id: s.id,
+                    nome: s.nome + (s.chiusa ? ' (chiusa)' : ''),
+                  }))}
+                  attuale={stagione.id}
+                  proposta={proponiAnno(stagione.nome)}
+                  inizio={inputDate(new Date(stagione.fine.getTime() + 86_400_000))}
+                />
+                <PiedeFinestra>
+                  <Invia icona="salva">Salva</Invia>
+                </PiedeFinestra>
+              </FormAzione>
+            </BottoneModale>
+          )
         }
       />
 
@@ -166,7 +176,7 @@ export default async function RinnoviPage({
         role="tablist"
         className="-mx-1 mb-4 flex gap-1 overflow-x-auto border-b border-line px-1 [scrollbar-width:none]"
       >
-        {SCHEDE.map((s) => (
+        {schede.map((s) => (
           <Link
             key={s.chiave}
             href={`/admin/rinnovi?scheda=${s.chiave}`}
@@ -234,6 +244,7 @@ export default async function RinnoviPage({
       {scheda === 'invia' && (
         <SchedaInvia
           stagioneId={stagione.id}
+          gestisce={gestisce}
           anno={stagione.nome}
           modelli={modelli
             .filter((m) => m.attivo)
@@ -258,12 +269,7 @@ export default async function RinnoviPage({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium">
-                          <Link
-                            href={`/admin/rinnovi/pratiche/${p.id}`}
-                            className="hover:text-nvg hover:underline"
-                          >
-                            {nomeCompleto(p.user)}
-                          </Link>
+                          <ChiPratica p={p} apri={gestisce} />
                         </p>
                         <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
                           <Badge tono={p.modello.tipo === 'ISCRIZIONE' ? 'info' : 'neutro'}>
@@ -277,19 +283,21 @@ export default async function RinnoviPage({
                       </div>
                       <div className="flex items-center gap-2">
                         <span className="num text-xs text-muted">{a.percento}%</span>
-                        <AzioneBottone
-                          azione={togliPratica}
-                          valori={{ id: p.id }}
-                          conferma={`Togliere la pratica di ${p.user.nome}? Non la vedrà più.`}
-                          icona="elimina"
-                          className="btn-ghost btn-sm"
-                        >
-                          Togli
-                        </AzioneBottone>
+                        {gestisce && (
+                          <AzioneBottone
+                            azione={togliPratica}
+                            valori={{ id: p.id }}
+                            conferma={`Togliere la pratica di ${p.user.nome}? Non la vedrà più.`}
+                            icona="elimina"
+                            className="btn-ghost btn-sm"
+                          >
+                            Togli
+                          </AzioneBottone>
+                        )}
                       </div>
                     </div>
                     <Barra percento={a.percento} />
-                    <Dettagli p={p} a={a} />
+                    <Dettagli p={p} a={a} gestisce={gestisce} />
                     {p.stato !== 'INVIATA' && (
                       <div className="mt-2">
                         <ElencoQuote quote={p.quote} anno={p.stagione.nome} />
@@ -300,7 +308,7 @@ export default async function RinnoviPage({
               </ul>
             )}
           </div>
-          {rifiutate.length > 0 && (
+          {gestisce && rifiutate.length > 0 && (
             <div className="card">
               <p className="titolo-sezione">Rifiutate</p>
               <ul className="mt-2 divide-y divide-line">
@@ -364,19 +372,14 @@ export default async function RinnoviPage({
                     <th className="py-2 pr-3 font-medium">Modello</th>
                     <th className="py-2 pr-3 font-medium">Completata</th>
                     <th className="py-2 pr-3 font-medium">Quote</th>
-                    <th className="py-2 font-medium">Documenti</th>
+                    {gestisce && <th className="py-2 font-medium">Documenti</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
                   {completate.map(({ p, a }) => (
                     <tr key={p.id}>
                       <td className="py-2 pr-3">
-                        <Link
-                          href={`/admin/rinnovi/pratiche/${p.id}`}
-                          className="hover:text-nvg hover:underline"
-                        >
-                          {nomeCompleto(p.user)}
-                        </Link>
+                        <ChiPratica p={p} apri={gestisce} />
                       </td>
                       <td className="py-2 pr-3 text-muted">{p.modello.nome}</td>
                       <td className="num py-2 pr-3">{fmtDate(p.completataIl)}</td>
@@ -392,9 +395,11 @@ export default async function RinnoviPage({
                           '—'
                         )}
                       </td>
-                      <td className="py-2">
-                        <Documenti p={p} />
-                      </td>
+                      {gestisce && (
+                        <td className="py-2">
+                          <Documenti p={p} />
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -508,12 +513,31 @@ function Barra({ percento }: { percento: number }) {
   );
 }
 
+/** Il nome: per chi gestisce apre la pratica, con cronologia e documenti. */
+function ChiPratica({
+  p,
+  apri,
+}: {
+  p: { id: string; user: Parameters<typeof nomeCompleto>[0] };
+  apri: boolean;
+}) {
+  if (!apri) return <>{nomeCompleto(p.user)}</>;
+  return (
+    <Link href={`/admin/rinnovi/pratiche/${p.id}`} className="hover:text-nvg hover:underline">
+      {nomeCompleto(p.user)}
+    </Link>
+  );
+}
+
 function Dettagli({
   p,
   a,
+  gestisce,
 }: {
   p: Parameters<typeof avanzamento>[0] & { id: string };
   a: ReturnType<typeof avanzamento>;
+  /** I documenti firmati e gli intoppi dell'inoltro li vede solo chi gestisce. */
+  gestisce: boolean;
 }) {
   const conto = contaQuote(p.quote);
   const voce = (fatto: boolean, testo: string) => (
@@ -540,10 +564,10 @@ function Dettagli({
             : `quote ${conto.pagate}/${conto.totale} · ${fmtEuro(conto.incassato)} su ${fmtEuro(conto.importo)}`,
         )}
       {p.inoltrataIl && <span className="text-muted">inoltrati il {fmtDate(p.inoltrataIl)}</span>}
-      {p.erroreInoltro && (
+      {gestisce && p.erroreInoltro && (
         <span className="text-danger">inoltro non partito: {p.erroreInoltro}</span>
       )}
-      <Documenti p={p} senzaTrattino />
+      {gestisce && <Documenti p={p} senzaTrattino />}
     </div>
   );
 }
@@ -578,11 +602,13 @@ function Documenti({
 // ------------------------------------------------------------------ invio
 
 async function SchedaInvia({
+  gestisce,
   stagioneId,
   anno,
   modelli,
   gia,
 }: {
+  gestisce: boolean;
   stagioneId: string;
   anno: string;
   modelli: { id: string; nome: string; tipo: 'ISCRIZIONE' | 'REISCRIZIONE' }[];
@@ -593,9 +619,11 @@ async function SchedaInvia({
       <Vuoto
         testo="Per mandare le iscrizioni serve almeno un modello attivo."
         azione={
-          <Link href="/admin/rinnovi?scheda=modelli" className="btn-primary btn-sm">
-            Prepara un modello
-          </Link>
+          gestisce && (
+            <Link href="/admin/rinnovi?scheda=modelli" className="btn-primary btn-sm">
+              Prepara un modello
+            </Link>
+          )
         }
       />
     );
@@ -644,7 +672,8 @@ async function SchedaInvia({
     const candidato = (p: (typeof persone)[number]): Candidato => ({
       id: p.id,
       nome: nomeCompleto(p),
-      sotto: p.stato === 'DA_RICONFERMARE' ? 'Da riconfermare' : p.email,
+      // l'email la vede chi gestisce: a chi manda e basta serve sapere chi è
+      sotto: p.stato === 'DA_RICONFERMARE' ? 'Da riconfermare' : gestisce ? p.email : '',
       giocate: quante.get(p.id) ?? 0,
       gia: gia.has(p.id),
       programmato: prog.get(p.id) ?? null,
