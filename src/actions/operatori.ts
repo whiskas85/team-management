@@ -620,6 +620,7 @@ export async function eliminaOperatore(_prev: StatoForm, fd: FormData): Promise<
   // gli allegati vivono su disco: vanno rimossi insieme al record
   const { eliminaAllegato } = await import('@/lib/storage');
   for (const c of utente.certificates) await eliminaAllegato(c.filePath);
+  for (const f of [utente.fotoPath, utente.copertinaPath]) if (f) await eliminaAllegato(f);
 
   await prisma.user.delete({ where: { id: userId } });
 

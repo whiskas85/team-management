@@ -1,13 +1,13 @@
-import { BadgeRuolo } from '@/components/BadgeRuolo';
+import { TestataProfilo } from '@/components/TestataProfilo';
 import { conPermessi } from '@/lib/ruoli';
 import { puo } from '@/lib/permessi';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
-import { etichettaStato, vedeAttivitaSquadra, tonoStato } from '@/lib/domain';
-import { fmtDate, iniziali, nomeCompleto, umanizza } from '@/lib/format';
-import { Avatar, Badge, Intestazione, Statistica, Vuoto } from '@/components/ui';
+import { vedeAttivitaSquadra } from '@/lib/domain';
+import { fmtDate, umanizza } from '@/lib/format';
+import { Badge, Statistica, Vuoto } from '@/components/ui';
 import { StatistichePersona } from '@/components/StatistichePersona';
 import { impegni } from '@/lib/impegni';
 import { quadroPersona } from '@/lib/statistiche';
@@ -43,6 +43,7 @@ export default async function SchedaCompagnoPage({
       telefono: true,
       // la faccia e il motto: è la scheda di un compagno, non un tabulato
       fotoPath: true,
+      copertinaPath: true,
       frase: true,
       ruoli: { select: { chiave: true, permessi: true, nome: true, tono: true } },
       stato: true,
@@ -99,46 +100,11 @@ export default async function SchedaCompagnoPage({
         ← Calendario
       </Link>
 
-      <Intestazione titolo={nomeCompleto(utente)} sottotitolo="Scheda operatore" />
-
-      <div className="card mb-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-          <Avatar
-            iniziali={iniziali(utente.nome, utente.cognome)}
-            size="lg"
-            fotoDi={utente.fotoPath ? utente.id : null}
-          />
-          <div className="flex-1">
-            <h2 className="text-xl font-semibold">
-              {utente.nome} {utente.cognome}
-            </h2>
-            {utente.callsign && <p className="text-sm text-nvg">&quot;{utente.callsign}&quot;</p>}
-            {utente.frase && (
-              <p className="mt-2 border-l-2 border-nvg/40 pl-2 text-sm italic text-ink/80">
-                {utente.frase}
-              </p>
-            )}
-            <div className="mt-2 flex flex-wrap gap-2">
-              <Badge tono={tonoStato[utente.stato]}>{etichettaStato[utente.stato]}</Badge>
-              {utente.ruoli.map((r) => (
-                <BadgeRuolo key={r.nome} ruolo={r} />
-              ))}
-            </div>
-            <p className="mt-2 text-xs text-muted num">
-              In squadra dal {fmtDate(utente.createdAt)}
-            </p>
-          </div>
+      <TestataProfilo utente={utente} numeri={`In squadra dal ${fmtDate(utente.createdAt)}`}>
+        <div className="mt-4 flex justify-center">
+          <AzioniContatto telefono={utente.telefono} email={utente.email} nome={utente.nome} />
         </div>
-
-        <div className="mt-5 border-t border-line pt-4">
-          <p className="titolo-sezione mb-3">Contatti</p>
-          <AzioniContatto
-            telefono={utente.telefono}
-            email={utente.email}
-            nome={utente.nome}
-          />
-        </div>
-      </div>
+      </TestataProfilo>
 
       <StatistichePersona
         righe={quadro.righe}

@@ -193,7 +193,7 @@ export const AIUTO: VoceAiuto[] = [
     cosa: 'I dati per soccorrere qualcuno: chi avvisare, il suo telefono, gruppo sanguigno, allergie e note mediche.',
     perChi: 'Admin',
     passi: [
-      { titolo: 'Da dove vengono', testo: 'Ognuno li scrive nel proprio profilo, in **Emergenze e dati sanitari**.' },
+      { titolo: 'Da dove vengono', testo: 'Ognuno li scrive nel proprio profilo, scheda **Dati**, in **Emergenze e dati sanitari**.' },
       { titolo: 'In campo', testo: 'Mentre un’attività è in corso, admin e Team Leader trovano nella scheda il riquadro **ICE · chi c’è**, chiuso: si apre con la freccia e mostra solo i dati di chi è presente.' },
     ],
     parole: 'emergenza soccorso sanitari allergie gruppo sanguigno ice',
@@ -208,7 +208,8 @@ export const AIUTO: VoceAiuto[] = [
     passi: [
       { titolo: 'Come essere pagato', testo: 'Nella sezione **Come essere pagato** aggiungi i tuoi metodi — bonifico con intestatario e IBAN, PayPal, Satispay — con [[g:aggiungi|Aggiungi metodo]]. Quando la squadra ti deve dei soldi, chi registra l’uscita in cassa li trova già pronti: un link diventa «Paga», un IBAN si copia. Da Android, con l’app installata, puoi anche **condividere** il tuo link PayPal/Satispay o l’IBAN dall’app che lo mostra: scegli questa app e arrivi al modulo già compilato.' },
       { titolo: 'La mia cassa', testo: 'Per i soldi che raccogli tu: [[g:aggiungi|Crea la mia cassa]], poi la trovi nel menu con i suoi metodi, le quote da confermare, entrate e uscite e i crediti. La gestisci solo tu. Le quote di un’attività ci arrivano se chi la organizza la sceglie come cassa.' },
-      { titolo: 'In cima', testo: 'Foto, nome e i riquadri della tua situazione: presenze dell’anno, certificato, tessera FIGT, da saldare, credito, da quando sei nel club. Tocca la foto per cambiarla o ritagliarla.' },
+      { titolo: 'Foto e copertina', testo: 'La macchina fotografica sulla foto e quella sulla copertina aprono la scelta dell’immagine: la trascini, la ingrandisci e premi [[p:salva|Salva]]. Le vedono anche i compagni, sulla tua scheda.' },
+      { titolo: 'Le schede', testo: '**Panoramica**: in breve chi sei, chi avvisare in emergenza e la tua situazione (presenze, certificato, tessera, quote, credito). **Attività**: a cosa hai partecipato quest’anno. **Dati**: quello che compili tu, pagamenti compresi. **Impostazioni**: notifiche, aspetto, privacy, email, password. [[g:modifica]] sulla copertina porta ai dati.' },
       { titolo: 'I dati', testo: 'Ogni sezione si apre toccandone il titolo e ha il suo pulsante: [[p:salva|Salva anagrafica]], [[p:salva|Salva recapiti]], [[p:salva|Salva dati di emergenza]]. Quelle ancora incomplete si aprono da sole.' },
       { titolo: 'Emergenze e dati sanitari', testo: 'Chi avvisare, il suo telefono, gruppo sanguigno, allergie e terapie: li legge solo chi deve soccorrerti.' },
       { titolo: 'Verifica in due passaggi', testo: 'Facoltativa. [[p:scudo|Attiva]] mostra un codice QR da inquadrare con Google Authenticator (o un’app simile); scrivi il codice di sei cifre e si accende. Da lì, all’accesso, dopo la password ti chiede il codice dell’app. Salva i **codici di recupero**: se perdi il telefono ognuno ti fa entrare una volta. Senza telefono né codici, l’admin la spegne dalla tua scheda.' },
@@ -217,9 +218,9 @@ export const AIUTO: VoceAiuto[] = [
       { titolo: 'App collegate', testo: 'Se entri in qualche app con il tuo account del gestionale (un gioco, un sito di tornei), qui le vedi con cosa sanno di te, e [[g|Togli l’accesso]] quando vuoi.' },
       { titolo: 'La mia email', testo: 'Dice se la tua email è [[b:ok|verificata]]. Se non lo è, [[p:email|Mandami l’email di verifica]] ti manda un link: aprilo e premi «Confermo». Serve per la password: se la dimentichi, il link per entrare arriva all’email dell’account. Gli avvisi del gestionale arrivano solo come notifiche.' },
       { titolo: 'Aspetto, privacy, password', testo: '**Aspetto e accessibilità** sceglie il tema (vedi «Chiaro, scuro e accessibilità»). **Privacy e consensi** per rileggere l’informativa e cambiare i consensi; **Cambia password** chiede quella attuale.' },
-      { titolo: 'Partecipazioni', testo: 'In fondo, le attività dell’anno a cui hai partecipato.' },
+      { titolo: 'Partecipazioni', testo: 'Nella scheda **Attività**, quelle dell’anno a cui hai partecipato.' },
     ],
-    parole: 'account dati personali email verifica password foto tema accessibilità notifiche consensi privacy anagrafica recapiti',
+    parole: 'copertina schede account dati personali email verifica password foto tema accessibilità notifiche consensi privacy anagrafica recapiti',
   },
   {
     chiave: 'tema',
@@ -228,7 +229,7 @@ export const AIUTO: VoceAiuto[] = [
     cosa: 'Come cambiare l’aspetto del gestionale solo per te.',
     passi: [
       { titolo: 'Chiaro / Scuro', testo: 'Tocca il tuo nome in alto a destra e scegli ☀ Chiaro o ☾ Scuro: vale solo per te, su tutti i tuoi dispositivi.' },
-      { titolo: 'Temi di accessibilità', testo: 'Nel profilo, **Aspetto e accessibilità**: il tema della squadra, l’alto contrasto (scuro o chiaro) per chi vede poco, i temi per daltonici rosso-verde e blu-giallo. **Testo più grande** ingrandisce tutto, pulsanti compresi, e si somma a qualunque tema: si sceglie a parte **sul computer** e **sul telefono**. Guarda l’anteprima e premi [[p:salva|Salva l’aspetto]].' },
+      { titolo: 'Temi di accessibilità', testo: 'Nel profilo, scheda **Impostazioni**, **Aspetto e accessibilità**: il tema della squadra, l’alto contrasto (scuro o chiaro) per chi vede poco, i temi per daltonici rosso-verde e blu-giallo. **Testo più grande** ingrandisce tutto, pulsanti compresi, e si somma a qualunque tema: si sceglie a parte **sul computer** e **sul telefono**. Guarda l’anteprima e premi [[p:salva|Salva l’aspetto]].' },
     ],
     parole: 'tema notte giorno chiaro scuro daltonici ipovedenti contrasto testo grande aspetto',
   },

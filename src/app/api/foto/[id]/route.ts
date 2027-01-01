@@ -16,12 +16,16 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   const { id } = await ctx.params;
   const utente = await prisma.user.findUnique({
     where: { id },
-    select: { fotoPath: true },
+    select: { fotoPath: true, copertinaPath: true },
   });
+  const cerca = new URL(req.url).searchParams;
+  // ?copertina: la fascia larga del profilo, invece della faccia
+  const copertina = cerca.has('copertina');
+  const file = copertina ? utente?.copertinaPath : utente?.fotoPath;
   // «niente foto» si ricorda per qualche minuto: gli avatar la provano anche
   // dove non sanno se c'è (components/Persona), e senza cache il browser la
   // richiederebbe a ogni pagina
-  if (!utente?.fotoPath) {
+  if (!file) {
     return new NextResponse('Nessuna foto', {
       status: 404,
       headers: { 'Cache-Control': 'private, max-age=300' },
@@ -29,13 +33,13 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   }
 
   // ?mini=1: la copia piccola, per avatar ed elenchi
-  if (new URL(req.url).searchParams.has('mini')) {
-    const mini = await leggiMiniatura(utente.fotoPath);
+  if (!copertina && cerca.has('mini')) {
+    const mini = await leggiMiniatura(file);
     if (mini) return rispostaMiniatura(mini);
   }
 
   try {
-    const buffer = await readFile(percorsoAssoluto(utente.fotoPath));
+    const buffer = await readFile(percorsoAssoluto(file));
     return new NextResponse(new Uint8Array(buffer), {
       headers: {
         'Content-Type': 'image/jpeg',

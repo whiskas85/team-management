@@ -203,6 +203,8 @@ model User {
   allergie             String? // allergie e note mediche, su più righe
   /// Foto del profilo: percorso relativo dentro UPLOAD_DIR.
   fotoPath             String?
+  /// La copertina del profilo, la fascia larga dietro alla foto: come fotoPath.
+  copertinaPath        String?
   /// Il tema scelto per sé: nullo = quello della squadra; altrimenti uno di
   /// accessibilità (vedi src/lib/tema.ts).
   tema                 String?

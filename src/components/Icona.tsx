@@ -32,6 +32,7 @@ export type NomeIcona =
   | 'approva'
   | 'rifiuta'
   | 'carica'
+  | 'fotocamera'
   | 'scarica'
   | 'salva'
   | 'aggiungi'
@@ -111,6 +112,8 @@ const PATHS: Record<NomeIcona, string> = {
   incassa: 'M17 6.8A6.5 6.5 0 0 0 7.6 12 6.5 6.5 0 0 0 17 17.2M4 10.5h8M4 13.5h8',
   approva: 'M4 12.5l5 5L20 6.5',
   rifiuta: 'M6 6l12 12M18 6L6 18',
+  fotocamera:
+    'M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1ZM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z',
   carica: 'M12 16V4M8 8l4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3',
   scarica: 'M12 4v12M8 12l4 4 4-4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3',
   salva: 'M5 4h11l3 3v13H5zM8 4v5h7M8 13h8v7H8z',

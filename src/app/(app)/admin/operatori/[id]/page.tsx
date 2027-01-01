@@ -1,8 +1,8 @@
+import { TestataProfilo } from '@/components/TestataProfilo';
 import { serverPosta } from '@/lib/posta';
 import { linkVedi } from '@/lib/vedi';
 import { puo } from '@/lib/permessi';
 import { SELEZIONE_RUOLI, eAdmin } from '@/lib/ruoli';
-import { BadgeRuolo } from '@/components/BadgeRuolo';
 import { BottoneVediCome } from '@/components/VediCome';
 import Link from 'next/link';
 import { headers } from 'next/headers';
@@ -11,27 +11,23 @@ import { notFound, redirect } from 'next/navigation';
 import { requirePermesso } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import {
-  etichettaStato,
-  isContatto,
+    isContatto,
   statoEffettivo,
   tonoCertificato,
   tonoFigt,
   tonoIscrizione,
   tonoPagamento,
-  tonoStato,
-  vedeAreaTesseramento,
+    vedeAreaTesseramento,
 } from '@/lib/domain';
 import {
   fmtDate,
   fmtDateTime,
   fmtEuro,
-  iniziali,
-  inputDate,
-  nomeCompleto,
-  umanizza,
+    inputDate,
+    umanizza,
 } from '@/lib/format';
 import { Partecipazioni } from '@/components/Partecipazioni';
-import { Avatar, Badge, Campo, Dato, Intestazione, Statistica, Vuoto } from '@/components/ui';
+import { Badge, Campo, Dato, Statistica, Vuoto } from '@/components/ui';
 import { Anello, Barre, mesiRecenti } from '@/components/Grafico';
 import { Conferma, Fisarmonica, FormAzione } from '@/components/Form';
 import { azzeraMfa } from '@/actions/mfa';
@@ -180,35 +176,23 @@ export default async function SchedaOperatorePage({ params }: { params: Promise<
         ← {contatto ? 'Nuovi' : 'Operatori'}
       </Link>
 
-      <Intestazione titolo={nomeCompleto(utente)} sottotitolo={utente.email} />
-
-      <div className="card mb-6 flex flex-col gap-4 sm:flex-row sm:items-center">
-        <Avatar
-          iniziali={iniziali(utente.nome, utente.cognome)}
-          size="lg"
-          fotoDi={utente.fotoPath ? utente.id : null}
-        />
-        <div className="flex-1">
-          <div className="flex flex-wrap gap-2">
-            <Badge tono={tonoStato[utente.stato]}>{etichettaStato[utente.stato]}</Badge>
-            {utente.ruoli.map((r) => (
-              <BadgeRuolo key={r.id} ruolo={r} />
-            ))}
-            {puo(me, 'sistema.vedi_come') && utente.id !== me.id && !me.vistoDa && (
-              <BottoneVediCome userId={utente.id} nome={utente.callsign || utente.nome} />
-            )}
+      <TestataProfilo
+        utente={utente}
+        numeri={utente.email}
+        badge={
+          <>
             {tesserato &&
               (statoCert ? (
                 <Badge tono={tonoCertificato[statoCert]}>Certificato {umanizza(statoCert)}</Badge>
               ) : (
                 <Badge tono="danger">Nessun certificato</Badge>
               ))}
-          </div>
-          {utente.frase && (
-            <p className="mt-2 border-l-2 border-nvg/40 pl-2 text-sm italic text-ink/80">
-              {utente.frase}
-            </p>
-          )}
+            {puo(me, 'sistema.vedi_come') && utente.id !== me.id && !me.vistoDa && (
+              <BottoneVediCome userId={utente.id} nome={utente.callsign || utente.nome} />
+            )}
+          </>
+        }
+      >
           {/* Vista l'ultima volta, non «entrata» l'ultima volta: chi ha
               spuntato «ricordami» non fa un accesso per due mesi pur usando il
               gestionale tutti i giorni, e da qui sembrava sparito. L'accesso
@@ -242,16 +226,15 @@ export default async function SchedaOperatorePage({ params }: { params: Promise<
               Ha chiesto la cancellazione dei dati il {fmtDate(utente.cancellazioneChiesta)}.
             </p>
           )}
-          <div className="mt-3">
-            <AzioniContatto
-              telefono={utente.telefono}
-              email={utente.email}
-              nome={utente.nome}
-              compatto
-            />
-          </div>
+        <div className="mt-3 flex justify-center">
+          <AzioniContatto
+            telefono={utente.telefono}
+            email={utente.email}
+            nome={utente.nome}
+            compatto
+          />
         </div>
-      </div>
+      </TestataProfilo>
 
       {/* -------------------------------------------------- numeri e grafici */}
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">

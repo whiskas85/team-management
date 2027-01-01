@@ -5,6 +5,26 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.140.0 — 1 gennaio 2027
+
+### Aggiunto
+
+- **La copertina del profilo.** Una foto larga dietro alla propria: si carica, si
+  trascina per inquadrarla e si salva. La vedono anche i compagni.
+
+### Cambiato
+
+- **Il profilo è rifatto sul modello dei social.** Copertina, foto grande al
+  centro con la macchina fotografica per cambiarla, nome e motto, e sotto quattro
+  schede: Panoramica (con «In breve»), Attività, Dati e Impostazioni.
+- La scheda di un compagno e quella che vede la segreteria hanno la stessa testata.
+- Ritagliando una foto l'anteprima mostra tutta l'immagine mentre la si sposta, e
+  non restano più bordi vuoti.
+
+### Corretto
+
+- Cancellando una persona si cancellano anche la sua foto e la sua copertina.
+
 ## 3.139.0 — 1 gennaio 2027
 
 ### Aggiunto

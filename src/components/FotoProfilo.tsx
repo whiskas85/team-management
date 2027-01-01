@@ -1,51 +1,50 @@
 'use client';
 
 import { useState } from 'react';
-import { Avatar } from './ui';
+import { salvaCopertina, salvaFotoProfilo } from '@/actions/foto';
 import { Icona } from './Icona';
 import { RitagliaFoto } from './RitagliaFoto';
 import { Foglio } from './Foglio';
 
 /**
- * L'avatar con la matita nell'angolo. La foto si cambia da dove la si vede,
- * non da una casella a parte in fondo alla pagina: il gesto naturale è toccare
- * la propria immagine.
+ * La macchina fotografica sulla foto e sulla copertina: si cambiano da dove si
+ * vedono, non da una casella a parte in fondo alla pagina.
  */
-export function FotoProfilo({
-  utenteId,
-  iniziali,
-  haFoto,
+export function CambiaFoto({
+  cosa,
+  attuale,
+  className = '',
 }: {
-  utenteId: string;
-  iniziali: string;
-  haFoto: boolean;
+  cosa: 'foto' | 'copertina';
+  /** L'indirizzo dell'immagine di adesso, se c'è. */
+  attuale: string | null;
+  className?: string;
 }) {
   const [aperto, setAperto] = useState(false);
+  const titolo = cosa === 'foto' ? 'Foto del profilo' : 'Copertina';
+  const nome = `${attuale ? 'Cambia' : 'Aggiungi'} ${cosa === 'foto' ? 'la foto del profilo' : 'la copertina'}`;
 
   return (
     <>
       <button
         type="button"
         onClick={() => setAperto(true)}
-        className="group relative shrink-0 rounded-full"
-        aria-label={haFoto ? 'Cambia la foto del profilo' : 'Aggiungi una foto del profilo'}
-        title={haFoto ? 'Cambia foto' : 'Aggiungi foto'}
+        className={`flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface text-ink transition-colors hover:border-nvg hover:text-nvg ${className}`}
+        aria-label={nome}
+        title={nome}
       >
-        <Avatar iniziali={iniziali} size="lg" fotoDi={haFoto ? utenteId : null} />
-        <span className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full border border-nvg/50 bg-surface text-nvg transition-colors group-hover:bg-nvg group-hover:text-bg">
-          <Icona nome="modifica" size={12} />
-        </span>
+        <Icona nome="fotocamera" size={19} />
       </button>
 
       {aperto && (
         <Foglio
           onChiuso={() => setAperto(false)}
-          etichetta="Foto del profilo"
+          etichetta={titolo}
           foglio="sm:max-w-xl"
           contenuto="p-5"
           testata={(chiudi) => (
             <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-3 sm:pt-4">
-              <h2 className="text-base font-semibold">Foto del profilo</h2>
+              <h2 className="text-base font-semibold">{titolo}</h2>
               <button
                 type="button"
                 onClick={chiudi}
@@ -57,7 +56,15 @@ export function FotoProfilo({
             </div>
           )}
         >
-          {() => <RitagliaFoto fotoAttuale={haFoto ? `/api/foto/${utenteId}` : null} />}
+          {(chiudi) => (
+            <RitagliaFoto
+              fotoAttuale={attuale}
+              cosa={cosa}
+              forma={cosa === 'foto' ? 'tonda' : 'larga'}
+              azione={cosa === 'foto' ? salvaFotoProfilo : salvaCopertina}
+              onFatto={chiudi}
+            />
+          )}
         </Foglio>
       )}
     </>

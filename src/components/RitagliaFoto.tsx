@@ -4,12 +4,13 @@ import { useRef, useState, useTransition } from 'react';
 import { Icona } from './Icona';
 import { salvaFotoProfilo } from '@/actions/foto';
 
-const LATO = 512; // la foto viene salvata quadrata a questa dimensione
+/** Come viene salvata: la foto quadrata, la copertina larga il doppio dell'altezza. */
+const MISURE = { tonda: [512, 512], larga: [1600, 800] } as const;
 
 /**
- * Ritaglio della foto profilo, tutto nel browser: si sposta e si ingrandisce
- * l'immagine dentro una maschera tonda, e al server arriva già il quadrato
- * finito. Così non serve nessuna libreria e non si caricano file enormi.
+ * Ritaglio della foto profilo (o della copertina), tutto nel browser: si sposta
+ * e si ingrandisce l'immagine dentro una maschera, e al server arriva già
+ * l'inquadratura finita. Così non serve nessuna libreria e non si caricano file enormi.
  */
 export function RitagliaFoto({
   fotoAttuale,
@@ -17,6 +18,8 @@ export function RitagliaFoto({
   png = false,
   cosa = 'foto',
   rimovibile = true,
+  forma = 'tonda',
+  onFatto,
 }: {
   fotoAttuale: string | null;
   /** Dove va il ritaglio: la foto profilo, se non si dice altro. */
@@ -24,16 +27,25 @@ export function RitagliaFoto({
   /** PNG con lo sfondo trasparente: per un logo disegnato. */
   png?: boolean;
   /** Come chiamarla nei pulsanti e nei messaggi. */
-  cosa?: 'foto' | 'logo';
+  cosa?: 'foto' | 'logo' | 'copertina';
   /** Se c'è il pulsante per toglierla: un logo di partenza si sostituisce e basta. */
   rimovibile?: boolean;
+  /** La maschera: tonda per la foto, larga per la copertina. */
+  forma?: keyof typeof MISURE;
+  /** A lavoro finito: la finestra che lo contiene si chiude. */
+  onFatto?: () => void;
 }) {
-  const Cosa = cosa === 'logo' ? 'Logo' : 'Foto';
+  const Cosa = { logo: 'Logo', foto: 'Foto', copertina: 'Copertina' }[cosa];
+  const larga = forma === 'larga';
   const [sorgente, setSorgente] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
   const [pos, setPos] = useState({ x: 0, y: 0 });
   const [esito, setEsito] = useState<{ tipo: 'ok' | 'errore'; testo: string } | null>(null);
   const [inCorso, avvia] = useTransition();
+
+  // quanto è grande la maschera sullo schermo e l'immagine che la riempie
+  const [misura, setMisura] = useState({ w: 256, h: 256, iw: 256, ih: 256 });
+  const maschera = useRef<HTMLDivElement>(null);
 
   const immagine = useRef<HTMLImageElement | null>(null);
   const trascina = useRef<{ x: number; y: number } | null>(null);
@@ -54,31 +66,49 @@ export function RitagliaFoto({
     lettore.readAsDataURL(file);
   };
 
+  /** Caricata l'immagine: quanto è grande per riempire la maschera senza vuoti. */
+  const adatta = (img: HTMLImageElement) => {
+    const m = maschera.current;
+    if (!m || !img.naturalWidth) return;
+    const w = m.clientWidth;
+    const h = m.clientHeight;
+    const k = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+    setMisura({ w, h, iw: img.naturalWidth * k, ih: img.naturalHeight * k });
+  };
+
+  /** Una foto non lascia mai vuoti ai bordi; un logo si sposta dove si vuole. */
+  const dentro = (p: { x: number; y: number }, z: number) => {
+    if (png) return p;
+    const mx = Math.max(0, (misura.iw * z - misura.w) / 2);
+    const my = Math.max(0, (misura.ih * z - misura.h) / 2);
+    return {
+      x: Math.min(mx, Math.max(-mx, p.x)),
+      y: Math.min(my, Math.max(-my, p.y)),
+    };
+  };
+
   /** Disegna la porzione visibile sul canvas e la manda al server. */
   const salva = () => {
     const img = immagine.current;
     if (!img) return;
 
+    const [LARGO, ALTO] = MISURE[forma];
     const tela = document.createElement('canvas');
-    tela.width = LATO;
-    tela.height = LATO;
+    tela.width = LARGO;
+    tela.height = ALTO;
     const ctx = tela.getContext('2d');
     if (!ctx) return;
 
-    // l'anteprima è un quadrato di 256px: replichiamo la stessa inquadratura
-    const anteprima = 256;
-    const scala = LATO / anteprima;
-    const base = Math.max(anteprima / img.naturalWidth, anteprima / img.naturalHeight);
-    const fattore = base * zoom * scala;
-
-    const larghezza = img.naturalWidth * fattore;
-    const altezza = img.naturalHeight * fattore;
-    const x = (LATO - larghezza) / 2 + pos.x * scala;
-    const y = (LATO - altezza) / 2 + pos.y * scala;
+    // la stessa inquadratura dell'anteprima, in grande
+    const scala = LARGO / misura.w;
+    const larghezza = misura.iw * zoom * scala;
+    const altezza = misura.ih * zoom * scala;
+    const x = (LARGO - larghezza) / 2 + pos.x * scala;
+    const y = (ALTO - altezza) / 2 + pos.y * scala;
 
     if (!png) {
       ctx.fillStyle = '#0e110e';
-      ctx.fillRect(0, 0, LATO, LATO);
+      ctx.fillRect(0, 0, LARGO, ALTO);
     }
     ctx.drawImage(img, x, y, larghezza, altezza);
 
@@ -90,6 +120,7 @@ export function RitagliaFoto({
       else {
         setEsito({ tipo: 'ok', testo: `${Cosa} aggiornat${cosa === 'logo' ? 'o' : 'a'}.` });
         setSorgente(null);
+        onFatto?.();
       }
     });
   };
@@ -98,7 +129,10 @@ export function RitagliaFoto({
     avvia(async () => {
       const risposta = await azione(null);
       if (risposta.errore) setEsito({ tipo: 'errore', testo: risposta.errore });
-      else setEsito({ tipo: 'ok', testo: `${Cosa} rimoss${cosa === 'logo' ? 'o' : 'a'}.` });
+      else {
+        setEsito({ tipo: 'ok', testo: `${Cosa} rimoss${cosa === 'logo' ? 'o' : 'a'}.` });
+        onFatto?.();
+      }
     });
 
   return (
@@ -117,19 +151,27 @@ export function RitagliaFoto({
 
       {!sorgente ? (
         <div className="flex flex-wrap items-center gap-4">
-          <span className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border border-line bg-surface2">
+          <span
+            className={`flex shrink-0 items-center justify-center overflow-hidden border border-line bg-surface2 ${
+              larga ? 'aspect-[2/1] w-full rounded-lg' : 'h-24 w-24 rounded-full'
+            }`}
+          >
             {fotoAttuale ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={fotoAttuale} alt={Cosa} className="h-full w-full object-cover" />
             ) : (
-              <Icona nome="profilo" size={32} />
+              <Icona nome={larga ? 'fotocamera' : 'profilo'} size={32} />
             )}
           </span>
 
-          <div className="flex flex-wrap gap-2">
+          <div className={`flex flex-wrap gap-2 ${larga ? 'w-full justify-end' : ''}`}>
             <label className="btn-ghost cursor-pointer">
               <Icona nome="carica" size={15} />
-              {fotoAttuale ? `Cambia ${cosa}` : cosa === 'logo' ? 'Carica un logo' : 'Carica una foto'}
+              {fotoAttuale
+                ? `Cambia ${cosa}`
+                : cosa === 'logo'
+                  ? 'Carica un logo'
+                  : 'Carica una foto'}
               <input
                 type="file"
                 accept="image/*"
@@ -152,16 +194,24 @@ export function RitagliaFoto({
         </div>
       ) : (
         <div className="space-y-3">
-          {/* maschera tonda: si trascina l'immagine sotto */}
+          {/* la maschera: si trascina l'immagine sotto */}
           <div
-            className="relative mx-auto h-64 w-64 cursor-move touch-none overflow-hidden rounded-full border-2 border-nvg/50 bg-surface2"
+            ref={maschera}
+            className={`relative mx-auto cursor-move touch-none overflow-hidden bg-surface2 ring-2 ring-nvg/50 ${
+              larga ? 'aspect-[2/1] w-full rounded-lg' : 'h-64 w-64 rounded-full'
+            }`}
             onPointerDown={(e) => {
               trascina.current = { x: e.clientX - pos.x, y: e.clientY - pos.y };
               e.currentTarget.setPointerCapture(e.pointerId);
             }}
             onPointerMove={(e) => {
               if (!trascina.current) return;
-              setPos({ x: e.clientX - trascina.current.x, y: e.clientY - trascina.current.y });
+              setPos(
+                dentro(
+                  { x: e.clientX - trascina.current.x, y: e.clientY - trascina.current.y },
+                  zoom,
+                ),
+              );
             }}
             onPointerUp={() => {
               trascina.current = null;
@@ -173,12 +223,12 @@ export function RitagliaFoto({
               src={sorgente}
               alt="Da ritagliare"
               draggable={false}
+              onLoad={(e) => adatta(e.currentTarget)}
               className="pointer-events-none absolute left-1/2 top-1/2 max-w-none"
               style={{
                 transform: `translate(-50%, -50%) translate(${pos.x}px, ${pos.y}px) scale(${zoom})`,
-                width: 256,
-                height: 256,
-                objectFit: 'cover',
+                width: misura.iw,
+                height: misura.ih,
               }}
             />
           </div>
@@ -191,7 +241,12 @@ export function RitagliaFoto({
               max="3"
               step="0.02"
               value={zoom}
-              onChange={(e) => setZoom(Number(e.target.value))}
+              onChange={(e) => {
+                const z = Number(e.target.value);
+                setZoom(z);
+                setPos((p) => dentro(p, z));
+              }}
+              aria-label="Ingrandimento"
               className="flex-1 accent-[color:var(--nvg)]"
             />
             <span className="num w-12 text-right text-xs text-muted">{zoom.toFixed(1)}×</span>
@@ -199,18 +254,10 @@ export function RitagliaFoto({
 
           <p className="text-center text-[11px] text-muted">
             Trascina per spostare, usa il cursore per ingrandire.
+            {larga && ' Sul computer la fascia è più bassa: il soggetto sta bene al centro.'}
           </p>
 
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={salva}
-              disabled={inCorso}
-              className="btn-primary flex-1"
-            >
-              <Icona nome="salva" size={15} />
-              {inCorso ? 'Salvo…' : `Salva ${cosa === 'logo' ? 'il logo' : 'la foto'}`}
-            </button>
+          <div className="flex flex-wrap justify-end gap-2">
             <button
               type="button"
               onClick={() => setSorgente(null)}
@@ -218,6 +265,10 @@ export function RitagliaFoto({
               disabled={inCorso}
             >
               Annulla
+            </button>
+            <button type="button" onClick={salva} disabled={inCorso} className="btn-primary">
+              <Icona nome="salva" size={15} />
+              {inCorso ? 'Salvo…' : 'Salva'}
             </button>
           </div>
         </div>
