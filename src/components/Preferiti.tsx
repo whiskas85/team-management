@@ -56,9 +56,7 @@ export function Stellina() {
       }`}
     >
       <Icona nome="titolare" size={18} riempi={acceso} />
-      <span className="sr-only">
-        {acceso ? 'Togli dai preferiti' : 'Metti nei preferiti'}
-      </span>
+      <span className="sr-only">{acceso ? 'Togli dai preferiti' : 'Metti nei preferiti'}</span>
     </button>
   );
 }

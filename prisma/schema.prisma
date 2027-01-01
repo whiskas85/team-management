@@ -344,6 +344,7 @@ model User {
   appelliFatti          Event[]                 @relation("AppelloDi")
   iscrizioniPush        IscrizionePush[]        @relation("PushDi")
   notifiche             Notifica[]
+  vociNascoste          VoceNascosta[]
   caselle               AccessoCasella[]
   organizzaEventi       Event[]        @relation("OrganizzatoreDi")
   referenteSquadra      ReferenteMiaSquadra[]
@@ -2639,6 +2640,18 @@ model Preferito {
 
   @@id([userId, href])
   @@index([userId, ordine])
+}
+
+/// Le voci che una persona ha tolto dal suo menu.
+///
+/// Non è un permesso: la pagina si apre lo stesso, si trova con la ricerca e
+/// torna a vedersi con l'occhietto. Serve a tenere corto il proprio menu.
+model VoceNascosta {
+  userId String
+  utente User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  href   String
+
+  @@id([userId, href])
 }
 
 /// Chi ha letto e accettato un regolamento, e quale versione.

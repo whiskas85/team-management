@@ -5,6 +5,17 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.136.0 — 1 gennaio 2027
+
+### Aggiunto
+
+- **Un menu nuovo sul computer.** A sinistra una colonna stretta con i gruppi:
+  ognuno apre le sue pagine in riquadri grandi. «Tutto» le mostra tutte insieme.
+  La ricerca è già pronta: si apre il menu e si scrive.
+- **Il menu si accorcia come si vuole.** La matita fa scegliere quali voci
+  vedere, sul computer e sul telefono. Quelle nascoste si trovano cercandole, e
+  l'occhietto le mostra tratteggiate. Ognuno sceglie per sé.
+
 ## 3.135.0 — 1 gennaio 2027
 
 ### Aggiunto

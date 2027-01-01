@@ -102,3 +102,24 @@ export async function riordinaPreferiti(hrefs: string[]): Promise<StatoForm> {
   aggiorna();
   return { ok: 'Ordine salvato.' };
 }
+
+/**
+ * Toglie una voce dal proprio menu, o ce la rimette.
+ *
+ * Vale solo per chi lo fa e solo per il menu: la pagina resta dov'è, la
+ * ricerca la trova e l'occhietto la mostra.
+ */
+export async function mostraVoce(href: string, visibile: boolean): Promise<StatoForm> {
+  const me = await requireUser();
+  if (typeof href !== 'string' || !href.startsWith('/') || href.length > 200)
+    return { errore: 'Indirizzo non valido.' };
+
+  if (visibile) await prisma.voceNascosta.deleteMany({ where: { userId: me.id, href } });
+  else
+    await prisma.voceNascosta.createMany({
+      data: [{ userId: me.id, href }],
+      skipDuplicates: true,
+    });
+  aggiorna();
+  return { ok: visibile ? 'Di nuovo nel menu.' : 'Nascosta dal menu.' };
+}

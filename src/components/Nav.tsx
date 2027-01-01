@@ -10,6 +10,7 @@ import { ElencoPreferiti } from './Preferiti';
 import { MenuUtente } from './MenuUtente';
 import { Omnisearch } from './Omnisearch';
 import { Foglio } from './Foglio';
+import { BarraGruppi, VociPerGruppo, useNascoste } from './MenuGruppi';
 import { VERSIONE } from '@/lib/versione';
 
 export type VoceMenu = {
@@ -38,6 +39,8 @@ export type VoceMenu = {
   riepilogo?: boolean;
   /** Se questa persona se l'è messa da parte con la stellina. */
   preferito?: boolean;
+  /** Tolta dal proprio menu: si trova cercandola, o con l'occhietto. */
+  nascosta?: boolean;
   /**
    * Le viste dentro la pagina: «Calendario · Storico», «Operatori · Avvisi».
    *
@@ -83,7 +86,7 @@ type Props = {
 /** Dove si aggancia l'intestazione in test: sotto la fascia gialla, tacca compresa. */
 const TOP_TEST = 'calc(1.75rem + env(safe-area-inset-top))';
 
-const ETICHETTA_GRUPPO: Record<string, string> = {
+export const ETICHETTA_GRUPPO: Record<string, string> = {
   principale: 'Operativo',
   annunci: 'Annunci',
   sondaggi: 'Sondaggi',
@@ -177,6 +180,9 @@ export function Nav({
   // leggendo
   const nascoste = barreVia && !apertoMenu;
 
+  // togliere una voce dal menu si vede subito, senza aspettare il server
+  const { conStato, commuta } = useNascoste(voci);
+
   const gruppi = [
     'principale',
     'annunci',
@@ -189,7 +195,7 @@ export function Nav({
     'segreteria',
     'comando',
     'sistema',
-  ].filter((g) => voci.some((v) => v.gruppo === g));
+  ].filter((g) => conStato.some((v) => v.gruppo === g));
   // I preferiti, nell'ordine scelto da chi guarda. Si risolvono contro il menu
   // vero invece di conservare etichetta e icona: una voce rinominata si
   // rinomina anche qui, e una che questa persona non può più vedere sparisce
@@ -203,112 +209,24 @@ export function Nav({
   // le notifiche e il menu: la campanella si aggiunge, non toglie il posto a
   // nessuno. Chi non ha preferiti si tiene le prime quattro voci operative.
   const rapide = (
-    vociPreferite.length > 0 ? vociPreferite : voci.filter((v) => v.gruppo === 'principale')
+    vociPreferite.length > 0
+      ? vociPreferite
+      : conStato.filter((v) => v.gruppo === 'principale' && !v.nascosta)
   )
     .filter((v) => v.href !== '/notifiche')
     .slice(0, 4);
 
   return (
     <>
-      {/* ---------------------------------------------------- sidebar desktop */}
-      <aside
-        data-giro="menu"
-        className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r border-line bg-surface md:flex"
-      >
-        {/* Come sul telefono: logo e nome grandi; sotto il motto e la versione.
-            I margini negativi tengono la fascia alta com'era. */}
-        <Link href="/dashboard" className="flex items-center gap-3 border-b border-line px-4 py-3">
-          <span className="-my-1.5 shrink-0">
-            <Logo size={48} src={marchio.logoUrl} />
-          </span>
-          <div className="-my-1.5 min-w-0 flex-1 leading-tight">
-            {/* un nome lungo si rimpicciolisce invece di finire coi puntini */}
-            <TestoCheSta
-              max={19}
-              min={12}
-              className="num font-bold uppercase leading-none tracking-tight text-ink"
-            >
-              {marchio.nomeGestionale}
-            </TestoCheSta>
-            <p className="num mt-1 truncate text-[9.5px] uppercase leading-[12px] tracking-[0.1em] text-nvg">
-              {marchio.motto}
-            </p>
-            <span className="mt-1 inline-block rounded border border-nvg/40 bg-nvg/10 px-1 text-[9px] font-semibold leading-[13px] text-nvg">
-              v{VERSIONE}
-            </span>
-          </div>
-        </Link>
-
-        <nav className="flex-1 overflow-y-auto px-3 py-4">
-          {/* I preferiti stanno sopra tutto: sono le porte che questa persona
-              apre ogni giorno, e farle cercare in mezzo alle altre trenta
-              vanificherebbe l'averle scelte. */}
-          {vociPreferite.length > 0 && (
-            <div className="mb-5">
-              <p className="titolo-sezione px-2 pb-2">Preferiti</p>
-              <ElencoPreferiti
-                voci={vociPreferite}
-                acceso={acceso}
-                riga={(v, { attivo, presa }) => (
-                  <span
-                    className={`flex items-center gap-3 rounded-md px-2.5 py-2 text-sm transition-colors ${
-                      presa
-                        ? 'bg-nvg/20 text-nvg shadow-lg ring-1 ring-nvg/40'
-                        : attivo
-                          ? 'bg-nvg/10 text-nvg'
-                          : 'text-ink/80 hover:bg-surface2 hover:text-ink'
-                    }`}
-                  >
-                    <Icona nome={v.icona} size={18} />
-                    <span className="min-w-0 flex-1 truncate">{v.label}</span>
-                    {!!v.badge && (
-                      <span className="rounded-full bg-warn/20 px-1.5 py-0.5 num text-[10px] text-warn">
-                        {v.badge}
-                      </span>
-                    )}
-                  </span>
-                )}
-              />
-              <p className="px-2 pt-1.5 text-[10px] text-muted">Tieni premuto per riordinarli</p>
-            </div>
-          )}
-
-          {gruppi.map((g) => (
-            <div key={g} className="mb-5">
-              <p className="titolo-sezione px-2 pb-2">{ETICHETTA_GRUPPO[g]}</p>
-              <ul className="space-y-0.5">
-                {voci
-                  .filter((v) => v.gruppo === g)
-                  .map((v) => (
-                    <li key={v.href}>
-                      <Link
-                        href={v.href}
-                        className={`flex items-center gap-3 rounded-md px-2.5 py-2 text-sm transition-colors ${
-                          acceso === v.href
-                            ? 'bg-nvg/10 text-nvg'
-                            : 'text-ink/80 hover:bg-surface2 hover:text-ink'
-                        }`}
-                      >
-                        <Icona nome={v.icona} size={18} />
-                        <span className="min-w-0 flex-1 truncate">{v.label}</span>
-                        {!!v.badge && (
-                          <span className="rounded-full bg-warn/20 px-1.5 py-0.5 num text-[10px] text-warn">
-                            {v.badge}
-                          </span>
-                        )}
-                      </Link>
-                    </li>
-                  ))}
-              </ul>
-            </div>
-          ))}
-        </nav>
-
-        {/* Chi sono, gli incarichi e l'uscita non stanno più qui in fondo: sono
-            passati in alto a destra, che è dove li si cerca. In fondo alla
-            colonna erano l'ultimo posto dove si guarda, e tenerli in tutt'e due
-            avrebbe voluto dire due pulsanti «Esci» sulla stessa schermata. */}
-      </aside>
+      {/* ------------------------------------------------------ menu del computer */}
+      <BarraGruppi
+        voci={conStato}
+        gruppi={gruppi}
+        preferite={vociPreferite}
+        acceso={acceso}
+        marchio={marchio}
+        commuta={commuta}
+      />
 
       {/* In test, la fascia gialla in cima a tutto, **sopra** l'intestazione.
           Prima era attaccata in cima alla stessa altezza dell'intestazione e
@@ -581,35 +499,14 @@ export function Nav({
                 </div>
               )}
 
-              {gruppi.map((g) => (
-                <div key={g} className="mb-4">
-                  <p className="titolo-sezione pb-2">{ETICHETTA_GRUPPO[g]}</p>
-                  <div className="grid grid-cols-2 gap-2">
-                    {voci
-                      .filter((v) => v.gruppo === g)
-                      .map((v) => (
-                        <Link
-                          key={v.href}
-                          href={v.href}
-                          onClick={chiudi}
-                          className={`flex items-center gap-2 rounded-md border px-3 py-3 text-sm ${
-                            acceso === v.href
-                              ? 'border-nvg/40 bg-nvg/10 text-nvg'
-                              : 'border-line bg-surface2 text-ink'
-                          }`}
-                        >
-                          <Icona nome={v.icona} size={18} />
-                          <span className="flex-1 truncate">{v.label}</span>
-                          {!!v.badge && (
-                            <span className="rounded-full bg-warn/20 px-1.5 py-0.5 num text-[10px] text-warn">
-                              {v.badge}
-                            </span>
-                          )}
-                        </Link>
-                      ))}
-                  </div>
-                </div>
-              ))}
+              <VociPerGruppo
+                voci={conStato}
+                gruppi={gruppi}
+                acceso={acceso}
+                onVai={chiudi}
+                commuta={commuta}
+                telefono
+              />
 
               {vociPreferite.length === 0 && (
                 <p className="mb-4 rounded-md border border-dashed border-line px-3 py-2 text-[11px] text-muted">

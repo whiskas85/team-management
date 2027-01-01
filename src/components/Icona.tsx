@@ -36,6 +36,8 @@ export type NomeIcona =
   | 'salva'
   | 'aggiungi'
   | 'modifica'
+  | 'occhio'
+  | 'occhioChiuso'
   | 'apri'
   | 'cerca'
   | 'chiave'
@@ -167,6 +169,11 @@ const PATHS: Record<NomeIcona, string> = {
     'M12 3a5 5 0 0 0-5 5c0 4-1.5 5.5-2 6h14c-.5-.5-2-2-2-6a5 5 0 0 0-5-5Zm-2 14a2 2 0 0 0 4 0',
   // la puntina della bacheca: il foglio attaccato al muro che resta li'
   bacheca: 'M9 3h6l-1 6 3 3v2H7v-2l3-3-1-6Zm3 11v7',
+  // l'occhietto: cosa si vede nel menu, e cosa è nascosto
+  occhio:
+    'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Zm9.5 2.8a2.8 2.8 0 1 0 0-5.6 2.8 2.8 0 0 0 0 5.6Z',
+  occhioChiuso:
+    'M4 4l16 16M9.9 5.7A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-2.7 3.4M6.3 7.6A15.6 15.6 0 0 0 2.5 12s3.5 6.5 9.5 6.5a9.4 9.4 0 0 0 4-.9M10 10a2.8 2.8 0 0 0 4 4',
   // l'ingranaggio: si configura, non si modifica un contenuto
   impostazioni:
     'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7.4-3a7.4 7.4 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2-1.2L14.5 3h-5l-.4 2.6a7.6 7.6 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7.4 7.4 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 2 1.2l.4 2.6h5l.4-2.6a7.6 7.6 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z',

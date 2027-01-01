@@ -42,7 +42,7 @@ type Tappa = {
 
 // le voci, non il logo in cima alla colonna che porta anche lui alla home
 const voceMenu = (href: string) =>
-  `[data-giro="menu"] li a[href="${href}"], nav[data-giro="menu"] > a[href="${href}"]`;
+  `[data-giro="menu"] li a[href="${href}"], nav[data-giro="menu"] > a[href="${href}"], [data-giro="menu"] [data-voci~="${href}"]`;
 
 const TAPPE: Tappa[] = [
   {
@@ -342,7 +342,7 @@ export function GiroGuidato({
         <h2 className="mt-1 text-base font-semibold">{tappa.titolo}</h2>
         <p className="mt-1.5 text-sm text-ink/85">{tappa.testo}</p>
         {tappa.inMenu && (
-          <p className="mt-2 text-xs text-muted">Sul telefono la trovi qui, dentro «Menu».</p>
+          <p className="mt-2 text-xs text-muted">La trovi qui, dentro il menu.</p>
         )}
         <div className="mt-4 flex items-center justify-between gap-2">
           {i === 0 ? (

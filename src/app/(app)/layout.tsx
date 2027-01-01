@@ -96,7 +96,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // la stellina si accende sulla voce che si sta guardando: la risposta la sa
   // il menu, e gliela si porta dietro invece di farla ricalcolare al client
   const messiDaParte = new Set(preferiti);
-  for (const v of voci) v.preferito = messiDaParte.has(v.href);
+  // e quelle che si è tolta dal menu: si trovano lo stesso cercandole
+  const nascoste = new Set(
+    (
+      await prisma.voceNascosta.findMany({ where: { userId: utente.id }, select: { href: true } })
+    ).map((v) => v.href),
+  );
+  for (const v of voci) {
+    v.preferito = messiDaParte.has(v.href);
+    v.nascosta = nascoste.has(v.href);
+  }
 
   // la festa di oggi: l'effetto all'apertura e, se c'è, il logo delle feste
   const festa = await effettoDiOggi();
@@ -105,7 +114,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     /* 100dvh e non 100vh: su iPhone il vh conta anche la parte coperta dalle
        barre del browser, così la pagina risulta più alta dello schermo e la
        striscia in basso non arriva mai a toccare il fondo. */
-    <div className="min-h-[100dvh] md:pl-60">
+    <div className="min-h-[100dvh] md:pl-[104px]">
       <Nav
         notte={temaDiPagina.t.scuro}
         levetta={temaDiPagina.levetta}

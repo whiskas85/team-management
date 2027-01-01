@@ -45,74 +45,7 @@ export function Omnisearch({
   const contenitore = useRef<HTMLDivElement>(null);
   const router = useRouter();
 
-  const [trovate, setTrovate] = useState<RisultatoRicerca[]>([]);
-  const [cercando, setCercando] = useState(false);
-
-  const dalMenu = useMemo(() => cerca(voci, testo), [voci, testo]);
-
-  /*
-   * Un attimo di silenzio prima di chiedere al server.
-   *
-   * Scrivendo «torneo» si passa per t, to, tor, torn…: senza l'attesa sarebbero
-   * sei domande per arrivare alla settima, e le prime sei tornerebbero fuori
-   * tempo massimo, magari dopo l'ultima — con l'elenco che si riempie di
-   * risultati di due lettere fa.
-   */
-  useEffect(() => {
-    const q = testo.trim();
-    if (q.length < 2) {
-      setTrovate([]);
-      setCercando(false);
-      return;
-    }
-    setCercando(true);
-    const attesa = setTimeout(() => {
-      let valida = true;
-      cercaOvunque(q)
-        .then((r) => {
-          if (valida) setTrovate(r);
-        })
-        .catch(() => {
-          // la ricerca è un di più: se il server non risponde restano le
-          // pagine, che sono già lì
-          if (valida) setTrovate([]);
-        })
-        .finally(() => {
-          if (valida) setCercando(false);
-        });
-      return () => {
-        valida = false;
-      };
-    }, 250);
-    return () => clearTimeout(attesa);
-  }, [testo]);
-
-  /** Tutto insieme, nell'ordine in cui si scorre con le frecce. */
-  const risultati = useMemo(
-    () => [
-      ...dalMenu.map((v) => ({
-        href: v.href,
-        titolo: v.label,
-        dettaglio: null as string | null,
-        gruppo: v.gruppo,
-        icona: v.icona,
-        badge: v.badge,
-      })),
-      ...trovate.map((r) => ({
-        href: r.href,
-        titolo: r.titolo,
-        dettaglio: r.dettaglio,
-        gruppo: r.gruppo,
-        icona: (r.gruppo === 'Persone'
-          ? 'profilo'
-          : r.gruppo === 'Documenti'
-            ? 'bozza'
-            : 'calendario') as VoceMenu['icona'],
-        badge: undefined,
-      })),
-    ],
-    [dalMenu, trovate],
-  );
+  const { risultati, cercando } = useRicerca(voci, testo);
 
   // Larga mentre si cerca: col dito dentro o con qualcosa di scritto.
   const [dentro, setDentro] = useState(false);
@@ -277,6 +210,11 @@ export function Omnisearch({
                         <span className="block truncate text-[11px] text-muted">{v.dettaglio}</span>
                       )}
                     </span>
+                    {v.nascosta && (
+                      <span className="text-muted" title="Nascosta dal menu">
+                        <Icona nome="occhioChiuso" size={14} />
+                      </span>
+                    )}
                     {!!v.badge && (
                       <span className="num rounded-full bg-warn/20 px-1.5 text-[10px] text-warn">
                         {v.badge}
@@ -294,6 +232,86 @@ export function Omnisearch({
       )}
     </div>
   );
+}
+
+/**
+ * La ricerca vera: le pagine subito, le cose del database dopo un attimo.
+ * La usano la riga in cima e il menu, così trovano le stesse cose. Trova anche
+ * le voci nascoste dal menu, e lo dice: nascoste non vuol dire sparite.
+ */
+export function useRicerca(voci: VoceMenu[], testo: string) {
+  const [trovate, setTrovate] = useState<RisultatoRicerca[]>([]);
+  const [cercando, setCercando] = useState(false);
+
+  const dalMenu = useMemo(() => cerca(voci, testo), [voci, testo]);
+
+  /*
+   * Un attimo di silenzio prima di chiedere al server.
+   *
+   * Scrivendo «torneo» si passa per t, to, tor, torn…: senza l'attesa sarebbero
+   * sei domande per arrivare alla settima, e le prime sei tornerebbero fuori
+   * tempo massimo, magari dopo l'ultima — con l'elenco che si riempie di
+   * risultati di due lettere fa.
+   */
+  useEffect(() => {
+    const q = testo.trim();
+    if (q.length < 2) {
+      setTrovate([]);
+      setCercando(false);
+      return;
+    }
+    setCercando(true);
+    const attesa = setTimeout(() => {
+      let valida = true;
+      cercaOvunque(q)
+        .then((r) => {
+          if (valida) setTrovate(r);
+        })
+        .catch(() => {
+          // la ricerca è un di più: se il server non risponde restano le
+          // pagine, che sono già lì
+          if (valida) setTrovate([]);
+        })
+        .finally(() => {
+          if (valida) setCercando(false);
+        });
+      return () => {
+        valida = false;
+      };
+    }, 250);
+    return () => clearTimeout(attesa);
+  }, [testo]);
+
+  /** Tutto insieme, nell'ordine in cui si scorre con le frecce. */
+  const risultati = useMemo(
+    () => [
+      ...dalMenu.map((v) => ({
+        href: v.href,
+        titolo: v.label,
+        dettaglio: null as string | null,
+        gruppo: v.gruppo,
+        icona: v.icona,
+        badge: v.badge,
+        nascosta: !!v.nascosta,
+      })),
+      ...trovate.map((r) => ({
+        href: r.href,
+        titolo: r.titolo,
+        dettaglio: r.dettaglio,
+        gruppo: r.gruppo,
+        icona: (r.gruppo === 'Persone'
+          ? 'profilo'
+          : r.gruppo === 'Documenti'
+            ? 'bozza'
+            : 'calendario') as VoceMenu['icona'],
+        badge: undefined,
+        nascosta: false,
+      })),
+    ],
+    [dalMenu, trovate],
+  );
+
+  return { risultati, cercando };
 }
 
 /** Senza accenti e senza maiuscole: «Attività» si trova scrivendo «attivita». */
