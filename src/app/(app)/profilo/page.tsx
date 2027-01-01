@@ -22,7 +22,9 @@ import { GRUPPI_SANGUIGNI } from '@/lib/medico';
 import { aggiornaConsensi, aggiornaProfilo, cambiaPassword } from '@/actions/operatori';
 import { CampoTelefono } from '@/components/CampoTelefono';
 import { SceltaAspetto } from '@/components/SceltaAspetto';
+import { puo } from '@/lib/permessi';
 import { MetodiPersonali } from '@/components/MetodiPersonali';
+import { CassaPersonale } from '@/components/CassaPersonale';
 import { temaSquadra } from '@/lib/tema-server';
 import { eTemaPersonale } from '@/lib/tema';
 import { emailVerificata } from '@/lib/verifica-email';
@@ -56,6 +58,17 @@ export default async function ProfiloPage({
   const me = await requireUser();
   // entrato con un codice di recupero: la sezione si apre e lo dice
   const conRecupero = (await searchParams).mfa === 'recupero';
+
+  // la cassa che si è creato da qui: c'è anche se poi il permesso è stato tolto
+  const cassaMia = await prisma.cassa.findUnique({
+    where: { titolareId: me.id },
+    select: {
+      id: true,
+      nome: true,
+      attiva: true,
+      _count: { select: { gestori: { where: { id: me.id } } } },
+    },
+  });
 
   const utente = await prisma.user.findUniqueOrThrow({
     where: { id: me.id },
@@ -529,6 +542,16 @@ export default async function ProfiloPage({
               orderBy: [{ ordine: 'asc' }, { createdAt: 'asc' }],
               select: { id: true, nome: true, istruzioni: true },
             })}
+          />
+        </Fisarmonica>
+      )}
+
+      {/* ------------------------------------------------ la mia cassa */}
+      {(cassaMia || (puo(me, 'casse.propria') && vedeAttivitaSquadra(utente.stato))) && (
+        <Fisarmonica titolo="La mia cassa">
+          <CassaPersonale
+            cassa={cassaMia && { ...cassaMia, gestita: cassaMia._count.gestori > 0 }}
+            proposta={`Cassa di ${utente.callsign ?? `${utente.nome} ${utente.cognome}`}`}
           />
         </Fisarmonica>
       )}

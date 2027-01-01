@@ -25,6 +25,7 @@ async function puoGestireMetodi(me: { id: string; permessi: readonly string[] },
 
 function aggiorna() {
   revalidatePath('/admin/metodi');
+  revalidatePath('/admin/cassa');
   revalidatePath('/admin/casse');
   revalidatePath('/cassa');
   revalidatePath('/dashboard');

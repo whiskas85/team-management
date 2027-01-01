@@ -207,6 +207,7 @@ export const AIUTO: VoceAiuto[] = [
     cosa: 'La tua pagina: i tuoi dati, la situazione (presenze, certificato, tessera, quote, credito) e le impostazioni personali.',
     passi: [
       { titolo: 'Come essere pagato', testo: 'Nella sezione **Come essere pagato** scrivi i tuoi metodi — IBAN, PayPal, Satispay — con [[g:aggiungi|Aggiungi metodo]]. Quando la squadra ti deve dei soldi, chi registra l’uscita in cassa li trova già pronti: un link diventa «Paga», un IBAN si copia. Da Android, con l’app installata, puoi anche **condividere** il tuo link PayPal/Satispay o l’IBAN dall’app che lo mostra: scegli questa app e arrivi al modulo già compilato.' },
+      { titolo: 'La mia cassa', testo: 'Per i soldi che raccogli tu: [[g:aggiungi|Crea la mia cassa]], poi la trovi nel menu con i suoi metodi, le quote da confermare, entrate e uscite e i crediti. La gestisci solo tu. Le quote di un’attività ci arrivano se chi la organizza la sceglie come cassa.' },
       { titolo: 'In cima', testo: 'Foto, nome e i riquadri della tua situazione: presenze dell’anno, certificato, tessera FIGT, da saldare, credito, da quando sei nel club. Tocca la foto per cambiarla o ritagliarla.' },
       { titolo: 'I dati', testo: 'Ogni sezione si apre toccandone il titolo e ha il suo pulsante: [[p:salva|Salva anagrafica]], [[p:salva|Salva recapiti]], [[p:salva|Salva dati di emergenza]]. Quelle ancora incomplete si aprono da sole.' },
       { titolo: 'Emergenze e dati sanitari', testo: 'Chi avvisare, il suo telefono, gruppo sanguigno, allergie e terapie: li legge solo chi deve soccorrerti.' },
@@ -479,6 +480,7 @@ export const AIUTO: VoceAiuto[] = [
     cosa: 'Il registro unico dei movimenti: le quote incassate dalle attività e le entrate e uscite scritte a mano.',
     perChi: 'Segreteria',
     passi: [
+      { titolo: 'Come si paga', testo: 'In cima, i metodi del club: tocca la card per vederli, [[g:aggiungi|Aggiungi metodo]] o la matita per cambiarli, la maniglia per l’ordine in cui li trova chi paga. Ogni cassa ha i suoi, e si impostano allo stesso modo. Li cambia chi ha il permesso «Metodi di pagamento del club».' },
       { titolo: 'Movimento a mano', testo: '[[p:incassa|Registra entrata]] o [[g:pagamenti|Registra uscita]], con categoria e metodo, e se vuoi lo scontrino, la fattura o la ricevuta (foto o PDF): nel registro compare con 📎 e si apre con un tocco. Un’uscita può andare **a un operatore** (un rimborso, una spesa anticipata): scelta la persona compare la fascia **Metodi di pagamento** con i suoi metodi — «Paga» per i link, «Copia IBAN» — e la ritrovi in fondo all’uscita nel registro, da aprire e chiudere. Un acquisto può caricare direttamente il magazzino.' },
       { titolo: 'Correggere', testo: '[[g:modifica|Modifica]] su un movimento scritto a mano; il cestino [[x]] lo elimina. Su una quota incassata o un versamento a credito la matita corregge metodo, data e tariffa trattenuta; la cifra pagata si corregge dalla quota.' },
       { titolo: 'PayPal «beni e servizi»', testo: 'Se chi ha pagato ha scelto «beni e servizi», PayPal si tiene una tariffa. Mentre incassi, o dopo con la matita, spunta **Pagato come «beni e servizi»**: il gestionale propone quanto è stato trattenuto (si corregge) e in cassa entra il netto. Per chi ha pagato la quota resta saldata per intero. La tariffa si cambia nel metodo di pagamento.' },
@@ -506,12 +508,12 @@ export const AIUTO: VoceAiuto[] = [
     chiave: 'metodi',
     area: 'Soldi',
     titolo: 'Metodi di pagamento',
-    cosa: 'Con cosa si pagano le quote del club: nome, descrizione e istruzioni (IBAN, link PayPal o Satispay…).',
+    cosa: 'Stanno in cima alla Cassa del club. Con cosa si pagano le quote del club: nome, descrizione e istruzioni (IBAN, link PayPal o Satispay…).',
     perChi: 'Admin',
     passi: [
       { titolo: 'Allegato obbligatorio', testo: 'Chi segnala di aver pagato con questo metodo deve allegare un file, col titolo che scegli (es. «Ricevuta» per il bonifico). Chi conferma lo apre accanto al pagamento.' },
       { titolo: 'Aggiungere', testo: '[[p:aggiungi|Aggiungi metodo]]; per cambiarne uno [[g:modifica|Modifica]].' },
-      { titolo: 'Le spunte', testo: '**L’operatore può dichiararlo da sé**: chi paga lo segnala da solo (la segreteria conferma comunque). **Lo usano anche le squadre esterne**: lo vedono le collegate per versare la loro parte. Un link nelle istruzioni diventa il pulsante «Paga con …».' },
+      { titolo: 'Le spunte', testo: '**Chi paga può dichiararlo da sé**: chi paga lo segnala da solo (la segreteria conferma comunque). **Lo usano anche le squadre esterne**: lo vedono le collegate per versare la loro parte. Un link nelle istruzioni diventa il pulsante «Paga con …».' },
     ],
     parole: 'paypal iban satispay bonifico contanti metodi',
   },
@@ -536,6 +538,7 @@ export const AIUTO: VoceAiuto[] = [
     cosa: 'Le casse accanto a quella del club (es. un istruttore): chi le gestisce e come si paga.',
     perChi: 'Segreteria',
     passi: [
+      { titolo: 'Casse personali', testo: 'Ognuno può crearsi la sua dal proprio profilo, se il suo ruolo ha «Crearsi una cassa personale»: qui compaiono con scritto di chi sono. Come per le altre si vedono i totali, non chi ha pagato.' },
       { titolo: 'Creare', testo: '[[p:aggiungi|Nuova cassa]]; poi, sulla cassa, scegli la persona e [[g:aggiungi|Abilita]] per farne un gestore. Il gestore trova la cassa nel suo menu e conferma i pagamenti da lì. [[g:modifica|Modifica]] per nome e metodi.' },
     ],
     parole: 'casse istruttore corso',

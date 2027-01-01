@@ -339,6 +339,7 @@ model User {
   preferiti             Preferito[]             @relation("PreferitiDi")
   erroriIncontrati      ErroreClient[]          @relation("ErroriIncontrati")
   casseGestite          Cassa[]                 @relation("GestoriCassa")
+  cassaPersonale        Cassa?                  @relation("TitolareCassa")
   rifiutiDecisi         RifiutoRegistrazione[]  @relation("RifiutiDecisi")
   attivitaDaReferente   ReferenteEvento[]       @relation("ReferenteDi")
   appelliFatti          Event[]                 @relation("AppelloDi")
@@ -1735,6 +1736,11 @@ model Cassa {
   /// Chi la gestisce. Una lista e non una persona sola: oggi Mario, domani
   /// anche chi gli dà una mano — o l'admin, se un giorno servirà.
   gestori       User[]            @relation("GestoriCassa")
+  /// Chi se l'è creata dal proprio profilo, se è una cassa personale: una a
+  /// testa. Può rinominarla, spegnerla ed eliminarla; vuota, è una cassa
+  /// configurata dalla segreteria.
+  titolareId    String?           @unique
+  titolare      User?             @relation("TitolareCassa", fields: [titolareId], references: [id], onDelete: SetNull)
   metodi        MetodoPagamento[]
   payments      Payment[]
   quoteAttivita QuotaCassa[]

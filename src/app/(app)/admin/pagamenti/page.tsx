@@ -246,14 +246,12 @@ export default async function AdminPagamentiPage({
                 la conferma chi la gestisce */}
             {casse.length > 0 && (
               <Campo label="Cassa">
-                <select name="cassaId" className="input" defaultValue="">
-                  <option value="">del club</option>
-                  {casse.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.nome}
-                    </option>
-                  ))}
-                </select>
+                <TendinaCerca
+                  name="cassaId"
+                  vuota="del club"
+                  cerca="Cerca una cassa…"
+                  opzioni={casse.map((c) => ({ valore: c.id, etichetta: c.nome }))}
+                />
               </Campo>
             )}
             <Campo label="Descrizione *" span>

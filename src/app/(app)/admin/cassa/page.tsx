@@ -11,6 +11,8 @@ import { GiacenzaPolizze } from '@/components/GiacenzaPolizze';
 import { ORIGINI, PulsantiMovimento, RegistroCassa, type Origine } from '@/components/RegistroCassa';
 import { leggiRegistro, merciDelMagazzino, operatoriPerUscite } from '@/lib/registro-cassa';
 import { CASSA_CLUB } from '@/lib/casse';
+import { MetodiCassa } from '@/components/MetodiCassa';
+import { prisma } from '@/lib/db';
 
 /**
  * La cassa del club: la cassa di partenza, che tengono admin e segreteria. È
@@ -29,11 +31,16 @@ export default async function CassaPage({
   const arch = await vistaArchivio(sp.archivio);
   const origine = (Object.keys(ORIGINI).includes(sp.origine ?? '') ? sp.origine : 'tutte') as Origine;
 
-  const [{ conti, daMano, daAttivita, metodi }, merci, operatori, persone] = await Promise.all([
+  const [{ conti, daMano, daAttivita, metodi }, merci, operatori, persone, tuttiMetodi] = await Promise.all([
     leggiRegistro(null),
     merciDelMagazzino(),
     operatoriPerUscite(),
     elencoOperatori(false),
+    // anche gli spenti: qui si configurano, nell'ordine scelto trascinando
+    prisma.metodoPagamento.findMany({
+      where: { cassaId: null },
+      orderBy: [{ ordine: 'asc' }, { nome: 'asc' }],
+    }),
   ]);
   const voci = [
     ...(origine === 'attivita' ? [] : daMano),
@@ -61,6 +68,15 @@ export default async function CassaPage({
           </div>
         }
       />
+
+      {/* come in tutte le casse: i metodi in cima, chiusi, poi l'archivio */}
+      <MetodiCassa
+        cassa={{ id: null, nome: CASSA_CLUB }}
+        metodi={tuttiMetodi}
+        richiudibile
+        modificabile={puo(me, 'metodi.club')}
+      />
+      <SceltaArchivio vista={arch} percorso="/admin/cassa" parametri={{ origine: sp.origine }} />
 
       {/* ------------------------------------------------ saldo */}
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
@@ -118,7 +134,6 @@ export default async function CassaPage({
       )}
 
       {/* ------------------------------------------------ registro */}
-      <SceltaArchivio vista={arch} percorso="/admin/cassa" parametri={{ origine: sp.origine }} />
       <RegistroCassa
         voci={voci}
         vuoto={

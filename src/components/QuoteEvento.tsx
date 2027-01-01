@@ -1,5 +1,6 @@
 'use client';
 
+import { TendinaCerca } from './TendinaCerca';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Campo } from './ui';
 import { Icona, type NomeIcona } from './Icona';
@@ -409,19 +410,14 @@ function CardQuota({
             />
           </div>
           {casse.length > 0 && (
-            <select
+            <TendinaCerca
               value={nuova.cassaId}
-              onChange={(e) => setNuova({ ...nuova, cassaId: e.target.value })}
-              className="input"
+              onChange={(cassaId) => setNuova({ ...nuova, cassaId })}
+              vuota="cassa del club"
+              cerca="Cerca una cassa…"
               aria-label="Cassa a cui va"
-            >
-              <option value="">cassa del club</option>
-              {casse.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nome}
-                </option>
-              ))}
-            </select>
+              opzioni={casse.map((c) => ({ valore: c.id, etichetta: c.nome }))}
+            />
           )}
           {/* come una voce del tariffario: la polizza aspetta questa quota */}
           <label className="flex items-center gap-2 text-xs text-muted">

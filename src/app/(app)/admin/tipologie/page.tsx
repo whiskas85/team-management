@@ -165,18 +165,13 @@ export default async function TipologiePage() {
                   />
                 </Campo>
                 <Campo label="Nella cassa">
-                  <select
+                  <TendinaCerca
                     name="cassaId"
                     defaultValue={conf?.polizzaRipiegoCassaId ?? ''}
-                    className="input"
-                  >
-                    <option value="">Club</option>
-                    {casse.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.nome}
-                      </option>
-                    ))}
-                  </select>
+                    vuota="Club"
+                    cerca="Cerca una cassa…"
+                    opzioni={casse.map((c) => ({ valore: c.id, etichetta: c.nome }))}
+                  />
                 </Campo>
               </div>
               <p className="text-[11px] text-muted">

@@ -870,7 +870,12 @@ export const vociMenu = cache(async (): Promise<VoceMenu[]> => {
       { href: '/admin/demo', label: 'Visite alla demo', icona: 'grafici', gruppo: 'sistema' },
     ]);
   }
-  for (const [k, v] of comando) if (puo(utente, k as ChiavePermesso)) voci.push(v);
+  for (const [k, v] of comando) {
+    // i metodi del club stanno in cima alla sua cassa: la voce a parte resta
+    // solo a chi li decide senza tenerla
+    if (v.href === '/admin/metodi' && puo(utente, 'pagamenti.gestisci')) continue;
+    if (puo(utente, k as ChiavePermesso)) voci.push(v);
+  }
   // Squadra, Attività e Operatori delle statistiche le vedono tutti: chi non
   // ha anche la Cassa (la voce del comando) trova le statistiche fra le voci
   // di tutti i giorni

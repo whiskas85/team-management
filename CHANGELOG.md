@@ -5,6 +5,24 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.137.0 — 1 gennaio 2027
+
+### Aggiunto
+
+- **Ognuno può crearsi la sua cassa.** Nel profilo, sezione «La mia cassa»: una a
+  testa, con i suoi metodi di pagamento, le quote da confermare, entrate e uscite
+  e i crediti. La gestisce solo chi se la crea; la segreteria ne vede i totali,
+  non chi ha pagato. È un permesso dei ruoli («Crearsi una cassa personale»),
+  acceso di partenza in quelli di fabbrica.
+
+### Cambiato
+
+- **I metodi di pagamento si impostano allo stesso modo in tutte le casse.** Anche
+  quelli del club stanno in cima alla loro cassa, nella card «Come si paga». La
+  pagina a parte resta solo a chi li decide senza tenere la cassa.
+- Un metodo nuovo del club nasce dichiarabile da chi paga, come nelle altre casse.
+- La cassa a cui va una quota si sceglie con la ricerca.
+
 ## 3.136.0 — 1 gennaio 2027
 
 ### Aggiunto

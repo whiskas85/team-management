@@ -403,6 +403,13 @@ export const CATALOGO: Area[] = [
             spiega: 'Chi gestisce una cassa sistema sempre i metodi della sua.',
             preset: [A, SE],
           },
+          {
+            chiave: 'casse.propria',
+            titolo: 'Crearsi una cassa personale',
+            spiega:
+              'Dal proprio profilo, una a testa. La gestisce solo chi se la crea; la segreteria ne vede i totali.',
+            preset: [A, AM, SE, TL, MO, AT],
+          },
         ],
       },
       {

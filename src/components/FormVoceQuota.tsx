@@ -83,14 +83,12 @@ export function FormVoceQuota({
             <input name="importo" type="number" step="0.01" min="0.01" required className="input" />
           </Campo>
           <Campo label="In che cassa">
-            <select name="cassaId" className="input" defaultValue="">
-              <option value="">Cassa del club</option>
-              {casse.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nome}
-                </option>
-              ))}
-            </select>
+            <TendinaCerca
+              name="cassaId"
+              vuota="Cassa del club"
+              cerca="Cerca una cassa…"
+              opzioni={casse.map((c) => ({ valore: c.id, etichetta: c.nome }))}
+            />
           </Campo>
         </div>
       )}

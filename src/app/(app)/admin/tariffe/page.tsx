@@ -1,3 +1,4 @@
+import { TendinaCerca } from '@/components/TendinaCerca';
 import { perStagione, vistaArchivio } from '@/lib/archivio';
 import { SceltaArchivio } from '@/components/SceltaArchivio';
 import Link from 'next/link';
@@ -359,17 +360,15 @@ function CampiTariffa({
           quella del club. */}
       {(casse.length > 0 || tariffa?.cassaId) && (
         <Campo label="Cassa" span>
-          <select name="cassaId" defaultValue={tariffa?.cassaId ?? ''} className="input">
-            <option value="">cassa del club</option>
-            {casse
+          <TendinaCerca
+            name="cassaId"
+            defaultValue={tariffa?.cassaId ?? ''}
+            vuota="cassa del club"
+            cerca="Cerca una cassa…"
+            opzioni={casse
               .filter((c) => c.attiva || c.id === tariffa?.cassaId)
-              .map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nome}
-                  {c.attiva ? '' : ' (spenta)'}
-                </option>
-              ))}
-          </select>
+              .map((c) => ({ valore: c.id, etichetta: c.nome + (c.attiva ? '' : ' (spenta)') }))}
+          />
           <p className="mt-1 text-[11px] text-muted">
             Vale sulle attività: la voce diventa la quota di quella cassa e si paga a chi la tiene.
             Iscrizioni, rinnovi e tessere restano del club.

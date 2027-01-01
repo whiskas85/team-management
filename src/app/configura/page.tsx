@@ -395,7 +395,7 @@ async function Fine() {
     { href: '/admin/operatori', titolo: 'Operatori', testo: 'aggiungi chi è già in squadra', icona: 'operatori' },
     { href: '/admin/stagioni', titolo: 'Stagioni', testo: 'la stagione in corso e le sue quote', icona: 'calendario' },
     { href: '/admin/tariffe', titolo: 'Tariffario', testo: 'quanto costano giocate e iscrizioni', icona: 'pagamenti' },
-    { href: '/admin/metodi', titolo: 'Metodi di pagamento', testo: 'IBAN, Satispay, contanti', icona: 'incassa' },
+    { href: '/admin/cassa', titolo: 'Metodi di pagamento', testo: 'IBAN, Satispay, contanti', icona: 'incassa' },
     { href: '/admin/ruoli', titolo: 'Ruoli', testo: 'chi fa amministrazione, segreteria, team leader', icona: 'chiave' },
   ];
   return (

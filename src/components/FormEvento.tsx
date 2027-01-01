@@ -604,18 +604,13 @@ export function FormEvento({
                   </select>
                 </Campo>
                 <Campo label="In che cassa vanno" span>
-                  <select
+                  <TendinaCerca
                     name="cassaOspitiId"
                     defaultValue={evento?.cassaOspitiId ?? ''}
-                    className="input"
-                  >
-                    <option value="">Cassa del club</option>
-                    {casse.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.nome}
-                      </option>
-                    ))}
-                  </select>
+                    vuota="Cassa del club"
+                    cerca="Cerca una cassa…"
+                    opzioni={casse.map((c) => ({ valore: c.id, etichetta: c.nome }))}
+                  />
                   <span className="mt-1 block text-[11px] text-muted">
                     Gli ospiti vedono i metodi di pagamento di questa cassa, e l’incasso lo conferma
                     chi la tiene.

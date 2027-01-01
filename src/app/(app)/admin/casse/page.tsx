@@ -33,6 +33,7 @@ export default async function AltreCassePage() {
           select: { id: true, nome: true, cognome: true, callsign: true },
           orderBy: [{ cognome: 'asc' }, { nome: 'asc' }],
         },
+        titolare: { select: { nome: true, cognome: true, callsign: true } },
         metodi: { orderBy: [{ ordine: 'asc' }, { nome: 'asc' }] },
       },
     }),
@@ -106,6 +107,7 @@ export default async function AltreCassePage() {
                   <div className="min-w-0 flex-1">
                     <h2 className="flex flex-wrap items-center gap-2 break-words font-medium">
                       {c.nome}
+                      {c.titolare && <Badge tono="info">personale di {nomeCompleto(c.titolare)}</Badge>}
                       {!c.attiva && <Badge tono="neutro">spenta</Badge>}
                     </h2>
                     <p className="num mt-1 text-xs text-muted">

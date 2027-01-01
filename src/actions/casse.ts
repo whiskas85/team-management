@@ -5,28 +5,62 @@ import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
 import { str, type StatoForm } from '@/lib/form';
+import { vedeAttivitaSquadra } from '@/lib/domain';
 
 function aggiorna() {
   revalidatePath('/admin/casse');
   revalidatePath('/admin/pagamenti');
   revalidatePath('/cassa');
   revalidatePath('/pagamenti');
+  revalidatePath('/profilo');
+}
+
+/** Configura questa cassa: chi le configura tutte, o chi se l'è creata. */
+async function puoConfigurare(me: { id: string; permessi: readonly string[] }, id: string) {
+  if (puo(me, 'casse.gestisci')) return true;
+  if (!id) return false;
+  return (await prisma.cassa.count({ where: { id, titolareId: me.id } })) > 0;
+}
+
+/**
+ * La cassa personale: ognuno se la crea dal suo profilo, e la gestisce da sé.
+ *
+ * Una a testa. È una cassa privata come le altre — metodi, quote, entrate e
+ * uscite, crediti — con chi la crea già abilitato a gestirla.
+ */
+export async function creaCassaPersonale(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
+  const me = await requireUser();
+  if (!puo(me, 'casse.propria') || !vedeAttivitaSquadra(me.stato)) {
+    return { errore: 'Il tuo ruolo non permette di creare una cassa personale.' };
+  }
+  const nome = str(fd, 'nome').slice(0, 80);
+  if (!nome) return { errore: 'Dai un nome alla tua cassa.' };
+  if (await prisma.cassa.count({ where: { titolareId: me.id } })) {
+    return { errore: 'Hai già la tua cassa: la trovi nel menu.' };
+  }
+  if (await prisma.cassa.count({ where: { nome } })) {
+    return { errore: `Esiste già una cassa chiamata «${nome}»: scegli un altro nome.` };
+  }
+  await prisma.cassa.create({
+    data: { nome, titolareId: me.id, gestori: { connect: { id: me.id } } },
+  });
+  aggiorna();
+  return { ok: 'Cassa creata: aprila e aggiungi come ti si paga.' };
 }
 
 /**
  * Crea o rinomina una cassa.
  *
- * Le casse le configurano admin e segreteria, non chi le usa: Mario incassa
- * nella sua, ma che esista, come si chiami e con che metodi si paga lo decide
- * chi tiene i conti della squadra.
+ * Le casse le configurano admin e segreteria; quella personale anche chi se
+ * l'è creata (`creaCassaPersonale`), che la rinomina e la spegne da sé.
  */
 export async function salvaCassa(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puo(me, 'casse.gestisci')) {
+  const id = str(fd, 'id');
+  if (!(await puoConfigurare(me, id))) {
     return { errore: 'Le casse le configurano admin e segreteria.' };
   }
 
-  const id = str(fd, 'id');
   const nome = str(fd, 'nome');
   if (!nome) return { errore: 'Dai un nome alla cassa, es. «Corso K9 — Mario Rossi».' };
 
@@ -60,11 +94,11 @@ export async function salvaCassa(_prev: StatoForm, fd: FormData): Promise<StatoF
  */
 export async function eliminaCassa(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puo(me, 'casse.gestisci')) {
+  const id = str(fd, 'id');
+  if (!(await puoConfigurare(me, id))) {
     return { errore: 'Le casse le configurano admin e segreteria.' };
   }
 
-  const id = str(fd, 'id');
   // anche una voce del tariffario la tiene in vita: cancellandola, la voce non
   // saprebbe più a chi mandare i soldi
   // i movimenti scritti a mano contano come i pagamenti: sono la sua storia
