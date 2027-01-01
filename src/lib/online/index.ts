@@ -224,6 +224,16 @@ async function registra(p: Online, s: Extract<Situazione, { stato: 'PAGATO' }>) 
       data: { assegnazione: 'TITOLARE' },
     });
   }
+  // era l'ultima cosa che mancava al rinnovo: si completa adesso, senza
+  // aspettare che qualcuno riapra la pratica. Se non riesce, i soldi restano
+  // registrati e si completa alla prima apertura, come sempre
+  if (saldata && quota?.praticaId) {
+    const { verificaPratica } = await import('../rinnovi');
+    await verificaPratica(quota.praticaId).catch((e) =>
+      console.error('[pagamenti online] pratica', quota.praticaId, (e as Error).message),
+    );
+    revalidatePath('/admin/rinnovi', 'layout');
+  }
   await avvisaTutti(p, s.importo, quota?.descrizione ?? null, avanza).catch(() => null);
   for (const u of ['/pagamenti', '/dashboard', '/cassa', '/admin/cassa', '/admin/pagamenti']) {
     revalidatePath(u);

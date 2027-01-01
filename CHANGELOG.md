@@ -12,7 +12,8 @@ accanto a ZERO DARK.
 - **PayPal Business e Satispay Business collegati.** Un metodo PayPal o Satispay
   può restare «Solo il link» o diventare «Business collegato»: chi paga preme
   «Paga con …», trova l'importo già scritto e la quota si salda da sola. Chi
-  tiene la cassa riceve un avviso, senza niente da confermare.
+  tiene la cassa riceve un avviso, senza niente da confermare. Chi era convocato
+  passa titolare, e un rinnovo a cui mancava solo la quota si completa subito.
 - La tariffa di PayPal si registra da sola: in cassa entra il netto vero.
 - Chi paga e chiude il telefono a metà non perde niente: il gestionale controlla
   da sé ogni pochi minuti. Un pagamento doppio diventa credito della persona.
