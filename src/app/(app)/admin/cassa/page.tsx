@@ -11,6 +11,7 @@ import { GiacenzaPolizze } from '@/components/GiacenzaPolizze';
 import { ORIGINI, PulsantiMovimento, RegistroCassa, type Origine } from '@/components/RegistroCassa';
 import { leggiRegistro, merciDelMagazzino, operatoriPerUscite } from '@/lib/registro-cassa';
 import { CASSA_CLUB } from '@/lib/casse';
+import { EsitoOnline } from '@/components/EsitoOnline';
 import { MetodiCassa } from '@/components/MetodiCassa';
 import { prisma } from '@/lib/db';
 
@@ -23,7 +24,7 @@ import { prisma } from '@/lib/db';
 export default async function CassaPage({
   searchParams,
 }: {
-  searchParams: Promise<{ origine?: string; archivio?: string }>;
+  searchParams: Promise<{ origine?: string; archivio?: string; online?: string }>;
 }) {
   const me = await requirePermesso('pagamenti.gestisci');
   const sp = await searchParams;
@@ -68,6 +69,8 @@ export default async function CassaPage({
           </div>
         }
       />
+
+      <EsitoOnline esito={sp.online} />
 
       {/* come in tutte le casse: i metodi in cima, chiusi, poi l'archivio */}
       <MetodiCassa

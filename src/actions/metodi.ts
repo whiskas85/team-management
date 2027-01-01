@@ -1,5 +1,10 @@
 'use server';
 
+import { cifra } from '@/lib/segreti';
+import { liberaMetodo, serveChiavi } from '@/lib/online';
+import { verificaPaypal } from '@/lib/online/paypal';
+import { attivaSatispay } from '@/lib/online/satispay';
+import { ErroreServizio, type Chiavi } from '@/lib/online/tipi';
 import { leggiMetodo } from '@/lib/metodi-tipi';
 import { puo } from '@/lib/permessi';
 import { revalidatePath } from 'next/cache';
@@ -19,7 +24,10 @@ import { avvisaPagamentoSegnalato } from '@/lib/avviso-pagamento';
  * arrivano i soldi del corso è di Mario, e deve poterlo cambiare lui senza
  * chiederlo a nessuno. Solo della sua, però: le casse degli altri no.
  */
-async function puoGestireMetodi(me: { id: string; permessi: readonly string[] }, cassaId: string | null) {
+async function puoGestireMetodi(
+  me: { id: string; permessi: readonly string[] },
+  cassaId: string | null,
+) {
   if (!cassaId) return puo(me, 'metodi.club');
   return puo(me, 'casse.metodi') || (await puoGestireCassa(me, cassaId));
 }
@@ -32,6 +40,40 @@ function aggiorna() {
   revalidatePath('/dashboard');
   revalidatePath('/admin/pagamenti');
   revalidatePath('/pagamenti');
+}
+
+/**
+ * Il collegamento con l'account business, dal modulo. Le chiavi si provano
+ * prima di salvare: un collegamento che non funziona lo scoprirebbe chi paga.
+ *
+ * Torna le chiavi nuove, o `null` se restano quelle che ci sono.
+ */
+async function leggiCollegamento(
+  fd: FormData,
+  tipo: 'PAYPAL' | 'SATISPAY',
+  prima: { tipo: string; business: boolean; prova: boolean } | null,
+): Promise<{ errore: string } | { chiavi: Chiavi | null }> {
+  const prova = bool(fd, 'prova');
+  const chiaveId = str(fd, 'chiaveId');
+  const segreto = str(fd, 'segreto');
+  const haGia = prima?.business && prima.tipo === tipo;
+  if (!segreto && !chiaveId && haGia) {
+    if (prima.prova === prova) return { chiavi: null };
+    return { errore: 'Le chiavi di prova e quelle vere sono diverse: incolla quelle giuste.' };
+  }
+  try {
+    if (tipo === 'PAYPAL') {
+      if (!chiaveId || !segreto) return { errore: 'Servono tutti e due: Client ID e Secret.' };
+      const chiavi = { prova, chiaveId, segreto };
+      await verificaPaypal(chiavi);
+      return { chiavi };
+    }
+    if (!segreto) return { errore: 'Incolla il token di attivazione di Satispay.' };
+    return { chiavi: await attivaSatispay(prova, segreto) };
+  } catch (e) {
+    if (e instanceof ErroreServizio) return { errore: e.message };
+    throw e;
+  }
 }
 
 export async function salvaMetodo(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
@@ -71,25 +113,64 @@ export async function salvaMetodo(_prev: StatoForm, fd: FormData): Promise<Stato
     return { errore: 'La tariffa beni e servizi non è valida.' };
   }
 
+  const tipo = letto.dati.tipo;
+  const business = fd.get('business') === '1' && serveChiavi(tipo);
+  let chiavi: Chiavi | null = null;
+  // con un pagamento a metà le chiavi di prima servono ancora
+  const cambiaChiavi =
+    !!esistente?.business &&
+    (!business || tipo !== esistente.tipo || !!str(fd, 'segreto') || !!str(fd, 'chiaveId'));
+  if (cambiaChiavi && !esistente.prova && !(await liberaMetodo(esistente.id))) {
+    return {
+      errore:
+        'Un pagamento con questo metodo è ancora in verifica: cambia le chiavi quando è finito, fra poco.',
+    };
+  }
+  if (business) {
+    const c = await leggiCollegamento(fd, tipo as 'PAYPAL' | 'SATISPAY', esistente);
+    if ('errore' in c) return c;
+    chiavi = c.chiavi;
+  }
+
   // l'ordine non passa dal modulo: si dà trascinando (ordinaMetodi)
   const valori = {
     nome,
     descrizione: strOpt(fd, 'descrizione'),
     ...letto.dati,
-    selfService: bool(fd, 'selfService'),
-    esterni: bool(fd, 'esterni'),
+    business,
+    prova: business && (chiavi ? chiavi.prova : !!esistente?.prova),
+    // collegato, lo usa chi paga: senza, non servirebbe a niente
+    selfService: business || bool(fd, 'selfService'),
+    // le altre squadre non passano dal collegamento: per loro servono i dati scritti
+    esterni: !business && bool(fd, 'esterni'),
     // chi segnala di aver pagato così allega un file; «Ricevuta» se non si dice altro
-    allegatoObbligatorio: bool(fd, 'allegatoObbligatorio'),
-    titoloAllegato: bool(fd, 'allegatoObbligatorio')
-      ? (strOpt(fd, 'titoloAllegato') ?? 'Ricevuta').slice(0, 60)
-      : null,
+    allegatoObbligatorio: !business && bool(fd, 'allegatoObbligatorio'),
+    titoloAllegato:
+      !business && bool(fd, 'allegatoObbligatorio')
+        ? (strOpt(fd, 'titoloAllegato') ?? 'Ricevuta').slice(0, 60)
+        : null,
     trattenutaPerc,
     trattenutaFissa,
     attivo: bool(fd, 'attivo'),
   };
 
   if (id) {
-    await prisma.metodoPagamento.update({ where: { id }, data: valori });
+    await prisma.$transaction(async (tx) => {
+      await tx.metodoPagamento.update({ where: { id }, data: valori });
+      if (!business) await tx.collegamentoBusiness.deleteMany({ where: { metodoId: id } });
+      if (chiavi) {
+        const dati = {
+          chiaveId: chiavi.chiaveId,
+          segreto: cifra(chiavi.segreto),
+          verificatoIl: new Date(),
+        };
+        await tx.collegamentoBusiness.upsert({
+          where: { metodoId: id },
+          create: { metodoId: id, ...dati },
+          update: dati,
+        });
+      }
+    });
     aggiorna();
     await rimandaMetodiDellaCassa(cassaId);
     return { ok: 'Metodo aggiornato.' };
@@ -101,7 +182,16 @@ export async function salvaMetodo(_prev: StatoForm, fd: FormData): Promise<Stato
     _max: { ordine: true },
   });
   await prisma.metodoPagamento.create({
-    data: { ...valori, cassaId, ordine: (ultimo._max.ordine ?? -1) + 1 },
+    data: {
+      ...valori,
+      cassaId,
+      ordine: (ultimo._max.ordine ?? -1) + 1,
+      ...(chiavi
+        ? {
+            collegamento: { create: { chiaveId: chiavi.chiaveId, segreto: cifra(chiavi.segreto) } },
+          }
+        : {}),
+    },
   });
   aggiorna();
   await rimandaMetodiDellaCassa(cassaId);
@@ -118,11 +208,14 @@ export async function salvaMetodo(_prev: StatoForm, fd: FormData): Promise<Stato
 export async function ordinaMetodi(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
   const cassaId = strOpt(fd, 'cassaId');
-  if (!(await puoGestireMetodi(me, cassaId))) return { errore: 'Non puoi riordinare questi metodi.' };
+  if (!(await puoGestireMetodi(me, cassaId)))
+    return { errore: 'Non puoi riordinare questi metodi.' };
 
   const suoi = await prisma.metodoPagamento.findMany({ where: { cassaId }, select: { id: true } });
   const sue = new Set(suoi.map((m) => m.id));
-  const nuovo = str(fd, 'ids').split(',').filter((id) => sue.has(id));
+  const nuovo = str(fd, 'ids')
+    .split(',')
+    .filter((id) => sue.has(id));
   if (nuovo.length !== suoi.length || new Set(nuovo).size !== suoi.length) {
     return { errore: 'L’elenco è cambiato mentre lo spostavi: ricarica la pagina.' };
   }
@@ -149,7 +242,9 @@ export async function eliminaMetodo(_prev: StatoForm, fd: FormData): Promise<Sta
     return { errore: 'Non puoi gestire questo metodo.' };
   }
 
-  const usato = await prisma.payment.count({ where: { metodoId: id } });
+  const usato =
+    (await prisma.payment.count({ where: { metodoId: id } })) ||
+    (await prisma.pagamentoOnline.count({ where: { metodoId: id, prova: false } }));
 
   if (usato > 0) {
     // resta agganciato ai movimenti già registrati: lo disattiviamo soltanto
@@ -178,13 +273,15 @@ export async function dichiaraPagamento(_prev: StatoForm, fd: FormData): Promise
   if (!pagamento || pagamento.userId !== me.id) return { errore: 'Pagamento non trovato.' };
   if (pagamento.status === 'PAGATO') return { errore: 'Questa quota risulta già saldata.' };
   if (pagamento.status === 'NON_GESTITO') {
-    return { errore: 'Questa quota si paga fuori dal gestionale: qui non c’è niente da segnalare.' };
+    return {
+      errore: 'Questa quota si paga fuori dal gestionale: qui non c’è niente da segnalare.',
+    };
   }
 
   const metodo = await prisma.metodoPagamento.findUnique({ where: { id: metodoId } });
   // e dev'essere della cassa di questa quota: il bonifico al club non salda
   // il corso di Mario
-  if (!metodo || !metodo.selfService || metodo.cassaId !== pagamento.cassaId) {
+  if (!metodo || !metodo.selfService || metodo.business || metodo.cassaId !== pagamento.cassaId) {
     return { errore: 'Scegli un metodo con cui puoi pagare da solo.' };
   }
 
@@ -244,7 +341,9 @@ export async function ritiraSegnalazione(_prev: StatoForm, fd: FormData): Promis
   const pagamento = await prisma.payment.findUnique({ where: { id: str(fd, 'id') } });
   if (!pagamento || pagamento.userId !== me.id) return { errore: 'Pagamento non trovato.' };
   if (pagamento.status === 'PAGATO') {
-    return { errore: 'Il pagamento è già stato confermato: per correggerlo scrivi a chi tiene la cassa.' };
+    return {
+      errore: 'Il pagamento è già stato confermato: per correggerlo scrivi a chi tiene la cassa.',
+    };
   }
   if (!pagamento.dichiaratoIl) return { errore: 'Non c’è una segnalazione da ritirare.' };
 

@@ -26,6 +26,7 @@ import {
 } from '@/actions/pagamenti';
 import { AzioneBottone } from '@/components/AzioneBottone';
 import { gruppiDellaVista, TitoloGruppo } from '@/components/GruppiAttivita';
+import { EsitoOnline } from '@/components/EsitoOnline';
 import { MetodiCassa } from '@/components/MetodiCassa';
 import { CreditiCassa } from '@/components/CreditiCassa';
 import { creditiDellaCassa, creditoInCassa } from '@/lib/credito';
@@ -69,7 +70,7 @@ const DA_GESTIRE: Prisma.PaymentWhereInput = {
 export default async function CassaPage({
   searchParams,
 }: {
-  searchParams: Promise<{ cassa?: string; filtro?: string; origine?: string; archivio?: string }>;
+  searchParams: Promise<{ cassa?: string; filtro?: string; origine?: string; archivio?: string; online?: string }>;
 }) {
   const me = await requireUser();
   const casse = await casseGestite(me.id);
@@ -226,6 +227,8 @@ export default async function CassaPage({
           </div>
         }
       />
+
+      <EsitoOnline esito={sp.online} />
 
       {/* I metodi li configura chi gestisce la cassa: l'IBAN è il suo, e sa
           lui dove vuole i soldi. In cima ma chiusi, con i loro nomi in vista:

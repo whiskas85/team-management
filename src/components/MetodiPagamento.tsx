@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { ibanLeggibile } from '@/lib/metodi-tipi';
+import { BottoneOnline } from './BottoneOnline';
 import { Icona } from './Icona';
 
 export type MetodoDaMostrare = {
@@ -18,6 +19,8 @@ export type MetodoDaMostrare = {
   intestatario?: string | null;
   /** L'IBAN sta già scritto nelle istruzioni: non si ripete. */
   ibanNelTesto?: boolean;
+  /** Collegato a un account business: si paga da qui e la quota si salda da sola. */
+  online?: boolean;
 };
 
 /**
@@ -46,10 +49,13 @@ export function MetodiPagamento({
   metodi,
   campoMetodo,
   causale,
+  paymentId,
 }: {
   metodi: MetodoDaMostrare[];
   /** La causale del bonifico di questa quota, se ne ha una: accanto all'IBAN. */
   causale?: string | null;
+  /** La quota che si paga: serve ai metodi collegati. */
+  paymentId?: string;
   /** L'id del menu «Con quale metodo» del modulo da compilare, se c'è. */
   campoMetodo?: string;
 }) {
@@ -102,7 +108,7 @@ export function MetodiPagamento({
           key={m.id}
           // tutto il riquadro sceglie il metodo; i pulsanti dentro fanno la
           // loro cosa e, salendo fin qui, lo scelgono anche loro
-          {...(campoMetodo && {
+          {...(campoMetodo && !m.online && {
             role: 'button',
             tabIndex: 0,
             'aria-pressed': scelto === m.id,
@@ -117,7 +123,7 @@ export function MetodiPagamento({
             },
           })}
           className={`rounded-lg border p-3 text-left transition-colors sm:flex sm:items-center sm:justify-between sm:gap-4 ${
-            campoMetodo ? 'cursor-pointer' : ''
+            campoMetodo && !m.online ? 'cursor-pointer' : ''
           } ${
             scelto === m.id
               ? 'border-nvg/60 bg-nvg/5'
@@ -126,6 +132,11 @@ export function MetodiPagamento({
         >
           <div className="min-w-0">
             <p className="font-medium text-ink">{m.nome}</p>
+            {m.online && (
+              <p className="mt-0.5 text-xs text-muted">
+                Importo già scritto, e la quota si salda da sola.
+              </p>
+            )}
             {m.descrizione && <p className="mt-0.5 text-xs text-ink/80">{m.descrizione}</p>}
             {m.intestatario && (
               <p className="mt-1 break-words text-xs text-ink">
@@ -148,6 +159,17 @@ export function MetodiPagamento({
               </p>
             )}
           </div>
+          {m.online && paymentId && (
+            <div className="mt-2.5 sm:mt-0 sm:shrink-0">
+              <BottoneOnline
+                metodoId={m.id}
+                paymentId={paymentId}
+                className="btn-primary btn-sm w-full justify-center"
+              >
+                Paga con {m.nome}
+              </BottoneOnline>
+            </div>
+          )}
           {(m.link || m.iban) && (
             <div className="mt-2.5 flex flex-wrap gap-2 sm:mt-0 sm:shrink-0 sm:flex-col sm:items-stretch">
               {m.link && (

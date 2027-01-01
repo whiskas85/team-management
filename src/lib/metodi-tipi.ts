@@ -42,6 +42,12 @@ export const CAMPI_METODO = {
   istruzioni: true,
 } as const;
 
+/** In più, per i metodi di una cassa: se sono collegati a un account business. */
+export const CAMPI_METODO_CASSA = { ...CAMPI_METODO, business: true, prova: true } as const;
+
+/** I metodi fra cui sceglie chi paga: quelli in prova non si vedono. */
+export const perChiPaga = { attivo: true, selfService: true, prova: false } as const;
+
 export type DatiMetodo = {
   tipo: TipoMetodo;
   intestatario: string | null;
@@ -61,8 +67,9 @@ export const ibanLeggibile = (iban: string) => iban.replace(/(.{4})(?=.)/g, '$1 
 
 /** Il metodo come lo vede chi paga (MetodiPagamento). */
 export const daMostrare = (
-  m: DatiMetodo & { id: string; nome: string; descrizione?: string | null },
+  m: DatiMetodo & { id: string; nome: string; descrizione?: string | null; business?: boolean },
 ) => ({
+  online: !!m.business,
   id: m.id,
   nome: m.nome,
   descrizione: m.descrizione,
@@ -75,7 +82,8 @@ export const daMostrare = (
 });
 
 /** Cosa manca perché si possa pagare così: lo vede chi lo configura. */
-export function cosaManca(m: DatiMetodo): string | null {
+export function cosaManca(m: DatiMetodo & { business?: boolean }): string | null {
+  if (m.business) return null;
   if (conIban(m.tipo) && !ibanDi(m)) return 'manca l’IBAN';
   if (conIban(m.tipo) && m.iban && !m.intestatario) return 'manca l’intestatario';
   if ((m.tipo === 'PAYPAL' || m.tipo === 'SATISPAY') && !linkDi(m) && !m.istruzioni) {
@@ -111,7 +119,8 @@ export function leggiMetodo(fd: FormData): { errore: string } | { dati: DatiMeto
   if (iban && !ibanValido(iban)) {
     return { errore: 'L’IBAN non torna: controlla che non manchi o non sia scambiata una cifra.' };
   }
-  const scritto = conLink(tipo) ? testo('link') : '';
+  const business = fd.get('business') === '1' && (tipo === 'PAYPAL' || tipo === 'SATISPAY');
+  const scritto = conLink(tipo) && !business ? testo('link') : '';
   const link = scritto ? primoLink(scritto) : null;
   if (scritto && !link) {
     return { errore: 'Il link non è valido: copialo per intero, es. paypal.me/lamiasquadra.' };

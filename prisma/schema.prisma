@@ -339,6 +339,7 @@ model User {
   preferiti             Preferito[]             @relation("PreferitiDi")
   erroriIncontrati      ErroreClient[]          @relation("ErroriIncontrati")
   casseGestite          Cassa[]                 @relation("GestoriCassa")
+  pagamentiOnline       PagamentoOnline[]       @relation("PagamentiOnline")
   cassaPersonale        Cassa?                  @relation("TitolareCassa")
   rifiutiDecisi         RifiutoRegistrazione[]  @relation("RifiutiDecisi")
   attivitaDaReferente   ReferenteEvento[]       @relation("ReferenteDi")
@@ -1279,6 +1280,56 @@ model TipoAttivita {
 }
 
 /// Modalità con cui si incassa una quota, gestite nei dati di base.
+/// Le chiavi di un account business. In una tabella a parte perché il metodo
+/// viaggia fino al browser, e queste non devono poterci finire per distrazione.
+model CollegamentoBusiness {
+  metodoId     String          @id
+  metodo       MetodoPagamento @relation(fields: [metodoId], references: [id], onDelete: Cascade)
+  /// PayPal: il Client ID. Satispay: il KeyId ottenuto col token di attivazione.
+  chiaveId     String
+  /// PayPal: il Secret. Satispay: la chiave privata. Cifrato (lib/segreti).
+  segreto      String
+  verificatoIl DateTime        @default(now())
+}
+
+enum StatoOnline {
+  /// Iniziato: chi paga è da PayPal o Satispay, o ha lasciato perdere.
+  APERTO
+  /// PayPal ha i soldi ma li sta verificando.
+  IN_ATTESA
+  PAGATO
+  ANNULLATO
+}
+
+/// Un pagamento passato da PayPal o Satispay: il filo fra la quota e il
+/// movimento sul loro conto. Resta anche se la quota viene tolta.
+model PagamentoOnline {
+  id         String           @id @default(cuid())
+  paymentId  String?
+  payment    Payment?         @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  metodoId   String?
+  metodo     MetodoPagamento? @relation(fields: [metodoId], references: [id], onDelete: SetNull)
+  /// Chi paga, e in che cassa: se la quota non c'è più, i soldi sono suoi.
+  userId     String
+  user       User             @relation("PagamentiOnline", fields: [userId], references: [id], onDelete: Cascade)
+  cassaId    String?
+  prova      Boolean          @default(false)
+  importo    Decimal          @db.Decimal(10, 2)
+  /// L'identificativo da loro: l'ordine PayPal, il pagamento Satispay.
+  esternoId  String?          @unique
+  /// La pagina dove si paga: riaprendola non si comincia da capo.
+  indirizzo  String?
+  /// Il movimento sul loro conto, da cercare in caso di dubbi.
+  riferimento String?
+  stato      StatoOnline      @default(APERTO)
+  motivo     String?
+  creatoIl   DateTime         @default(now())
+  chiusoIl   DateTime?
+
+  @@index([stato])
+  @@index([paymentId])
+}
+
 /// Con cosa si paga. Il nome lo scrive chi lo configura, il tipo dice al
 /// gestionale quali dati chiedere e come mostrarli a chi paga.
 enum TipoMetodo {
@@ -1299,6 +1350,14 @@ model MetodoPagamento {
   iban        String?
   /// PayPal, Satispay o altro: l'indirizzo che apre «Paga con …».
   link        String?
+  /// PayPal e Satispay con un account business collegato: chi paga va da loro
+  /// con l'importo già scritto, e la quota si salda da sola. Le chiavi stanno
+  /// in CollegamentoBusiness, mai insieme al metodo.
+  business    Boolean  @default(false)
+  /// Collegato all'ambiente di prova: niente soldi veri, e chi paga non lo vede.
+  prova       Boolean  @default(false)
+  collegamento CollegamentoBusiness?
+  online       PagamentoOnline[]
   descrizione String?
   /// Altre indicazioni per chi paga. Prima dei campi qui sopra conteneva anche
   /// IBAN e link: quelli scritti qui si riconoscono ancora (lib/metodi-tipi).
@@ -1662,6 +1721,7 @@ model Payment {
   cassa        Cassa?           @relation(fields: [cassaId], references: [id], onDelete: Restrict)
   /// La parte di questa quota pagata col credito: i movimenti che la legano.
   crediti      MovimentoCredito[]
+  online       PagamentoOnline[]
   createdAt    DateTime         @default(now())
   updatedAt    DateTime         @updatedAt
 

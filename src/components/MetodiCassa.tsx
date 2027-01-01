@@ -1,6 +1,7 @@
 import { PiedeFinestra } from '@/components/PiedeFinestra';
 import type { TipoMetodo } from '@prisma/client';
 import { cosaManca, ibanLeggibile } from '@/lib/metodi-tipi';
+import { BottoneOnline } from '@/components/BottoneOnline';
 import { CampiTipoMetodo } from '@/components/CampiTipoMetodo';
 import { Badge, Campo } from '@/components/ui';
 import { AllegatoObbligatorioCampi } from '@/components/AllegatoObbligatorioCampi';
@@ -22,6 +23,8 @@ export type MetodoCassa = {
   iban: string | null;
   link: string | null;
   istruzioni: string | null;
+  business: boolean;
+  prova: boolean;
   selfService: boolean;
   esterni: boolean;
   allegatoObbligatorio: boolean;
@@ -99,6 +102,14 @@ export function MetodiCassa({
             <CardRiga
               key={m.id}
               className={m.attivo ? '' : 'opacity-50'}
+              azioni={
+                modificabile &&
+                m.prova && (
+                  <BottoneOnline metodoId={m.id} className="btn-ghost btn-sm">
+                    Fai un pagamento di prova
+                  </BottoneOnline>
+                )
+              }
               titolo={<span className="text-sm">{m.nome}</span>}
               sottotitolo={
                 <>
@@ -138,14 +149,17 @@ export function MetodiCassa({
                 )
               }
             >
-              {(m.selfService ||
+              {(m.business ||
+                m.selfService ||
                 m.esterni ||
                 m.allegatoObbligatorio ||
                 !m.attivo ||
                 cosaManca(m)) && (
                 <span className="flex flex-wrap gap-2">
+                  {m.business && !m.prova && <Badge tono="ok">collegato</Badge>}
+                  {m.prova && <Badge tono="warn">in prova: chi paga non lo vede</Badge>}
                   {cosaManca(m) && <Badge tono="warn">{cosaManca(m)}</Badge>}
-                  {m.selfService && <Badge tono="ok">dichiarabile</Badge>}
+                  {m.selfService && !m.business && <Badge tono="ok">dichiarabile</Badge>}
                   {m.allegatoObbligatorio && (
                     <Badge tono="warn">allegato: {m.titoloAllegato ?? 'Ricevuta'}</Badge>
                   )}
@@ -219,8 +233,8 @@ export function MetodiCassa({
 /** I campi di un metodo, gli stessi per tutte le casse. */
 function CampiMetodo({ metodo }: { metodo?: MetodoCassa }) {
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      <CampiTipoMetodo metodo={metodo} />
+    <div className="group/metodo grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <CampiTipoMetodo metodo={metodo} conBusiness />
 
       <Campo label="Descrizione" span>
         <input
@@ -231,44 +245,50 @@ function CampiMetodo({ metodo }: { metodo?: MetodoCassa }) {
         />
       </Campo>
 
-      <label className="flex min-w-0 items-start gap-2 text-sm sm:col-span-2">
-        <input
-          type="checkbox"
-          name="selfService"
-          defaultChecked={metodo?.selfService ?? true}
-          className="mt-0.5 h-4 w-4 shrink-0 accent-[color:var(--nvg)]"
-        />
-        <span className="min-w-0">
-          Chi paga può dichiararlo da sé
-          <span className="block text-[11px] text-muted">
-            Il pagamento resta comunque da confermare da chi gestisce la cassa: serve solo a
-            segnalare che il versamento è partito.
+      {/* con l'account collegato non servono: la quota si salda da sola */}
+      <div className="contents group-has-[[data-collegato]]/metodo:hidden">
+        <label className="flex min-w-0 items-start gap-2 text-sm sm:col-span-2">
+          <input
+            type="checkbox"
+            name="selfService"
+            defaultChecked={metodo?.selfService ?? true}
+            className="mt-0.5 h-4 w-4 shrink-0 accent-[color:var(--nvg)]"
+          />
+          <span className="min-w-0">
+            Chi paga può dichiararlo da sé
+            <span className="block text-[11px] text-muted">
+              Il pagamento resta comunque da confermare da chi gestisce la cassa: serve solo a
+              segnalare che il versamento è partito.
+            </span>
           </span>
-        </span>
-      </label>
+        </label>
 
-      <label className="flex min-w-0 items-start gap-2 text-sm sm:col-span-2">
-        <input
-          type="checkbox"
-          name="esterni"
-          defaultChecked={metodo?.esterni ?? false}
-          className="mt-0.5 h-4 w-4 shrink-0 accent-[color:var(--nvg)]"
-        />
-        <span className="min-w-0">
-          Lo usano anche le squadre esterne
-          <span className="block text-[11px] text-muted">
-            Le squadre collegate che invitate a un’attività a pagamento lo vedono, con descrizione e
-            istruzioni, per versare la loro parte in questa cassa.
+        <label className="flex min-w-0 items-start gap-2 text-sm sm:col-span-2">
+          <input
+            type="checkbox"
+            name="esterni"
+            defaultChecked={metodo?.esterni ?? false}
+            className="mt-0.5 h-4 w-4 shrink-0 accent-[color:var(--nvg)]"
+          />
+          <span className="min-w-0">
+            Lo usano anche le squadre esterne
+            <span className="block text-[11px] text-muted">
+              Le squadre collegate che invitate a un’attività a pagamento lo vedono, con descrizione
+              e istruzioni, per versare la loro parte in questa cassa.
+            </span>
           </span>
-        </span>
-      </label>
+        </label>
 
-      <AllegatoObbligatorioCampi
-        obbligatorio={metodo?.allegatoObbligatorio ?? false}
-        titolo={metodo?.titoloAllegato ?? ''}
-      />
+        <AllegatoObbligatorioCampi
+          obbligatorio={metodo?.allegatoObbligatorio ?? false}
+          titolo={metodo?.titoloAllegato ?? ''}
+        />
+      </div>
 
-      <TariffaMetodo perc={metodo?.trattenutaPerc} fissa={metodo?.trattenutaFissa} />
+      {/* PayPal collegato dice da sé quanto si è tenuto; Satispay no */}
+      <div className="contents group-has-[[data-collegato=PAYPAL]]/metodo:hidden">
+        <TariffaMetodo perc={metodo?.trattenutaPerc} fissa={metodo?.trattenutaFissa} />
+      </div>
 
       <label className="flex min-w-0 items-center gap-2 text-sm sm:col-span-2">
         <input

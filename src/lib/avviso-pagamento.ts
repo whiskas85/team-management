@@ -6,6 +6,20 @@ import { fmtDate, fmtEuro, nomeCompleto } from './format';
 /** Il pulsante della notifica che conferma il pagamento senza aprire niente. */
 export const AZIONE_CONFERMA = 'conferma-pagamento';
 
+/** Chi tiene questa cassa, da avvisare quando arrivano soldi. */
+export async function chiIncassa(cassaId: string | null): Promise<string[]> {
+  const persone = await prisma.user.findMany({
+    where: {
+      ...(cassaId
+        ? { casseGestite: { some: { id: cassaId } } }
+        : chiPuo('pagamenti.gestisci')),
+      stato: { not: 'DISABILITATO' },
+    },
+    select: { id: true },
+  });
+  return persone.map((u) => u.id);
+}
+
 /**
  * «Ho pagato»: lo deve sapere chi incassa, subito.
  *
@@ -33,19 +47,12 @@ export async function avvisaPagamentoSegnalato(paymentId: string) {
       allegatoTitolo: true,
       user: { select: { nome: true, cognome: true, callsign: true } },
       metodo: { select: { nome: true } },
-      cassa: { select: { nome: true, gestori: { select: { id: true, stato: true } } } },
+      cassa: { select: { nome: true } },
     },
   });
   if (!p || !p.dichiaratoIl) return;
 
-  const destinatari = p.cassaId
-    ? (p.cassa?.gestori ?? []).filter((g) => g.stato !== 'DISABILITATO').map((g) => g.id)
-    : (
-        await prisma.user.findMany({
-          where: { ...chiPuo('pagamenti.gestisci'), stato: { not: 'DISABILITATO' } },
-          select: { id: true },
-        })
-      ).map((u) => u.id);
+  const destinatari = await chiIncassa(p.cassaId);
 
   const testo = testoPagamentoSegnalato({ ...p, dichiaratoIl: p.dichiaratoIl });
   const url = p.cassaId ? `/cassa?cassa=${p.cassaId}&filtro=dagestire` : '/admin/pagamenti';

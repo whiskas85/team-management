@@ -45,7 +45,7 @@ export async function segnalaVersamentoCredito(_prev: StatoForm, fd: FormData): 
   const metodo = metodoId ? await prisma.metodoPagamento.findUnique({ where: { id: metodoId } }) : null;
   // un metodo di questa cassa, acceso e usabile da soli: il bonifico al club
   // non è un versamento nella cassa del corso
-  if (!metodo || !metodo.attivo || !metodo.selfService || metodo.cassaId !== cassaId) {
+  if (!metodo || !metodo.attivo || !metodo.selfService || metodo.business || metodo.cassaId !== cassaId) {
     return { errore: 'Scegli con quale metodo hai pagato.' };
   }
 

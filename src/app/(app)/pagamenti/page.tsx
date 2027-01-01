@@ -1,6 +1,7 @@
 import { linkVedi } from '@/lib/vedi';
 import { quotaDaMostrare, vistaArchivio } from '@/lib/archivio';
 import { SceltaArchivio } from '@/components/SceltaArchivio';
+import { EsitoOnline } from '@/components/EsitoOnline';
 import Link from 'next/link';
 import { Dichiara } from '@/components/PagaQuota';
 import { SELEZIONE_SEGNAPOSTI, compilaCausale, valoriSegnaposti } from '@/lib/rinnovi';
@@ -19,17 +20,18 @@ import { AzioneBottone } from '@/components/AzioneBottone';
 import { daSaldare } from '@/lib/da-saldare';
 import { MetodiPagamento } from '@/components/MetodiPagamento';
 import { AllegatoMetodo } from '@/components/AllegatoMetodo';
-import { CAMPI_METODO, daMostrare } from '@/lib/metodi-tipi';
+import { CAMPI_METODO_CASSA, daMostrare, perChiPaga } from '@/lib/metodi-tipi';
 import { SceltaCassa } from '@/components/SceltaCassa';
 import { annullaVersamentoCredito, segnalaVersamentoCredito } from '@/actions/versamenti-credito';
 
 export default async function MieiPagamentiPage({
   searchParams,
 }: {
-  searchParams: Promise<{ archivio?: string }>;
+  searchParams: Promise<{ archivio?: string; online?: string }>;
 }) {
   const me = await requireUser();
-  const arch = await vistaArchivio((await searchParams).archivio);
+  const sp = await searchParams;
+  const arch = await vistaArchivio(sp.archivio);
 
   const [pagamenti, metodi, movimentiCredito, versamentiInAttesa, casse] = await Promise.all([
     prisma.payment.findMany({
@@ -62,10 +64,10 @@ export default async function MieiPagamentiPage({
     }),
     prisma.metodoPagamento.findMany({
       // di tutte le casse: a ogni quota si mostrano solo quelli della sua
-      where: { attivo: true, selfService: true },
+      where: perChiPaga,
       orderBy: [{ ordine: 'asc' }, { nome: 'asc' }],
       select: {
-        ...CAMPI_METODO,
+        ...CAMPI_METODO_CASSA,
         descrizione: true,
         cassaId: true,
         allegatoObbligatorio: true,
@@ -90,7 +92,9 @@ export default async function MieiPagamentiPage({
   // soli, il club per primo. Ognuna col suo modulo e i suoi metodi.
   const nomeCassa = (id: string | null) =>
     id ? (casse.find((c) => c.id === id)?.nome ?? 'Cassa') : 'Il club';
-  const casseVersamento = [...new Set(metodi.map((m) => m.cassaId))]
+  // a credito si versa con un metodo da segnalare: quelli collegati pagano le quote
+  const aMano = metodi.filter((m) => !m.business);
+  const casseVersamento = [...new Set(aMano.map((m) => m.cassaId))]
     .filter((id) => id === null || casse.some((c) => c.id === id))
     .sort((a, b) =>
       a === null ? -1 : b === null ? 1 : nomeCassa(a).localeCompare(nomeCassa(b), 'it'),
@@ -98,7 +102,7 @@ export default async function MieiPagamentiPage({
     .map((cassaId) => ({
       cassaId,
       nome: nomeCassa(cassaId),
-      metodi: metodi.filter((m) => m.cassaId === cassaId),
+      metodi: aMano.filter((m) => m.cassaId === cassaId),
     }));
 
   // il credito, cassa per cassa: soldi versati e non ancora usati
@@ -173,6 +177,7 @@ export default async function MieiPagamentiPage({
         titolo="I miei pagamenti"
         sottotitolo="Quote associative, tessere e attività a pagamento"
       />
+      <EsitoOnline esito={sp.online} />
 
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-3">
         <Statistica

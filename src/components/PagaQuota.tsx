@@ -46,6 +46,7 @@ export function Dichiara({
   };
   metodi: (DatiMetodo & {
     id: string;
+    business: boolean;
     nome: string;
     descrizione: string | null;
     allegatoObbligatorio: boolean;
@@ -155,6 +156,8 @@ export function Dichiara({
   // pronti.
   const comePagare: MetodoDaMostrare[] = metodi.map(daMostrare);
   const giaSegnalato = !!pagamento.dichiaratoIl;
+  // quelli collegati non si segnalano: la quota si salda da sola
+  const aMano = metodi.filter((m) => !m.business);
 
   // i metodi di sempre e la segnalazione: da soli, o come alternativa al credito
   const AltriMetodi = () => (
@@ -163,16 +166,20 @@ export function Dichiara({
         <div>
           <p className="titolo-sezione">Come pagare</p>
           <p className="mb-2 mt-0.5 text-[11px] text-muted">
-            Tocca il metodo con cui paghi: lo trovi già scelto qui sotto.
+            {aMano.length > 0
+              ? 'Tocca il metodo con cui paghi: lo trovi già scelto qui sotto.'
+              : 'Scegli con cosa pagare.'}
           </p>
           <MetodiPagamento
             metodi={comePagare}
             campoMetodo={`metodo-${pagamento.id}`}
             causale={causale}
+            paymentId={pagamento.id}
           />
         </div>
       )}
 
+      {(aMano.length > 0 || giaSegnalato) && (
       <FormAzione azione={dichiaraPagamento} className="space-y-4 border-t border-line pt-4">
         <input type="hidden" name="id" value={pagamento.id} />
         <p className="titolo-sezione">
@@ -189,7 +196,7 @@ export function Dichiara({
               defaultValue={pagamento.metodoId ?? ''}
             >
               <option value="">— seleziona —</option>
-              {metodi.map((m) => (
+              {aMano.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.nome}
                 </option>
@@ -210,7 +217,7 @@ export function Dichiara({
         {/* la ricevuta, quando il metodo scelto la chiede */}
         <AllegatoMetodo
           campoMetodo={`metodo-${pagamento.id}`}
-          metodi={metodi.map((m) => ({
+          metodi={aMano.map((m) => ({
             id: m.id,
             obbligatorio: m.allegatoObbligatorio,
             titolo: m.titoloAllegato,
@@ -231,6 +238,7 @@ export function Dichiara({
           avrà verificato l’incasso.
         </p>
       </FormAzione>
+      )}
       {/* sbagliato tutto, non c'è niente da correggere: la segnalazione si
           ritira, finché non è confermata */}
       {giaSegnalato && (

@@ -1,4 +1,5 @@
 import { inviiIscrizioniDaFare } from '@/lib/rinnovi-invio';
+import { controllaOnline } from '@/lib/online';
 import { NextResponse } from 'next/server';
 import { assicuraInAnticipo, avvisaCertificatiInScadenza } from '@/lib/lavori';
 import { emailScadenzaCertificati } from '@/lib/email-certificati';
@@ -51,6 +52,7 @@ export async function POST(req: Request) {
       disponibilita,
       sistema,
       notifiche,
+      online,
     ] = await Promise.allSettled([
       assicuraInAnticipo(),
       avvisaCertificatiInScadenza(),
@@ -71,6 +73,8 @@ export async function POST(req: Request) {
       segnaLavori(),
       // lo storico delle notifiche, dopo un anno
       dimenticaNotificheVecchie(),
+      // chi ha pagato su PayPal o Satispay e non è tornato qui
+      controllaOnline(),
     ]);
 
     const letto = <T>(r: PromiseSettledResult<T>) =>
@@ -88,6 +92,7 @@ export async function POST(req: Request) {
       disponibilita: letto(disponibilita),
       sistema: letto(sistema),
       notifiche: letto(notifiche),
+      online: letto(online),
     });
   } catch (e) {
     // il cron non legge, ma il log della macchina sì: se qualcosa si rompe qui

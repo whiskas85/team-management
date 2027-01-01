@@ -1,3 +1,4 @@
+import { perChiPaga } from '@/lib/metodi-tipi';
 import { prisma } from '@/lib/db';
 import { saldoCredito } from '@/lib/credito';
 import { fmtEuro } from '@/lib/format';
@@ -39,7 +40,7 @@ export async function PagaEvento({
   const casse = [...new Set(quote.map((q) => q.cassaId))];
   const [metodi, crediti] = await Promise.all([
     prisma.metodoPagamento.findMany({
-      where: { attivo: true, selfService: true, cassaId: { in: casse.filter(Boolean) as string[] } },
+      where: { ...perChiPaga, cassaId: { in: casse.filter(Boolean) as string[] } },
       orderBy: [{ ordine: 'asc' }, { nome: 'asc' }],
     }),
     Promise.all(casse.map(async (c) => [c, await saldoCredito(userId, c)] as const)),
@@ -47,7 +48,7 @@ export async function PagaEvento({
   // i metodi del club: cassaId nullo non si chiede con «in»
   const metodiClub = casse.includes(null)
     ? await prisma.metodoPagamento.findMany({
-        where: { attivo: true, selfService: true, cassaId: null },
+        where: { ...perChiPaga, cassaId: null },
         orderBy: [{ ordine: 'asc' }, { nome: 'asc' }],
       })
     : [];

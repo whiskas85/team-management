@@ -78,7 +78,7 @@ export async function eventoDaCondividere(eventId: string): Promise<EventoCondiv
     ? (await prisma.metodoPagamento.findMany({
         // quelli della cassa in cui vanno i soldi degli ospiti
         // quelli abilitati per le squadre esterne: gli altri sono per i nostri
-        where: { attivo: true, esterni: true, cassaId: e.cassaOspitiId ?? null },
+        where: { attivo: true, esterni: true, business: false, cassaId: e.cassaOspitiId ?? null },
         orderBy: { ordine: 'asc' },
         select: { ...CAMPI_METODO, descrizione: true },
         // l'altra squadra legge solo il testo: intestatario, IBAN e link ci vanno dentro
