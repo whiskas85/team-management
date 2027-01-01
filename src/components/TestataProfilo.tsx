@@ -67,9 +67,11 @@ export function TestataProfilo({
           )}
         </div>
 
+        {/* niente backdrop-blur: le finestre che si aprono da qui (l'aiuto)
+            resterebbero chiuse dentro la pastiglia */}
         <div
           data-giro="titolo"
-          className="absolute right-3 top-3 flex items-center gap-1 rounded-full border border-line bg-surface/85 px-2 py-1 backdrop-blur"
+          className="absolute right-3 top-3 flex items-center gap-1 rounded-full border border-line bg-surface/90 px-2 py-1"
         >
           <Stellina />
           <AiutoPagina />
