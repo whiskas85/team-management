@@ -447,7 +447,7 @@ export async function avvisaInvito(praticaIds: string[], rimandata = false) {
         ? 'Ti abbiamo rimandato l’iscrizione: aprila per accettarla e completarla.'
         : 'È arrivata la tua iscrizione: aprila per accettarla e completarla.',
       url: `/iscrizione/${pr.id}`,
-      tag: 'iscrizione',
+      tag: `iscrizione-${pr.id}`,
     }).catch(() => null);
     if (!pr.user.email) continue;
     const link = `${base}/iscrizione/${pr.id}`;

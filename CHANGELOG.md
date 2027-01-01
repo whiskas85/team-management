@@ -5,6 +5,24 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.135.0 — 1 gennaio 2027
+
+### Aggiunto
+
+- **Le notifiche, in un posto solo.** Una campanella con il numero: sul telefono
+  si aggiunge alla barra in basso, accanto ai preferiti e al Menu; sul computer
+  sta in alto, accanto al nome. La pagina dice cosa è arrivato e quando, e ogni
+  riga porta dove serve. Le cose da fare (una quota, la reiscrizione, un
+  sondaggio) restano finché non sono fatte davvero; quelle da leggere si
+  chiudono aprendole. In «Passate» lo storico di un anno, con com'è finita.
+- Gli avvisi si trovano lì anche se sul dispositivo le notifiche sono spente.
+
+### Cambiato
+
+- I numeri sulle voci della barra in basso stanno tutti sulla campanella; dentro
+  il menu restano accanto a ogni voce. Anche il numero sull'icona dell'app è
+  quello della campanella.
+
 ## 3.134.0 — 1 gennaio 2027
 
 ### Aggiunto

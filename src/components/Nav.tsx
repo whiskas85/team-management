@@ -55,6 +55,8 @@ type Props = {
   marchio: { nomeGestionale: string; motto: string; logoUrl: string };
   /** Gli indirizzi messi da parte, nell'ordine scelto da chi guarda. */
   preferiti: string[];
+  /** Quante notifiche aspettano: il numero della campanella. */
+  notifiche: number;
   utente: {
     id: string;
     nome: string;
@@ -124,6 +126,7 @@ export function Nav({
   voci,
   marchio,
   preferiti,
+  notifiche,
   utente,
   esci,
   test = false,
@@ -196,22 +199,14 @@ export function Nav({
     .map((h) => perHref.get(h))
     .filter((v): v is VoceMenu => v !== undefined);
 
-  // Sul telefono la barra in basso tiene i preferiti, che è tutto il senso di
-  // averli: quattro porte dove arriva il pollice, scelte da chi le usa. Chi non
-  // ne ha ancora si tiene le prime quattro voci operative, così la barra non
-  // nasce vuota.
-  const rapide =
-    vociPreferite.length > 0
-      ? vociPreferite.slice(0, 4)
-      : voci.filter((v) => v.gruppo === 'principale').slice(0, 4);
-
-  // Quante notifiche stanno dentro il menu: senza il pallino qui, chiuso il
-  // pannello non resterebbe alcun segnale che qualcosa aspetta una risposta.
-  // Quelle delle voci già in barra non si contano due volte: il loro numero si
-  // legge sulla voce stessa
-  const daVedere = voci
-    .filter((v) => !rapide.includes(v) && !v.riepilogo)
-    .reduce((t, v) => t + (v.badge ?? 0), 0);
+  // Sul telefono la barra in basso tiene i primi quattro preferiti, e in più
+  // le notifiche e il menu: la campanella si aggiunge, non toglie il posto a
+  // nessuno. Chi non ha preferiti si tiene le prime quattro voci operative.
+  const rapide = (
+    vociPreferite.length > 0 ? vociPreferite : voci.filter((v) => v.gruppo === 'principale')
+  )
+    .filter((v) => v.href !== '/notifiche')
+    .slice(0, 4);
 
   return (
     <>
@@ -420,7 +415,7 @@ export function Nav({
               già nascosta da sé: è questo contenitore largo quanto tutto lo
               schermo che, restando in fila, schiacciava il logo e il nome fino
               a ridurli a «ZE…». */}
-          <div className="mx-auto hidden w-full max-w-6xl items-center gap-3 pr-36 md:flex min-[1760px]:pr-0">
+          <div className="mx-auto hidden w-full max-w-6xl items-center gap-3 pr-48 md:flex min-[1760px]:pr-0">
             <div data-giro="cerca" className="min-w-0 flex-1">
               <Omnisearch voci={voci} />
             </div>
@@ -436,11 +431,22 @@ export function Nav({
               suo posto, e il nome della squadra sa fin dove può arrivare
               (fuori dal flusso gli finiva sotto). L'altezza fissa la tiene
               nella riga senza allungare la barra. */}
-          <div
-            data-giro="avatar"
-            className="ml-auto flex h-[30px] shrink-0 items-center md:absolute md:right-8 md:top-1/2 md:ml-0 md:h-auto md:-translate-y-1/2"
-          >
-            <MenuUtente utente={utente} esci={esci} notte={notte} levetta={levetta} />
+          <div className="ml-auto flex h-[30px] shrink-0 items-center gap-3 md:absolute md:right-8 md:top-1/2 md:ml-0 md:h-auto md:-translate-y-1/2">
+            {/* sul telefono la campanella sta nella barra in basso */}
+            <Link
+              href="/notifiche"
+              data-giro="notifiche"
+              aria-label={notifiche ? `Notifiche: ${notifiche}` : 'Notifiche'}
+              title="Notifiche"
+              className={`hidden rounded-md p-1.5 hover:text-ink md:block ${
+                pathname === '/notifiche' ? 'text-nvg' : 'text-muted'
+              }`}
+            >
+              <Campanella n={notifiche} size={22} />
+            </Link>
+            <div data-giro="avatar" className="flex items-center">
+              <MenuUtente utente={utente} esci={esci} notte={notte} levetta={levetta} />
+            </div>
           </div>
         </div>
       </header>
@@ -451,7 +457,7 @@ export function Nav({
         // le colonne sono quante sono le voci più il menu: con due preferiti
         // una griglia fissa da cinque lascerebbe tre buchi e il pulsante del
         // menu a metà schermo
-        style={{ gridTemplateColumns: `repeat(${rapide.length + 1}, minmax(0, 1fr))` }}
+        style={{ gridTemplateColumns: `repeat(${rapide.length + 2}, minmax(0, 1fr))` }}
         data-menu-basso
         className={`fixed inset-x-0 bottom-0 z-30 grid border-t border-line bg-surface/97 pb-[env(safe-area-inset-bottom)] backdrop-blur transition-transform duration-200 md:hidden ${
           nascoste ? 'translate-y-full' : 'translate-y-0'
@@ -461,36 +467,31 @@ export function Nav({
           <Link
             key={v.href}
             href={v.href}
-            className={`flex flex-col items-center gap-1 py-2.5 text-[10px] ${
+            className={`flex min-w-0 flex-col items-center gap-1 py-2.5 text-[10px] ${
               acceso === v.href ? 'text-nvg' : 'text-muted'
             }`}
           >
-            {/* il pallino sulla voce, come nel menu: «Miei» dice quante quote
-                aspettano di essere pagate senza doverlo aprire */}
-            <span className="relative">
-              <Icona nome={v.icona} size={19} />
-              {!!v.badge && (
-                <span className="num absolute -right-2.5 -top-1.5 min-w-[15px] rounded-full bg-nvg px-1 text-[9px] font-semibold leading-[15px] text-bg">
-                  {v.badge}
-                </span>
-              )}
-            </span>
-            {v.label.split(' ')[0]}
+            <Icona nome={v.icona} size={19} />
+            <span className="max-w-full truncate px-0.5">{v.label.split(' ')[0]}</span>
           </Link>
         ))}
+        {/* i numeri stanno tutti qui: sulle altre voci si leggono dentro il menu */}
+        <Link
+          href="/notifiche"
+          data-giro="notifiche"
+          className={`flex min-w-0 flex-col items-center gap-1 py-2.5 text-[10px] ${
+            pathname === '/notifiche' ? 'text-nvg' : 'text-muted'
+          }`}
+        >
+          <Campanella n={notifiche} size={19} />
+          Notifiche
+        </Link>
         <button
           data-giro="apri-menu"
           onClick={() => setApertoMenu(true)}
           className="relative flex flex-col items-center gap-1 py-2.5 text-[10px] text-muted"
         >
-          <span className="relative">
-            <Icona nome="menu" size={19} />
-            {daVedere > 0 && (
-              <span className="num absolute -right-2.5 -top-1.5 min-w-[15px] rounded-full bg-nvg px-1 text-[9px] font-semibold leading-[15px] text-bg">
-                {daVedere}
-              </span>
-            )}
-          </span>
+          <Icona nome="menu" size={19} />
           Menu
         </button>
       </nav>
@@ -627,5 +628,19 @@ export function Nav({
         </Foglio>
       )}
     </>
+  );
+}
+
+/** La campanella col suo numero: da fare più da leggere. */
+function Campanella({ n, size }: { n: number; size: number }) {
+  return (
+    <span className="relative block">
+      <Icona nome="avvisi" size={size} />
+      {n > 0 && (
+        <span className="num absolute -right-2.5 -top-1.5 min-w-[15px] rounded-full bg-nvg px-1 text-center text-[9px] font-semibold leading-[15px] text-bg">
+          {n > 99 ? '99+' : n}
+        </span>
+      )}
+    </span>
   );
 }

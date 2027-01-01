@@ -60,7 +60,8 @@ const TAPPE: Tappa[] = [
     titolo: 'Home',
     voce: '/dashboard',
     nelMenu: true,
-    testo: 'Le prossime attività, quello che ti aspetta e le novità della squadra, in una pagina sola.',
+    testo:
+      'Le prossime attività, quello che ti aspetta e le novità della squadra, in una pagina sola.',
   },
   {
     titolo: 'Calendario',
@@ -100,13 +101,15 @@ const TAPPE: Tappa[] = [
     titolo: 'Sondaggi',
     voce: '/sondaggi',
     nelMenu: true,
-    testo: 'Le domande aperte: quando si gioca, che maglia si fa. Il pallino resta finché non rispondi.',
+    testo:
+      'Le domande aperte: quando si gioca, che maglia si fa. Il pallino resta finché non rispondi.',
   },
   {
     titolo: 'Mercatino',
     voce: '/mercatino',
     nelMenu: true,
-    testo: 'L’usato fra soci: chi vende mette l’annuncio, chi cerca lo trova e scrive al venditore.',
+    testo:
+      'L’usato fra soci: chi vende mette l’annuncio, chi cerca lo trova e scrive al venditore.',
   },
   {
     titolo: 'Comando',
@@ -115,6 +118,12 @@ const TAPPE: Tappa[] = [
     soloAdmin: true,
     testo:
       'Da amministratore, qui sotto ci sono la squadra, i campi, i ruoli, le stagioni e le tariffe. Le persone stanno in «Atleti & nuovi».',
+  },
+  {
+    titolo: 'Notifiche',
+    bersaglio: '[data-giro="notifiche"]',
+    testo:
+      'Quello che ti è arrivato e quello che devi fare, in un posto solo. Le cose da fare restano finché non le fai; il resto passa nello storico quando lo apri.',
   },
   {
     titolo: 'Cerca',

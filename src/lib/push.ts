@@ -1,6 +1,7 @@
 import { chiPuo } from './ruoli';
 import webpush from 'web-push';
 import { prisma } from './db';
+import { salvaNotifiche } from './notifiche-salva';
 
 /**
  * Le notifiche che arrivano sul telefono anche col gestionale chiuso.
@@ -79,6 +80,7 @@ function preparaMittente() {
  * qualcosa che è andato a buon fine.
  */
 export async function avvisa(userIds: string[], avviso: Avviso): Promise<void> {
+  await salvaNotifiche(userIds, avviso);
   if (!configurata() || userIds.length === 0) return;
 
   const iscrizioni = await prisma.iscrizionePush.findMany({
@@ -134,6 +136,7 @@ export async function avvisaConEsito(
     urgenza?: 'normal' | 'high';
   } = {},
 ): Promise<Set<string>> {
+  await salvaNotifiche(userIds, avviso);
   const partiti = new Set<string>();
   if (!configurata() || userIds.length === 0) return partiti;
 

@@ -7,6 +7,7 @@ import { rivediDisponibilita } from '@/actions/eventi';
 import { avvisaSondaggiScaduti } from '@/lib/sondaggi-chiusura';
 import { leggiPolizzeProgrammata } from '@/lib/giacenza-polizze';
 import { dimenticaIndirizziViaggi } from '@/lib/macchine';
+import { dimenticaNotificheVecchie } from '@/lib/notifiche-salva';
 
 /**
  * La porta da cui si sveglia il gestionale.
@@ -49,6 +50,7 @@ export async function POST(req: Request) {
       iscrizioni,
       disponibilita,
       sistema,
+      notifiche,
     ] = await Promise.allSettled([
       assicuraInAnticipo(),
       avvisaCertificatiInScadenza(),
@@ -67,6 +69,8 @@ export async function POST(req: Request) {
       rivediDisponibilita(),
       // «sono passato di qui» per la pagina Sistema, e la misura del giorno
       segnaLavori(),
+      // lo storico delle notifiche, dopo un anno
+      dimenticaNotificheVecchie(),
     ]);
 
     const letto = <T>(r: PromiseSettledResult<T>) =>
@@ -83,6 +87,7 @@ export async function POST(req: Request) {
       iscrizioni: letto(iscrizioni),
       disponibilita: letto(disponibilita),
       sistema: letto(sistema),
+      notifiche: letto(notifiche),
     });
   } catch (e) {
     // il cron non legge, ma il log della macchina sì: se qualcosa si rompe qui

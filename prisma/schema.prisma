@@ -343,6 +343,7 @@ model User {
   attivitaDaReferente   ReferenteEvento[]       @relation("ReferenteDi")
   appelliFatti          Event[]                 @relation("AppelloDi")
   iscrizioniPush        IscrizionePush[]        @relation("PushDi")
+  notifiche             Notifica[]
   caselle               AccessoCasella[]
   organizzaEventi       Event[]        @relation("OrganizzatoreDi")
   referenteSquadra      ReferenteMiaSquadra[]
@@ -2441,6 +2442,37 @@ model GettoneAccesso {
   creatoDa   User?     @relation("GettoniCreati", fields: [creatoDaId], references: [id], onDelete: SetNull)
 
   @@index([userId])
+}
+
+/// Una riga della pagina Notifiche: cosa è arrivato a una persona, e quando.
+///
+/// Ci finiscono due cose: gli avvisi mandati (anche a chi il push non l'ha
+/// acceso) e le cose da fare lette dallo stato vero del gestionale — una quota
+/// da pagare, un sondaggio senza risposta. Le seconde (`viva`) non si chiudono
+/// aprendole: si chiudono quando sono fatte davvero.
+model Notifica {
+  id         String    @id @default(cuid())
+  userId     String
+  utente     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Cosa riguarda («quota-…», «evento-…»): una riga aperta sola per cosa.
+  /// Chiudendola si svuota, così se torna nasce una riga nuova e lo storico resta.
+  chiave     String?
+  /// La stessa chiave, che resta anche a riga chiusa: dà icona e pulsante.
+  cosa       String
+  titolo     String
+  testo      String
+  url        String
+  /// Chiede di fare qualcosa, non solo di leggere.
+  daFare     Boolean   @default(false)
+  /// Rispecchia lo stato vero: la chiude il gestionale, non un tocco.
+  viva       Boolean   @default(false)
+  arrivataIl DateTime  @default(now())
+  chiusaIl   DateTime?
+  /// Com'è finita: «Pagata», «Hai risposto», «Letta».
+  esito      String?
+
+  @@unique([userId, chiave])
+  @@index([userId, chiusaIl])
 }
 
 /// Un dispositivo che ha accettato di ricevere le notifiche.

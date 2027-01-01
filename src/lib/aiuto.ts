@@ -62,7 +62,7 @@ export const AIUTO: VoceAiuto[] = [
     titolo: 'Muoversi nel gestionale',
     cosa: 'Gli strumenti che trovi su ogni pagina: il menu, i preferiti, la ricerca, l’aiuto e il riquadro col tuo nome.',
     passi: [
-      { titolo: 'Il menu', testo: 'Sul computer è la colonna a sinistra, divisa in gruppi. Sul telefono è la barra in basso: quattro scorciatoie e [[g:menu|Menu]] per aprire tutto il resto. Vedi solo le pagine che i tuoi incarichi permettono; un numero accanto a una voce vuol dire che lì c’è qualcosa che ti aspetta.' },
+      { titolo: 'Il menu', testo: 'Sul computer è la colonna a sinistra, divisa in gruppi. Sul telefono è la barra in basso: quattro scorciatoie, le [[g:avvisi|Notifiche]] e [[g:menu|Menu]] per aprire tutto il resto. Vedi solo le pagine che i tuoi incarichi permettono; un numero accanto a una voce vuol dire che lì c’è qualcosa che ti aspetta.' },
       { titolo: 'I preferiti', testo: 'La stellina [[i:titolare]] accanto al titolo mette la pagina fra i **Preferiti**; quando è piena [[i:titolare|piena]] c’è già, e toccandola la togli. I preferiti stanno in cima al menu e sul telefono diventano le scorciatoie della barra in basso. Per riordinarli tieni premuta una voce finché si stacca, poi trascinala.' },
       { titolo: 'Cercare', testo: 'Sul computer, la casella **Cerca…** in alto trova pagine, attività, persone e documenti: scrivi, scegli con le frecce e premi Invio. Si apre anche da tastiera con Ctrl+K oppure /.' },
       { titolo: 'L’aiuto', testo: 'Il [[i:aiuto]] accanto al titolo spiega la pagina in cui sei; in cima alla finestra puoi cercare in tutto l’aiuto. Questa pagina, con tutte le spiegazioni, si apre dal riquadro del tuo nome.' },
@@ -100,6 +100,21 @@ export const AIUTO: VoceAiuto[] = [
       { titolo: 'Oggi e prossime attività', testo: 'Rispondi dalla card con [[si]] [[forse]] [[no]]: la risposta scelta resta accesa, e toccandola di nuovo la togli. [[naviga]] apre il percorso in Google Maps (dal ritrovo al campo, o il tuo itinerario se guidi; la freccina accanto fa scegliere solo il ritrovo o dritto al campo); [[b:ok|Nuova]] vuol dire che non l’hai ancora aperta. Tocca la card per la scheda completa, o **Calendario completo →** per tutte.' },
     ],
     parole: 'cruscotto riepilogo inizio home avvisi numeri statistiche',
+  },
+  {
+    percorso: '/notifiche',
+    chiave: 'notifiche',
+    area: 'Operativo',
+    titolo: 'Notifiche',
+    cosa: 'Tutto quello che ti è arrivato e quello che devi fare, in un posto solo, con la data e l’ora in cui è arrivato.',
+    passi: [
+      { titolo: 'Dove sono', testo: 'La campanella [[avvisi]]: sul telefono nella barra in basso, sul computer in alto accanto al tuo nome. Il numero dice quante ti aspettano.' },
+      { titolo: 'Da fare', testo: 'Una quota da pagare, la reiscrizione, un sondaggio, un passaggio a cui rispondere. Toccala e ti porta lì. **Resta finché non l’hai fatta davvero**: aprirla non basta.' },
+      { titolo: 'Da leggere', testo: 'Le attività nuove, i messaggi in bacheca, gli avvisi: passano nello storico quando li apri.' },
+      { titolo: 'Passate', testo: 'In [[v|Passate]] c’è lo storico, mese per mese: quando è arrivata e com’è finita (pagata, letta, hai risposto). Resta per un anno.' },
+      { titolo: 'Anche senza notifiche sul telefono', testo: 'Gli avvisi arrivano qui anche se sul tuo dispositivo le notifiche sono spente.' },
+    ],
+    parole: 'campanella avvisi da fare storico badge numero notifica arrivata',
   },
   {
     percorso: '/calendario',
