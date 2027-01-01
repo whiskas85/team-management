@@ -13,6 +13,7 @@ import {
   stradaAnnuncio,
   totaleRighe,
 } from '@/lib/mercatino';
+import { ordiniPronti, PRONTO } from '@/lib/ordini';
 import { Badge, Intestazione, Statistica, Vuoto } from '@/components/ui';
 import { AzioneBottone } from '@/components/AzioneBottone';
 import { annullaOrdine, chiudiRaccolta, statoOrdine } from '@/actions/ordini';
@@ -82,12 +83,19 @@ export default async function OrdiniPage({
   // gli ordini chiusi (consegnati, annullati) delle stagioni chiuse stanno nell'archivio
   const arch = await vistaArchivio(archivio);
 
+  // quello che è già in casa non passa dal fornitore: si consegna e basta
+  const pronti = await ordiniPronti();
+
   const dove: Prisma.OrdineWhereInput =
     filtro === 'tutti'
       ? {}
       : filtro === 'aperti'
         ? { stato: { in: ['RACCOLTA', 'ORDINATO', 'ARRIVATO'] } }
-        : { stato: filtro as never };
+        : filtro === 'ARRIVATO'
+          ? { OR: [{ stato: 'ARRIVATO' }, { id: { in: [...pronti] } }] }
+          : filtro === 'RACCOLTA' || filtro === 'ORDINATO'
+            ? { stato: filtro, id: { notIn: [...pronti] } }
+            : { stato: filtro as never };
 
   const [ordini, inRaccolta] = await Promise.all([
     prisma.ordine.findMany({
@@ -97,8 +105,15 @@ export default async function OrdiniPage({
           arch.periodo || arch.chiusi.length
             ? {
                 OR: [
-                  ...(arch.periodo ? [] : [{ stato: { in: ['RACCOLTA', 'ORDINATO', 'ARRIVATO'] } }]),
-                  { AND: [{ stato: { in: ['CONSEGNATO', 'ANNULLATO'] } }, perData('creatoIl', arch)] },
+                  ...(arch.periodo
+                    ? []
+                    : [{ stato: { in: ['RACCOLTA', 'ORDINATO', 'ARRIVATO'] } }]),
+                  {
+                    AND: [
+                      { stato: { in: ['CONSEGNATO', 'ANNULLATO'] } },
+                      perData('creatoIl', arch),
+                    ],
+                  },
                 ],
               }
             : {},
@@ -111,7 +126,10 @@ export default async function OrdiniPage({
         payment: { select: { id: true, status: true, pagato: true, importo: true } },
       },
     }),
-    prisma.ordine.findMany({ where: { stato: 'RACCOLTA' }, include: CON_RIGHE }),
+    prisma.ordine.findMany({
+      where: { stato: 'RACCOLTA', id: { notIn: [...pronti] } },
+      include: CON_RIGHE,
+    }),
   ]);
 
   // Il magazzino non si conta qui: ha una pagina sua. Serve solo sapere se
@@ -164,7 +182,7 @@ export default async function OrdiniPage({
               azione={chiudiRaccolta}
               valori={{}}
               icona="concludi"
-              conferma="Chiudere il giro? Gli ordini in raccolta passano a «ordinato al fornitore» e il riepilogo riparte da zero."
+              conferma="Chiudere il giro? Gli ordini in raccolta passano a «ordinato al fornitore» e il riepilogo riparte da zero. Quelli con la merce già in casa restano da consegnare."
               className="btn-primary"
             >
               Chiudi il giro
@@ -254,7 +272,8 @@ export default async function OrdiniPage({
       ) : (
         <div className="space-y-3">
           {ordini.map((o) => {
-            const avanti = AVANTI[o.stato];
+            const pronto = pronti.has(o.id);
+            const avanti = AVANTI[pronto ? 'ARRIVATO' : o.stato];
             const incassato = o.payment != null && Number(o.payment.pagato) > 0;
             return (
               <div key={o.id} className="card">
@@ -288,7 +307,9 @@ export default async function OrdiniPage({
                 </div>
 
                 <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3">
-                  <Badge tono={TONO[o.stato]}>{ETICHETTA_ORDINE[o.stato]}</Badge>
+                  <Badge tono={pronto ? 'info' : TONO[o.stato]}>
+                    {pronto ? PRONTO : ETICHETTA_ORDINE[o.stato]}
+                  </Badge>
                   {/* i soldi stanno sul pagamento, e sono un'altra cosa da dove
                       si trova la merce: uno paga oggi e ritira fra tre settimane */}
                   {o.payment?.status === 'NON_GESTITO' ? (
@@ -306,16 +327,6 @@ export default async function OrdiniPage({
                   )}
 
                   <span className="ml-auto flex flex-wrap items-center gap-2">
-                    {avanti && (
-                      <AzioneBottone
-                        azione={statoOrdine}
-                        valori={{ id: o.id, stato: avanti.stato }}
-                        className="btn-ghost btn-sm"
-                        icona="freccia"
-                      >
-                        {avanti.etichetta}
-                      </AzioneBottone>
-                    )}
                     {o.stato !== 'ANNULLATO' && !incassato && (
                       <AzioneBottone
                         azione={annullaOrdine}
@@ -324,6 +335,16 @@ export default async function OrdiniPage({
                         className="text-[11px] text-muted transition-colors hover:text-danger"
                       >
                         annulla
+                      </AzioneBottone>
+                    )}
+                    {avanti && (
+                      <AzioneBottone
+                        azione={statoOrdine}
+                        valori={{ id: o.id, stato: avanti.stato }}
+                        className="btn-ghost btn-sm"
+                        icona="freccia"
+                      >
+                        {avanti.etichetta}
                       </AzioneBottone>
                     )}
                   </span>

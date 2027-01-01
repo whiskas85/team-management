@@ -13,6 +13,7 @@ import {
   puoVedereOrdini,
   totaleRighe,
 } from '@/lib/mercatino';
+import { ordiniPronti } from '@/lib/ordini';
 import { enumVal, intOpt, str, strOpt, type StatoForm } from '@/lib/form';
 
 /**
@@ -374,12 +375,14 @@ export async function chiudiRaccolta(_prev: StatoForm, _fd: FormData): Promise<S
     return { errore: 'Solo admin e segreteria chiudono la raccolta.' };
   }
 
+  // quelli con la merce già sullo scaffale non vanno dal fornitore
+  const pronti = await ordiniPronti();
   const quanti = await prisma.ordine.updateMany({
-    where: { stato: 'RACCOLTA' },
+    where: { stato: 'RACCOLTA', id: { notIn: [...pronti] } },
     data: { stato: 'ORDINATO', ordinatoIl: new Date() },
   });
 
-  if (quanti.count === 0) return { errore: 'Non c’è nessun ordine in raccolta da chiudere.' };
+  if (quanti.count === 0) return { errore: 'Non c’è niente da ordinare al fornitore.' };
 
   aggiorna();
   return {

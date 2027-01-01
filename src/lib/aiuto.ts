@@ -555,6 +555,7 @@ export const AIUTO: VoceAiuto[] = [
     perChi: 'Segreteria',
     passi: [
       { titolo: 'Il giro', testo: 'In alto i pezzi da ordinare al fornitore, sommati per voce, e il valore delle quote. Mandato l’ordine, premi [[p|Chiudi il giro]]: gli ordini passano a «ordinato al fornitore» e il riepilogo riparte da zero.' },
+      { titolo: 'Quello che è già in casa', testo: 'Se in **Magazzino** ci sono abbastanza pezzi, l’ordine non passa dal fornitore: si legge «in casa, da consegnare» e il suo pulsante è [[g:freccia|consegnato]]. I pezzi vanno a chi ha ordinato per primo.' },
     ],
     parole: 'ordini fornitore merchandising giro',
   },

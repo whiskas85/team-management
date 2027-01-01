@@ -28,6 +28,7 @@ import { PrimaApri } from '@/components/PrimaApri';
 import { SceltaMerchandising, type ArticoloScelta } from '@/components/SceltaMerchandising';
 import { PiedeFinestra } from '@/components/PiedeFinestra';
 import { articoliProposti } from '@/lib/merch-iscrizione';
+import { ordiniPronti, PRONTO } from '@/lib/ordini';
 import { ETICHETTA_ORDINE } from '@/lib/mercatino';
 import { Rifiuta } from '@/components/RiquadroIscrizione';
 import {
@@ -428,6 +429,7 @@ export default async function PraticaPage({
       include: { righe: true, payment: { select: { status: true, dichiaratoIl: true } } },
     }),
   ]);
+  const pronti = ordinati.length > 0 ? await ordiniPronti() : new Set<string>();
   const articoli: ArticoloScelta[] = proposti.map((v) => ({
     id: v.id,
     articolo: v.annuncio.titolo,
@@ -501,7 +503,8 @@ export default async function PraticaPage({
                     <span className="min-w-0">
                       {r.quantita}× {r.titolo}
                       <span className="block text-[11px] text-muted">
-                        ordine {o.numero} · {ETICHETTA_ORDINE[o.stato] ?? o.stato}
+                        ordine {o.numero} ·{' '}
+                        {pronti.has(o.id) ? PRONTO : (ETICHETTA_ORDINE[o.stato] ?? o.stato)}
                       </span>
                     </span>
                     <span className="flex shrink-0 items-center gap-2">

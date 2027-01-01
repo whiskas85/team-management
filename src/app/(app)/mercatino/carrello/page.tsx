@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
+import { ordiniPronti, PRONTO } from '@/lib/ordini';
 import { prisma } from '@/lib/db';
 import { fmtDateTime, fmtEuro } from '@/lib/format';
 import {
@@ -62,6 +63,8 @@ export default async function CarrelloPage() {
       },
     }),
   ]);
+
+  const pronti = await ordiniPronti();
 
   const ordinabili = righe.filter(
     (r) => r.voce.annuncio.ufficiale && r.voce.annuncio.stato === 'PUBBLICATO' && ordinabile(r.voce),
@@ -218,8 +221,8 @@ export default async function CarrelloPage() {
                   ))}
                 </ul>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <Badge tono={o.stato === 'ARRIVATO' ? 'ok' : 'info'}>
-                    {ETICHETTA_ORDINE[o.stato]}
+                  <Badge tono={o.stato === 'ARRIVATO' || pronti.has(o.id) ? 'ok' : 'info'}>
+                    {pronti.has(o.id) ? PRONTO : ETICHETTA_ORDINE[o.stato]}
                   </Badge>
                   {/* pagato e consegnato sono due cose diverse: uno paga oggi e
                       ritira quando la fornitura arriva */}
