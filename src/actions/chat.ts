@@ -52,9 +52,7 @@ const persone = (ids: unknown) =>
     select: PERSONA,
   });
 
-// nei messaggi di sistema il nome lo legge chiunque sia dentro, anche un nuovo
-const nomeDi = (p: Parameters<typeof personaChat>[0]) =>
-  personaChat(p, { id: '', stato: 'NUOVO', permessi: [] }).nome;
+const nomeDi = (p: Parameters<typeof personaChat>[0]) => personaChat(p).nome;
 
 /** La chat che si può gestire: una in cui comando, o quelle di squadra anche da fuori. */
 async function gestibile(id: string, me: SessionUser): Promise<ChatConRegole | null> {

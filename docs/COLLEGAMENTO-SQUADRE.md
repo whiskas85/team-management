@@ -116,7 +116,7 @@ I messaggi aspettano in una coda e si ritentano: non si perde niente.
 
 Ogni fase si prova fra `test` e `test2` prima della successiva.
 
-Nota: test e test2 si aprono senza la password del proxy. Se un giorno torna (o
-per un altro ambiente di test, che ce l'ha), le rotte con
+Nota: test e test2 si aprono senza la password del proxy. Quando c'è (in test
+dopo una copia dei dati veri, o in un altro ambiente di test), le rotte con
 cui i gestionali si parlano (`/api/federazione/…`) devono restarne fuori: si
 difendono da sole con le firme.

@@ -2,11 +2,12 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { entra, errore, rispondi } from '@/lib/chat-rotte';
 import { dilloAllaChat, membriDi, personaChat } from '@/lib/chat';
+import { SILENZI } from '@/lib/chat-tipi';
 import { dillo, segnaDavanti } from '@/lib/chat-vivo';
 
 /**
  * Le cose piccole che succedono stando in una chat: ce l'ho davanti, ho letto
- * fin qui, sto scrivendo, silenziala.
+ * fin qui, sto scrivendo, silenziala (per quanto, o `false` per riaccenderla).
  */
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const e = await entra((await ctx.params).id);
@@ -48,17 +49,22 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         tipo: 'scrive',
         chatId: chat.id,
         userId: me.id,
-        nome: personaChat({ ...me, fotoPath: null }, me).nome,
+        nome: personaChat({ ...me, fotoPath: null }).nome,
         cosa: d.scrive,
       },
     );
   }
 
-  if (typeof d.silenziata === 'boolean') {
+  const silenzio = SILENZI.find((s) => s.chiave === d.silenziata);
+  if (silenzio || d.silenziata === false) {
+    const dati = {
+      silenziata: !!silenzio,
+      silenziataFino: silenzio?.ore ? new Date(Date.now() + silenzio.ore * 3_600_000) : null,
+    };
     await prisma.membroChat.upsert({
       where: dove,
-      create: { chatId: chat.id, userId: me.id, silenziata: d.silenziata },
-      update: { silenziata: d.silenziata },
+      create: { chatId: chat.id, userId: me.id, ...dati },
+      update: dati,
     });
     dillo([me.id], { tipo: 'chat', chatId: chat.id });
   }

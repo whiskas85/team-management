@@ -364,8 +364,8 @@ che può stare su un ramo qualunque. Si comanda dall'automazione **Rilascio**:
 | modo | cosa fa |
 |---|---|
 | `test` | porta il test al ramo scritto nel campo «ramo» e lo ricostruisce. La prima volta lo crea da zero |
-| `test-copia-dati` | copia database e allegati della produzione nel test. La produzione la legge soltanto |
-| `test-azzera` | porta il test al ramo scelto e lo svuota: database e allegati cancellati, come un gestionale appena nato. Restano l'admin di partenza e gli account di prova. Serve a provare il primo accesso |
+| `test-copia-dati` | chiude il test con la password del proxy, poi ci copia database e allegati della produzione. La produzione la legge soltanto |
+| `test-azzera` | porta il test al ramo scelto e lo svuota: database e allegati cancellati, come un gestionale appena nato. Restano l'admin di partenza e gli account di prova. Serve a provare il primo accesso. Toglie anche la password del proxy messa da `test-copia-dati` |
 | `prova` | alla fine dice anche su che codice è il test e se si raggiunge da fuori |
 
 Il lavoro lo fa `deploy/test-server.sh`, che si può lanciare anche a mano dal
@@ -403,7 +403,8 @@ cat /opt/gestionale-test/ACCESSO.txt
 - `DEBUG_LOGIN=1`: sulla pagina di accesso i pulsanti per entrare come una
   figura qualunque, senza password, con i loro account di prova. «Admin»
   entra come il primo amministratore che trova. Su test e test2 il proxy non
-  chiede una password sua: ci arriva chiunque apra l'indirizzo.
+  chiede una password sua: ci arriva chiunque apra l'indirizzo, finché dentro
+  non ci sono i dati veri.
 - Niente ponte WhatsApp (l'indirizzo del ponte non esiste), niente lavori
   automatici (`SEGRETO_LAVORI` vuoto, e il cron sveglia solo la produzione),
   niente notifiche push (nessuna chiave VAPID).
@@ -411,10 +412,23 @@ cat /opt/gestionale-test/ACCESSO.txt
   è lui.
 
 **Dopo una copia, dentro ci sono i dati veri**: anagrafiche e certificati
-medici. Test e test2 si aprono senza la password del proxy, quindi prima di
-«test-copia-dati» quella password si rimette: si toglie `test` da
-`senza_password`, in `deploy/test-server.sh`, e si rilancia «test». Gli altri
-ambienti di test, se ne nascono, la password ce l'hanno già.
+medici. Per questo `test-copia-dati` chiude il test con la password del proxy
+prima di toccare il database:
+
+1. segna che il test ha i dati veri (`/opt/gestionale-test/dati-veri`, un file
+   vuoto) e riscrive `siti/test.caddy` con la password;
+2. apre da fuori la pagina di accesso, senza password: se il proxy non risponde
+   401 si ferma lì, lo dice, e nel test non è cambiato nessun dato;
+3. solo dopo fa il dump, svuota il database del test e lo riempie.
+
+La password è quella di `ACCESSO.txt`: la si dà solo a chi prova. Finché c'è il
+file `dati-veri` resta a ogni `test`, su qualunque ramo. La toglie solo
+`test-azzera`, dopo aver cancellato database e allegati. Il file non si cancella
+a mano: il rilascio dopo riaprirebbe il test con i dati veri dentro.
+
+Lo script che conta è quello del ramo da cui si lancia Rilascio («Use workflow
+from»), non quello del campo «ramo»: uno più vecchio della 3.146.0 il file
+`dati-veri` non lo guarda, e riaprirebbe il test.
 
 **Il nome nel DNS.** Serve un record per `test.zerodarkteam.it` che porti a
 questa macchina: un `CNAME` verso `ops.zerodarkteam.it`, oppure un `A` con lo

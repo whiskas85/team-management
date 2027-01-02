@@ -4,7 +4,7 @@ import type { TipoChat, TipoMessaggioChat } from '@prisma/client';
 
 export type PersonaChat = {
   id: string;
-  /** Il nome da leggere: il callsign, o nome e cognome. */
+  /** Il nome da leggere: il callsign, o «Mario R.». Mai nome e cognome. */
   nome: string;
   iniziali: string;
   foto: boolean;
@@ -47,6 +47,8 @@ export type Intesta = {
   /** Si può aggiungere gente (mai nelle private). */
   aggiungo: boolean;
   silenziata: boolean;
+  /** Fino a quando; nulla se per sempre, o se non è silenziata. */
+  silenziataFino: string | null;
   /** Perché qui non si scrive più, o nulla se si può. */
   chiusa: string | null;
   fissato: { id: string; testo: string; chi: string | null } | null;
@@ -104,6 +106,13 @@ export type DocumentoChat = {
 };
 
 export type GifTrovata = { id: string; url: string; anteprima: string; larghezza: number; altezza: number };
+
+/** Per quanto si silenzia una chat. Senza ore: per sempre. */
+export const SILENZI = [
+  { chiave: '8ore', etichetta: '8 ore', ore: 8 },
+  { chiave: 'settimana', etichetta: '1 settimana', ore: 24 * 7 },
+  { chiave: 'sempre', etichetta: 'Sempre', ore: null },
+] as const;
 
 export const EMOJI_CHAT = ['👍', '❤️', '😂', '😮', '😢', '🙏', '🔥', '👏'] as const;
 export const MAX_TESTO_CHAT = 4000;

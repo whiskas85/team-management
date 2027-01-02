@@ -5,6 +5,22 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.146.0 — 2 gennaio 2027
+
+### Aggiunto
+
+- **Una chat si silenzia per 8 ore, per una settimana o per sempre.** Passato il
+  tempo le notifiche si riaccendono da sole. Nella chat si legge fino a quando.
+
+### Cambiato
+
+- **Nelle chat nome e cognome non compaiono più**, nemmeno scegliendo con chi
+  parlare: c'è il callsign, e chi non ce l'ha è «Mario R.». Cercando una persona
+  si trova ancora anche per nome e cognome.
+- **Test: copiare i dati della produzione lo chiude con la password del server.**
+  La password resta anche ai rilasci dopo, e la toglie solo «test-azzera», insieme
+  ai dati. Se il test non si chiude, la copia non parte.
+
 ## 3.145.0 — 2 gennaio 2027
 
 ### Aggiunto

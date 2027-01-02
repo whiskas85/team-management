@@ -104,7 +104,16 @@ const conRegole = {
     },
   },
   stagione: { select: { id: true, nome: true, corrente: true, chiusa: true } },
-  membri: { select: { userId: true, aMano: true, admin: true, lettoIl: true, silenziata: true } },
+  membri: {
+    select: {
+      userId: true,
+      aMano: true,
+      admin: true,
+      lettoIl: true,
+      silenziata: true,
+      silenziataFino: true,
+    },
+  },
 } satisfies Prisma.ChatInclude;
 
 export type ChatConRegole = Prisma.ChatGetPayload<{ include: typeof conRegole }>;
@@ -271,9 +280,12 @@ type Nominabile = {
   fotoPath: string | null;
 };
 
-/** Chi non è in squadra non riceve i cognomi interi, come nel resto del gestionale. */
-export function personaChat(u: Nominabile, me: Io): PersonaChat {
-  const n = comeChiamare(u, { incarico: false, diSquadra: vedeAttivitaSquadra(me.stato) });
+/**
+ * Nelle chat nome e cognome non compaiono, per nessuno: c'è il callsign, e chi
+ * non ce l'ha è «Mario R.».
+ */
+export function personaChat(u: Nominabile): PersonaChat {
+  const n = comeChiamare(u, { incarico: false, diSquadra: false });
   return { id: u.id, nome: n.nome, iniziali: n.iniziali, foto: !!u.fotoPath };
 }
 
@@ -335,6 +347,16 @@ const RIGA_BREVE = {
   sondaggio: { select: { domanda: true } },
 } as const;
 
+/** Silenziata adesso: per sempre, o il tempo scelto non è ancora passato. Come `ZITTA`. */
+const zitta = (m?: { silenziata: boolean; silenziataFino: Date | null }) =>
+  !!m?.silenziata && (!m.silenziataFino || m.silenziataFino.getTime() > Date.now());
+
+/** La regola di `zitta`, per il database. */
+const ZITTA = (): Prisma.MembroChatWhereInput => ({
+  silenziata: true,
+  OR: [{ silenziataFino: null }, { silenziataFino: { gt: new Date() } }],
+});
+
 /** Quanti messaggi non letti ho, chat per chat. */
 async function nonLetti(me: Io, ids: string[]): Promise<Map<string, number>> {
   if (ids.length === 0) return new Map();
@@ -381,7 +403,7 @@ export async function elencoChat(me: Io): Promise<RigaChat[]> {
   return chat.map((c) => {
     const altroId = c.membri.find((m) => m.userId !== me.id)?.userId;
     const u = c.tipo === 'PRIVATA' ? altri.find((a) => a.id === altroId) : undefined;
-    const persona = u ? personaChat(u, me) : null;
+    const persona = u ? personaChat(u) : null;
     const m = c.messaggi[0];
     return {
       id: c.id,
@@ -392,14 +414,14 @@ export async function elencoChat(me: Io): Promise<RigaChat[]> {
       ultimo: m
         ? {
             testo: inBreve(m),
-            chi: m.autore && m.tipo !== 'SISTEMA' ? personaChat(m.autore, me).nome : null,
+            chi: m.autore && m.tipo !== 'SISTEMA' ? personaChat(m.autore).nome : null,
             mio: m.autoreId === me.id,
             quando: m.creatoIl.toISOString(),
           }
         : null,
       ultimoIl: c.ultimoIl.toISOString(),
       nonLetti: conti.get(c.id) ?? 0,
-      silenziata: !!c.membri.find((x) => x.userId === me.id)?.silenziata,
+      silenziata: zitta(c.membri.find((x) => x.userId === me.id)),
       archiviata: archiviata(c),
     };
   });
@@ -410,7 +432,7 @@ export async function chatDaLeggere(me: Io & { vistoDa?: unknown }): Promise<num
   if (!chatta(me)) return 0;
   const chat = await prisma.chat.findMany({
     where: {
-      AND: [daMostrare(me), { NOT: { membri: { some: { userId: me.id, silenziata: true } } } }],
+      AND: [daMostrare(me), { NOT: { membri: { some: { userId: me.id, ...ZITTA() } } } }],
     },
     select: { id: true },
   });
@@ -433,7 +455,7 @@ export async function intestaChat(c: ChatConRegole, me: Io): Promise<Intesta> {
       : null,
     prisma.chiaveGif.count(),
   ]);
-  const persona = altro ? personaChat(altro, me) : null;
+  const persona = altro ? personaChat(altro) : null;
   const amministro = amministra(c, me);
   const mia = c.membri.find((m) => m.userId === me.id);
   return {
@@ -446,7 +468,7 @@ export async function intestaChat(c: ChatConRegole, me: Io): Promise<Intesta> {
     membri: persone.map((p) => {
       const riga = c.membri.find((m) => m.userId === p.id);
       return {
-        ...personaChat(p, me),
+        ...personaChat(p),
         admin: amministra(c, conPermessi(p)),
         aMano: !!riga?.aMano,
         collegato: collegato(p.id),
@@ -456,14 +478,15 @@ export async function intestaChat(c: ChatConRegole, me: Io): Promise<Intesta> {
     }),
     amministro,
     aggiungo: amministro && c.tipo !== 'PRIVATA',
-    silenziata: !!mia?.silenziata,
+    silenziata: zitta(mia),
+    silenziataFino: zitta(mia) ? (mia?.silenziataFino?.toISOString() ?? null) : null,
     chiusa: perche,
     fissato:
       fissato && !fissato.eliminatoIl
         ? {
             id: fissato.id,
             testo: inBreve(fissato),
-            chi: fissato.autore ? personaChat(fissato.autore, me).nome : null,
+            chi: fissato.autore ? personaChat(fissato.autore).nome : null,
           }
         : null,
     gif: gif > 0,
@@ -506,7 +529,7 @@ function vistoSondaggio(s: NonNullable<MessaggioIntero['sondaggio']>, me: Io) {
       id: o.id,
       testo: o.testo,
       voti: o.voti.length,
-      chi: s.segreto ? null : o.voti.map((v) => personaChat(v.utente, me).nome),
+      chi: s.segreto ? null : o.voti.map((v) => personaChat(v.utente).nome),
     })),
   };
 }
@@ -520,14 +543,14 @@ export function vistoMessaggio(m: MessaggioIntero, me: Io): MessaggioVisto {
   const reazioni = new Map<string, { emoji: string; chi: string[]; mia: boolean }>();
   for (const r of m.reazioni) {
     const x = reazioni.get(r.emoji) ?? { emoji: r.emoji, chi: [], mia: false };
-    x.chi.push(personaChat(r.utente, me).nome);
+    x.chi.push(personaChat(r.utente).nome);
     x.mia ||= r.userId === me.id;
     reazioni.set(r.emoji, x);
   }
   return {
     id: m.id,
     tipo: m.tipo,
-    autore: m.autore ? personaChat(m.autore, me) : null,
+    autore: m.autore ? personaChat(m.autore) : null,
     mio: m.autoreId === me.id,
     testo: via ? null : m.testo,
     creatoIl: m.creatoIl.toISOString(),
@@ -536,7 +559,7 @@ export function vistoMessaggio(m: MessaggioIntero, me: Io): MessaggioVisto {
     risposta: m.rispostaA
       ? {
           id: m.rispostaA.id,
-          chi: m.rispostaA.autore ? personaChat(m.rispostaA.autore, me).nome : null,
+          chi: m.rispostaA.autore ? personaChat(m.rispostaA.autore).nome : null,
           testo: inBreve(m.rispostaA),
         }
       : null,
@@ -659,14 +682,14 @@ export async function mandaMessaggio(
     { tipo: 'messaggio', chatId: c.id, id: m.id, nuovo: true },
   );
 
-  const zitte = new Set(c.membri.filter((x) => x.silenziata).map((x) => x.userId));
+  const zitte = new Set(c.membri.filter(zitta).map((x) => x.userId));
   const breve = inBreve(m);
   // non si aspetta: chi scrive non deve guardare la rotella per il telefono degli altri
   void Promise.all(
     persone
       .filter((p) => p.id !== me.id && !zitte.has(p.id) && !haDavanti(p.id, c.id))
       .map((p) => {
-        const chi = m.autore ? personaChat(m.autore, conPermessi(p)).nome : '';
+        const chi = m.autore ? personaChat(m.autore).nome : '';
         return avvisaChat(p.id, {
           titolo: c.tipo === 'PRIVATA' ? chi : titolo(c, null),
           testo: c.tipo === 'PRIVATA' ? breve : `${chi}: ${breve}`,

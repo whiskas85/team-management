@@ -4,7 +4,8 @@
 # un ramo qualunque: si prova lì quello che non è ancora in produzione. Lo si
 # raggiunge da https://test.zerodarkteam.it, attraverso lo stesso Caddy della
 # produzione. test e test2 si aprono senza la password del proxy; un altro test
-# ce l'ha davanti a tutto (senza_password, in deploy/test-server.sh).
+# ce l'ha davanti a tutto, e anche test dopo una copia dei dati veri
+# (senza_password, in deploy/test-server.sh).
 #
 #   docker compose -p gestionale-test -f docker-compose.test.yml --env-file .env.test up -d --build
 #
@@ -65,7 +66,8 @@ services:
       # I pulsanti di accesso rapido, uno per figura, e i loro account di
       # prova: il test serve a guardare il gestionale con gli occhi di ognuno.
       # Entrano senza password: dove il proxy non ne chiede una sua (test e
-      # test2) ci arriva chiunque apra l'indirizzo, quindi niente dati veri.
+      # test2) ci arriva chiunque apra l'indirizzo. Per questo la copia dei dati
+      # veri rimette la password.
       DEBUG_LOGIN: "1"
       # test, o demo per il portale da far provare agli esterni (lib/demo.ts)
       AMBIENTE: ${AMBIENTE:-test}

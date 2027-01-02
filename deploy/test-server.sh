@@ -30,12 +30,15 @@
 # proxy; le volte dopo aggiorna il codice al ramo chiesto e ricostruisce.
 #
 # «copia-dati» porta nel test il database e gli allegati della produzione.
-# La produzione la legge soltanto: un pg_dump e una copia del volume.
+# La produzione la legge soltanto: un pg_dump e una copia del volume. Prima di
+# toccare qualcosa chiude il test con la password del proxy (chiudi), e la
+# password resta, anche ai rilasci dopo, finché ci sono dentro i dati veri.
 #
 # «azzera» porta il test al ramo chiesto e lo svuota: database e allegati
 # cancellati, come un gestionale appena nato. Al riavvio restano solo l'admin
 # di partenza e gli account di prova; è il modo di provare il primo accesso
-# (la configurazione guidata dell'admin). Solo il test, mai la produzione.
+# (la configurazione guidata dell'admin). Solo il test, mai la produzione. È
+# anche l'unico comando che riapre un test chiuso da «copia-dati».
 #
 # Le password non passano mai dal log dell'automazione, che su un repository
 # pubblico è pubblico: stanno in /opt/gestionale-<istanza>/ACCESSO.txt, permessi
@@ -56,6 +59,9 @@ DOMINIO_TEST=$ISTANZA.zerodarkteam.it
 if [ "$ISTANZA" = demo ]; then DOMINIO_TEST=demoportal.zerodarkteam.it; fi
 DOMINIO_PROD=ops.zerodarkteam.it
 SITO_CADDY=$PROD/siti/$ISTANZA.caddy
+# c'è finché nel test ci sono i dati veri: lo mette «copia-dati», lo toglie
+# «azzera»
+DATI_VERI=$TEST/dati-veri
 # la rete fra il proxy e questa sola istanza: le altre non ci sono
 RETE=zd-bordo-$ISTANZA
 
@@ -145,7 +151,7 @@ EOF
 Ambiente di test: https://$DOMINIO_TEST
 
 1. Se il browser chiede utente e password (e' il proxy, prima del gestionale;
-   test e test2 non la chiedono):
+   test e test2 non la chiedono, tranne test dopo «test-copia-dati»):
    utente:   zd
    password: $proxy_pw
 
@@ -163,8 +169,12 @@ leggi() { grep "^$1=" "$TEST/.env.test" | cut -d= -f2-; }
 # «test» e «test2» si aprono come la produzione: si entra con l'accesso del
 # gestionale, senza la password del proxy prima (chiesto da chi li prova: non
 # se la ricordava mai). Un altro test, se nasce, resta chiuso dietro la
-# password finché non si aggiunge qui.
-senza_password() { [ "$ISTANZA" = test ] || [ "$ISTANZA" = test2 ]; }
+# password finché non si aggiunge qui. Con dentro i dati veri nessuno è aperto:
+# i pulsanti di accesso rapido fanno entrare chiunque come amministratore.
+senza_password() {
+  [ ! -e "$DATI_VERI" ] || return 1
+  [ "$ISTANZA" = test ] || [ "$ISTANZA" = test2 ]
+}
 
 # Il nome a cui risponde l'istanza, per il compose (INDIRIZZO_PUBBLICO): i .env
 # fatti prima che ci fosse non ce l'hanno, e si aggiunge qui
@@ -402,10 +412,44 @@ rilascia() {
   stato
 }
 
+# Il test chiuso con la password del proxy, e la prova che da fuori la chieda
+# davvero. Se qualcosa non va esce, e chi chiama non arriva ai dati.
+chiudi() {
+  echo "== Il test si chiude con la password del proxy"
+  # anche per un comando che fallisce dentro proxy(): si dice perché ci si ferma
+  trap 'echo "!! Il test non si e'"'"' chiuso con la password del proxy: copia fermata, nessun dato toccato."' EXIT
+  if [ -z "$(leggi PROXY_UTENTE)" ] || [ -z "$(leggi PROXY_PASSWORD)" ]; then
+    echo "In $TEST/.env.test mancano PROXY_UTENTE o PROXY_PASSWORD."
+    exit 1
+  fi
+  : > "$DATI_VERI"
+  proxy
+  # proxy() ricarica Caddy solo se il file cambia: se un giro prima si era
+  # fermato a metà, il file è già giusto ma Caddy serve ancora quello vecchio
+  docker exec zd-proxy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+
+  if [ -f "$SITO_CADDY" ]; then
+    local codice='' ip _
+    ip=$(indirizzo "$DOMINIO_TEST")
+    for _ in $(seq 1 10); do
+      codice=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 \
+        ${ip:+--resolve "$DOMINIO_TEST:443:$ip"} "https://$DOMINIO_TEST/login" || true)
+      [ "$codice" = 401 ] && break
+      sleep 2
+    done
+    if [ "$codice" != 401 ]; then
+      echo "https://$DOMINIO_TEST/login senza password risponde $codice, e doveva dare 401."
+      exit 1
+    fi
+  fi
+  trap - EXIT
+}
+
 copia_dati() {
   # gli altri test sono squadre finte: i dati veri stanno solo in «test»
   [ "$ISTANZA" = test ] || { echo "I dati della produzione si copiano solo in «test»."; exit 1; }
   [ -f "$TEST/.env.test" ] || { echo "Il test non c'e' ancora: prima «test»."; exit 1; }
+  chiudi
   local dump=/root/backup/per-test.dump
   mkdir -p /root/backup
 
@@ -446,6 +490,8 @@ copia_dati() {
 
   zdt start app
   echo "Fatto. Nel test ora si entra con le credenziali della produzione."
+  echo "Prima il browser chiede la password del proxy: e' in $TEST/ACCESSO.txt, sul server."
+  echo "Resta anche ai prossimi rilasci: la toglie «test-azzera», insieme ai dati."
   echo "Le credenziali del portale federale restano illeggibili: e' voluto."
 }
 
@@ -454,6 +500,11 @@ azzera() {
   [ -f "$TEST/.env.test" ] || { echo "Il test non c'e' ancora: prima «test»."; exit 1; }
   rilascia "$ramo"
   svuota
+  # i dati veri non ci sono più: solo adesso il test si riapre
+  if [ -e "$DATI_VERI" ]; then
+    rm -f "$DATI_VERI"
+    proxy
+  fi
   stato
 }
 

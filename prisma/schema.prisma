@@ -4175,6 +4175,8 @@ model MembroChat {
   /// Fin dove ha letto: l'ora dell'ultimo messaggio visto.
   lettoIl    DateTime?
   silenziata Boolean   @default(false)
+  /// Fino a quando è silenziata. Vuoto: per sempre, finché non la si riaccende.
+  silenziataFino DateTime?
   entratoIl  DateTime  @default(now())
 
   @@id([chatId, userId])
