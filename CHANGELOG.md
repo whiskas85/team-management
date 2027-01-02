@@ -50,6 +50,13 @@ accanto a ZERO DARK.
 - **Test2 si apre come test**: dritto alla pagina di accesso, senza la password
   del server prima.
 
+## 3.144.2 — 2 gennaio 2027
+
+### Cambiato
+
+- **Sul telefono, in alto a destra, c'è solo la tua foto**: il nick compare
+  aprendo il riquadro. Sul computer resta com'era.
+
 ## 3.144.1 — 2 gennaio 2027
 
 ### Cambiato
