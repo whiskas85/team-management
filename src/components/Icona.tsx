@@ -36,6 +36,7 @@ export type NomeIcona =
   | 'scarica'
   | 'salva'
   | 'aggiungi'
+  | 'tutto'
   | 'modifica'
   | 'occhio'
   | 'occhioChiuso'
@@ -119,6 +120,9 @@ const PATHS: Record<NomeIcona, string> = {
   salva: 'M5 4h11l3 3v13H5zM8 4v5h7M8 13h8v7H8z',
   aggiungi: 'M12 5v14M5 12h14',
   // mdi:pencil, piena (vedi PIENE)
+  // la griglia delle app: nove quadratini pieni, per «tutto il menu»
+  tutto:
+    'M4.2 3.2h2.4a1 1 0 0 1 1 1v2.4a1 1 0 0 1-1 1h-2.4a1 1 0 0 1-1-1v-2.4a1 1 0 0 1 1-1ZM10.8 3.2h2.4a1 1 0 0 1 1 1v2.4a1 1 0 0 1-1 1h-2.4a1 1 0 0 1-1-1v-2.4a1 1 0 0 1 1-1ZM17.4 3.2h2.4a1 1 0 0 1 1 1v2.4a1 1 0 0 1-1 1h-2.4a1 1 0 0 1-1-1v-2.4a1 1 0 0 1 1-1ZM4.2 9.8h2.4a1 1 0 0 1 1 1v2.4a1 1 0 0 1-1 1h-2.4a1 1 0 0 1-1-1v-2.4a1 1 0 0 1 1-1ZM10.8 9.8h2.4a1 1 0 0 1 1 1v2.4a1 1 0 0 1-1 1h-2.4a1 1 0 0 1-1-1v-2.4a1 1 0 0 1 1-1ZM17.4 9.8h2.4a1 1 0 0 1 1 1v2.4a1 1 0 0 1-1 1h-2.4a1 1 0 0 1-1-1v-2.4a1 1 0 0 1 1-1ZM4.2 16.4h2.4a1 1 0 0 1 1 1v2.4a1 1 0 0 1-1 1h-2.4a1 1 0 0 1-1-1v-2.4a1 1 0 0 1 1-1ZM10.8 16.4h2.4a1 1 0 0 1 1 1v2.4a1 1 0 0 1-1 1h-2.4a1 1 0 0 1-1-1v-2.4a1 1 0 0 1 1-1ZM17.4 16.4h2.4a1 1 0 0 1 1 1v2.4a1 1 0 0 1-1 1h-2.4a1 1 0 0 1-1-1v-2.4a1 1 0 0 1 1-1Z',
   modifica:
     'M20.71 7.04c.39-.39.39-1.04 0-1.41l-2.34-2.34c-.37-.39-1.02-.39-1.41 0l-1.84 1.83 3.75 3.75M3 17.25V21h3.75L17.81 9.93l-3.75-3.75L3 17.25Z',
   apri: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
@@ -189,7 +193,7 @@ export const eIcona = (nome: string): nome is NomeIcona => Object.hasOwn(PATHS, 
  * Le icone disegnate piene (prese da Material Design Icons) invece che di
  * contorno: la matita di «Modifica» è mdi:pencil.
  */
-const PIENE = new Set<NomeIcona>(['modifica']);
+const PIENE = new Set<NomeIcona>(['tutto', 'modifica']);
 
 export function Icona({
   nome,

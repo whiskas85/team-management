@@ -146,10 +146,14 @@ export function ElencoPreferiti({
 
   const prendi = (href: string, e: React.PointerEvent) => {
     partenza.current = { x: e.clientX, y: e.clientY };
+    const puntatore = e.pointerId;
     spostato.current = false;
     ferma();
     timer.current = setTimeout(() => {
       setPresa(href);
+      // da qui il gesto è dell'elenco anche se il mouse ne esce: la colonna del
+      // menu è stretta, e lasciando appena fuori la voce resterebbe presa
+      elenco.current?.setPointerCapture(puntatore);
       // un colpetto per dire che si è staccata: sul telefono è l'unico modo di
       // accorgersene senza guardare
       navigator.vibrate?.(25);

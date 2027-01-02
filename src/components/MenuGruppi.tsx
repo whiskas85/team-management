@@ -258,11 +258,39 @@ export function VociPerGruppo({
 }
 
 const TUTTO = 'tutto';
-const PREFERITI = 'preferiti';
+
+/** Una voce della colonna, gruppo o preferito: stessa forma per tutti. */
+const classiColonna = (accesa: boolean) =>
+  `relative flex w-full flex-col items-center gap-1 rounded-lg px-0.5 py-1.5 text-center text-[10.5px] leading-tight transition-colors ${
+    accesa ? 'bg-nvg/10 text-nvg' : 'text-ink/80 hover:bg-surface2 hover:text-ink'
+  }`;
+
+function DentroColonna({
+  icona,
+  nome,
+  numero,
+}: {
+  icona: NomeIcona;
+  nome: string;
+  numero?: number;
+}) {
+  return (
+    <>
+      <Icona nome={icona} size={21} />
+      <span className="line-clamp-2 max-w-full break-words">{nome}</span>
+      {!!numero && (
+        <span className="num absolute right-3 top-1 min-w-[15px] rounded-full bg-warn px-1 text-center text-[9px] font-semibold leading-[15px] text-bg">
+          {numero}
+        </span>
+      )}
+    </>
+  );
+}
 
 /**
  * Il menu del computer: una colonna stretta con i gruppi, e accanto il pannello
- * con le voci in grande.
+ * con le voci in grande. In fondo, sotto una riga, i preferiti: uno per uno e
+ * senza pannello, come le icone fissate su Windows.
  *
  * Aperto, il cursore è già nella ricerca: si preme e si scrive, come nel menu
  * Start. Cerca fra tutte le voci, non solo in quelle del gruppo aperto, e anche
@@ -294,6 +322,7 @@ export function BarraGruppi({
     return () => window.removeEventListener('keydown', esc);
   }, [aperto]);
 
+  const suPreferito = preferite.some((v) => v.href === acceso);
   const gruppoAcceso = voci.find((v) => v.href === acceso)?.gruppo;
   const visibili = (g: string) => voci.filter((v) => v.gruppo === g && !v.nascosta);
 
@@ -303,7 +332,8 @@ export function BarraGruppi({
     icona: NomeIcona,
     extra: { numero?: number; voci?: VoceMenu[]; giro?: string } = {},
   ) => {
-    const qui = aperto ? aperto === chiave : gruppoAcceso === chiave;
+    // su una pagina preferita si accende il preferito, non anche il suo gruppo
+    const qui = aperto ? aperto === chiave : !suPreferito && gruppoAcceso === chiave;
     return (
       <li key={chiave}>
         <button
@@ -312,17 +342,9 @@ export function BarraGruppi({
           aria-expanded={aperto === chiave}
           data-giro={extra.giro}
           data-voci={extra.voci?.map((v) => v.href).join(' ')}
-          className={`relative flex w-full flex-col items-center gap-1 rounded-lg px-0.5 py-1.5 text-[10.5px] leading-tight transition-colors ${
-            qui ? 'bg-nvg/10 text-nvg' : 'text-ink/80 hover:bg-surface2 hover:text-ink'
-          }`}
+          className={classiColonna(qui)}
         >
-          <Icona nome={icona} size={21} />
-          {nome}
-          {!!extra.numero && (
-            <span className="num absolute right-3 top-1 min-w-[15px] rounded-full bg-warn px-1 text-center text-[9px] font-semibold leading-[15px] text-bg">
-              {extra.numero}
-            </span>
-          )}
+          <DentroColonna icona={icona} nome={nome} numero={extra.numero} />
         </button>
       </li>
     );
@@ -344,10 +366,9 @@ export function BarraGruppi({
             v{VERSIONE}
           </span>
         </Link>
-        <nav className="flex-1 overflow-y-auto px-2 pb-3 [scrollbar-width:none]">
+        <nav className="flex flex-1 flex-col overflow-y-auto px-2 pb-3 [scrollbar-width:none]">
           <ul className="space-y-0.5">
-            {porta(TUTTO, 'Tutto', 'menu', { giro: 'apri-menu' })}
-            {preferite.length > 0 && porta(PREFERITI, 'Preferiti', 'titolare')}
+            {porta(TUTTO, 'Tutto', 'tutto', { giro: 'apri-menu' })}
             {gruppi
               .filter((g) => visibili(g).length > 0)
               .map((g) =>
@@ -358,6 +379,25 @@ export function BarraGruppi({
                 }),
               )}
           </ul>
+          {preferite.length > 0 && (
+            // in fondo alla colonna; se non ci sta tutto, seguono i gruppi e si scorre
+            <div className="mt-auto pt-3" role="group" aria-label="Preferiti">
+              <div className="mx-2 mb-2 border-t border-line" />
+              <ElencoPreferiti
+                voci={preferite}
+                acceso={aperto ? null : acceso}
+                onVai={() => setAperto(null)}
+                riga={(v, { attivo, presa }) => (
+                  <span
+                    title={`${v.label} · tieni premuto per riordinare`}
+                    className={`${classiColonna(attivo || presa)} ${presa ? 'ring-1 ring-nvg' : ''}`}
+                  >
+                    <DentroColonna icona={v.icona} nome={v.label} numero={v.badge} />
+                  </span>
+                )}
+              />
+            </div>
+          )}
         </nav>
       </aside>
 
@@ -371,15 +411,8 @@ export function BarraGruppi({
           <Pannello
             key={aperto}
             voci={voci}
-            gruppi={aperto === TUTTO ? gruppi : aperto === PREFERITI ? [] : [aperto]}
-            titolo={
-              aperto === TUTTO
-                ? marchio.nomeGestionale
-                : aperto === PREFERITI
-                  ? 'Preferiti'
-                  : ETICHETTA_GRUPPO[aperto]
-            }
-            preferite={aperto === PREFERITI ? preferite : undefined}
+            gruppi={aperto === TUTTO ? gruppi : [aperto]}
+            titolo={aperto === TUTTO ? marchio.nomeGestionale : ETICHETTA_GRUPPO[aperto]}
             largo={aperto === TUTTO}
             acceso={acceso}
             commuta={commuta}
@@ -395,7 +428,6 @@ function Pannello({
   voci,
   gruppi,
   titolo,
-  preferite,
   largo,
   acceso,
   commuta,
@@ -404,7 +436,6 @@ function Pannello({
   voci: VoceMenu[];
   gruppi: string[];
   titolo: string;
-  preferite?: VoceMenu[];
   largo: boolean;
   acceso: string | null;
   commuta: Commuta;
@@ -499,37 +530,6 @@ function Pannello({
               ))}
             </ul>
           )
-        ) : preferite ? (
-          <>
-            <h2 className="mb-3 text-lg font-semibold">{titolo}</h2>
-            <ElencoPreferiti
-              voci={preferite}
-              acceso={acceso}
-              onVai={chiudi}
-              riga={(v, { attivo, presa }) => (
-                <span
-                  className={`mb-1.5 flex items-center gap-3 rounded-xl border px-4 py-3.5 text-sm ${
-                    presa
-                      ? 'border-nvg bg-nvg/20 text-nvg shadow-lg'
-                      : attivo
-                        ? 'border-nvg/40 bg-nvg/10 text-nvg'
-                        : 'border-line bg-surface2 text-ink hover:border-nvg/40'
-                  }`}
-                >
-                  <span className="text-nvg">
-                    <Icona nome={v.icona} size={22} />
-                  </span>
-                  <span className="min-w-0 flex-1 truncate">{v.label}</span>
-                  {!!v.badge && (
-                    <span className="num rounded-full bg-warn/20 px-1.5 py-0.5 text-[10px] text-warn">
-                      {v.badge}
-                    </span>
-                  )}
-                </span>
-              )}
-            />
-            <p className="pt-1 text-[11px] text-muted">Tieni premuto per riordinarli</p>
-          </>
         ) : (
           <VociPerGruppo
             voci={voci}

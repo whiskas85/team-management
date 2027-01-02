@@ -15,6 +15,10 @@ accanto a ZERO DARK.
   si risponde da lì. Dove portavano nello stesso posto della riga, non ci sono più.
 - La riga si evidenzia tutta, da bordo a bordo della card, con il suo margine.
 - Le scadenze mostrano il giorno, senza «00:00».
+- **Preferiti sul computer: non più un gruppo**, ma le pagine una per una in fondo
+  alla colonna del menu, separate da una riga. Si aprono con un tocco solo e si
+  riordinano tenendo premuto.
+- «Tutto», nel menu del computer, ha l'icona della griglia delle app.
 
 ## 3.143.0 — 1 gennaio 2027
 
