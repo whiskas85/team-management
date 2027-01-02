@@ -5,6 +5,14 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.144.1 — 2 gennaio 2027
+
+### Cambiato
+
+- **Attività: il pulsante per condividere sta in alto a destra nella scheda**,
+  accanto al quando. La fascia in fondo con la frase non c'è più: resta, con i
+  soli pulsanti di stato, a chi può concludere, annullare o riaprire.
+
 ## 3.144.0 — 2 gennaio 2027
 
 ### Cambiato
