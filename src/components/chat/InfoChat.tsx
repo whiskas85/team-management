@@ -275,6 +275,9 @@ export function Membri({
           <p className="titolo-sezione">Chi c’è</p>
           <p className="text-sm text-muted">
             {membri.length === 1 ? '1 persona' : `${membri.length} persone`}
+            {membri.some((m) => m.collegato) && (
+              <span className="text-nvg"> · {membri.filter((m) => m.collegato).length} online</span>
+            )}
           </p>
         </div>
         {comando && (

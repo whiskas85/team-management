@@ -1,5 +1,7 @@
 'use server';
 
+import { Prisma } from '@prisma/client';
+import { leggiAspetto, type Aspetto } from '@/lib/aspetto-chat';
 import { prisma } from '@/lib/db';
 import { getCurrentUser, requireUser, type SessionUser } from '@/lib/auth';
 import {
@@ -237,6 +239,34 @@ export async function eliminaGruppo(id: string): Promise<EsitoChat> {
   await prisma.chat.delete({ where: { id } });
   dillo(dentro, { tipo: 'chat', chatId: id });
   return { ok: true };
+}
+
+// ----------------------------------------------------------------- aspetto
+
+/** Sfondo e tema, per me: di una chat sola, o di tutte (`id` nullo). Nullo, si torna com'era. */
+export async function salvaAspettoChat(id: string | null, scelto: unknown): Promise<EsitoChat> {
+  const me = await io();
+  if (!me) return { errore: 'Accesso scaduto: rientra.' };
+  const a = leggiAspetto(scelto);
+  if (scelto !== null && !a) return { errore: 'Questo sfondo non c’è.' };
+  const valore = a ?? Prisma.DbNull;
+  if (id === null) await prisma.user.update({ where: { id: me.id }, data: { aspettoChat: valore } });
+  else {
+    if (!(await chatMia(String(id), me))) return { errore: 'Questa chat non c’è, o non ne fai più parte.' };
+    await prisma.membroChat.upsert({
+      where: { chatId_userId: { chatId: id, userId: me.id } },
+      create: { chatId: id, userId: me.id, aspetto: valore },
+      update: { aspetto: valore },
+    });
+  }
+  return { ok: true };
+}
+
+/** Quello di tutte le chat, per cambiarlo dall'elenco. */
+export async function aspettoDiTutte(): Promise<Aspetto | null> {
+  const me = await io();
+  const u = me && (await prisma.user.findUnique({ where: { id: me.id }, select: { aspettoChat: true } }));
+  return leggiAspetto(u?.aspettoChat);
 }
 
 // --------------------------------------------------------------------- GIF

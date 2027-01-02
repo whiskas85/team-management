@@ -9,6 +9,7 @@ import { filtroVisibilita } from './query';
 import { stagioneAttiva } from './stagioni';
 import { loRiguarda, eAperto, puoFareSondaggi, risultato } from './sondaggi';
 import { collegato, dillo, haDavanti, type Novita } from './chat-vivo';
+import { leggiAspetto } from './aspetto-chat';
 import { avvisaChat } from './push';
 import { linkVedi } from './vedi';
 import { copiaAllegato, eliminaAllegato, type FileSalvato, type RegoleFile } from './storage';
@@ -642,7 +643,7 @@ export async function chatDaLeggere(me: Io & { vistoDa?: unknown }): Promise<num
 
 export async function intestaChat(c: ChatConRegole, me: Io): Promise<Intesta> {
   const altroId = c.tipo === 'PRIVATA' ? c.membri.find((m) => m.userId !== me.id)?.userId : null;
-  const [persone, altro, perche, fissato, gif, dentro] = await Promise.all([
+  const [persone, altro, perche, fissato, gif, dentro, io, qui] = await Promise.all([
     personeDi(c),
     altroId ? prisma.user.findUnique({ where: { id: altroId }, select: PERSONA }) : null,
     chiusa(c, me),
@@ -651,6 +652,11 @@ export async function intestaChat(c: ChatConRegole, me: Io): Promise<Intesta> {
       : null,
     prisma.chiaveGif.count(),
     partecipo(c.id, me),
+    prisma.user.findUnique({ where: { id: me.id }, select: { aspettoChat: true } }),
+    prisma.membroChat.findUnique({
+      where: { chatId_userId: { chatId: c.id, userId: me.id } },
+      select: { aspetto: true },
+    }),
   ]);
   const persona = altro ? personaChat(altro, me) : null;
   const amministro = amministra(c, me);
@@ -681,6 +687,7 @@ export async function intestaChat(c: ChatConRegole, me: Io): Promise<Intesta> {
     partecipo: dentro,
     aperta: eAperta(c),
     letto: mia?.lettoIl?.toISOString() ?? null,
+    aspetto: { tutte: leggiAspetto(io?.aspettoChat), questa: leggiAspetto(qui?.aspetto) },
     chiusa: perche,
     fissato:
       fissato && !fissato.eliminatoIl

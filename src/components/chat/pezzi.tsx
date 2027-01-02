@@ -214,3 +214,9 @@ export function TestoChat({ testo }: { testo: string }) {
     </>
   );
 }
+
+/** Le schede in cima a una finestra, e le scelte fra poche voci. */
+export const scheda = (attiva: boolean) =>
+  `flex-1 rounded-md border px-3 py-2 text-sm ${
+    attiva ? 'border-nvgdim bg-nvg/10 text-nvg' : 'border-line text-muted hover:text-ink'
+  }`;

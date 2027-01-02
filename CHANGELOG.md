@@ -38,9 +38,15 @@ accanto a ZERO DARK.
 - Risposte, reazioni, foto, documenti, vocali, GIF, sondaggi, messaggi in cima,
   spunte di lettura, «sta scrivendo» e chi è online. I messaggi si cambiano e si
   eliminano.
-- Il menu di un messaggio si apre tenendo premuto in un punto qualsiasi della sua
-  riga. Accanto a foto, documenti, vocali, posizioni e collegamenti c'è il pulsante
+- **Più messaggi inoltrati insieme**: tenendo premuto in un punto qualsiasi della
+  riga di un messaggio si comincia a sceglierli, e ogni tocco ne aggiunge o ne
+  toglie uno. Il tocco semplice apre il menu. Accanto a foto, documenti, vocali, posizioni e collegamenti c'è il pulsante
   per inoltrarli.
+- **Sfondo e tema delle chat**: 23 sfondi, fra cui una mappa con le curve di
+  livello, in qualunque colore; chiara o scura e con il colore dei messaggi che si
+  vuole. Si sceglie per tutte le chat o per una sola, e lo vede solo chi lo sceglie.
+- Le barre in alto e in basso di una chat sono di vetro: i messaggi ci passano sotto.
+- Nei gruppi si legge quante persone sono online.
 - **Vocali**: si tiene premuto il microfono e si parla, lasciandolo parte; scorrendo
   in su si blocca e si continua a mani libere, a sinistra si annulla.
 - Le emoticon dentro la casella, con le GIF; la fotocamera accanto alla graffetta.

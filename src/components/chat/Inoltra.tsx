@@ -9,8 +9,8 @@ import { breve } from './Scrivi';
 import { FacciaChat } from './pezzi';
 import { chiedi, messaggioErrore } from './vivo';
 
-/** In che chat mandare questo messaggio. */
-export function Inoltra({ m, onFatto }: { m: MessaggioVisto; onFatto: () => void }) {
+/** In che chat mandare questi messaggi. */
+export function Inoltra({ messaggi, onFatto }: { messaggi: MessaggioVisto[]; onFatto: () => void }) {
   const [lista, setLista] = useState<RigaChat[] | null>(null);
   const [scelte, setScelte] = useState<string[]>([]);
   const [cerca, setCerca] = useState('');
@@ -24,10 +24,11 @@ export function Inoltra({ m, onFatto }: { m: MessaggioVisto; onFatto: () => void
   const trovate = lista?.filter((c) => c.nome.toLowerCase().includes(cerca.trim().toLowerCase()));
   const piene = scelte.length >= MAX_INOLTRI;
   const negliAllegati =
-    m.tipo === 'DOCUMENTO' && lista?.some((c) => c.tipo === 'EVENTO' && scelte.includes(c.id));
+    messaggi.some((m) => m.tipo === 'DOCUMENTO') && lista?.some((c) => c.tipo === 'EVENTO' && scelte.includes(c.id));
   return (
     <div className="min-h-[60dvh]">
-      <p className="mb-3 line-clamp-2 rounded-lg bg-surface2 px-3 py-2 text-sm text-muted">{breve(m)}</p>
+      <p className="mb-3 line-clamp-2 rounded-lg bg-surface2 px-3 py-2 text-sm text-muted">{messaggi.length === 1 ? breve(messaggi[0]) : `${messaggi.length} messaggi`}
+      </p>
       <div className="sticky top-0 z-10 bg-surface pb-2">
         <input
           className="input"
@@ -79,7 +80,11 @@ export function Inoltra({ m, onFatto }: { m: MessaggioVisto; onFatto: () => void
             setAttende(true);
             setErrore(null);
             try {
-              const d = await chiedi<{ ok: string }>(`/api/chat/messaggi/${m.id}`, { azione: 'inoltra', chat: scelte });
+              const d = await chiedi<{ ok: string }>(`/api/chat/messaggi/${messaggi[0].id}`, {
+                azione: 'inoltra',
+                anche: messaggi.slice(1).map((m) => m.id),
+                chat: scelte,
+              });
               mostraToast(d.ok, 'ok');
               onFatto();
             } catch (e) {

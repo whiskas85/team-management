@@ -1,3 +1,4 @@
+import type { Aspetto } from './aspetto-chat';
 import type { TipoChat, TipoMessaggioChat } from '@prisma/client';
 
 /** Quello che della chat arriva al browser. Niente database qui dentro. */
@@ -55,6 +56,8 @@ export type Intesta = {
   aperta: boolean;
   /** Fin dove ho letto. */
   letto: string | null;
+  /** Il mio, per tutte le chat e per questa sola: nullo, non l'ho scelto. */
+  aspetto: { tutte: Aspetto | null; questa: Aspetto | null };
   /** Perché qui non si scrive più, o nulla se si può. */
   chiusa: string | null;
   fissato: { id: string; testo: string; chi: string | null } | null;
@@ -166,4 +169,6 @@ export type GifTrovata = { id: string; url: string; anteprima: string; larghezza
 export const EMOJI_CHAT = ['👍', '❤️', '😂', '😮', '😢', '🙏', '🔥', '👏'] as const;
 /** A quante chat si inoltra in un colpo. */
 export const MAX_INOLTRI = 5;
+/** Quanti messaggi si inoltrano insieme. */
+export const MAX_SCELTI = 30;
 export const MAX_TESTO_CHAT = 4000;

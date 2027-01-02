@@ -3,6 +3,7 @@ import { requireUser } from '@/lib/auth';
 import { assicuraChat, chatta, creaGruppi, elencoChat, scriveInPrivato } from '@/lib/chat';
 import { puo } from '@/lib/permessi';
 import { vedeAttivitaSquadra } from '@/lib/domain';
+import { temaPagina } from '@/lib/tema-server';
 import { Chat } from '@/components/chat/Chat';
 import { Intestazione, Vuoto } from '@/components/ui';
 
@@ -36,6 +37,7 @@ export default async function ChatLayout({ children }: { children: React.ReactNo
         iniziale={await elencoChat(me)}
         privata={scriveInPrivato(me)}
         gruppi={creaGruppi(me)}
+        app={(await temaPagina()).app}
         impostazioni={(vedeAttivitaSquadra(me.stato) && puo(me, 'chat.squadra')) || puo(me, 'chat.gif')}
       />
       {children}

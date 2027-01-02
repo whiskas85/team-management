@@ -216,6 +216,8 @@ model User {
   /// Notte o giorno, scelto con la levetta: «scuro» o «chiaro». Nullo = come
   /// dice il tema della squadra, che è solo quello di partenza.
   modo                 String?
+  /// Sfondo, colore e tema delle chat, per chi le guarda (lib/aspetto-chat).
+  aspettoChat          Json?
   /// Come essere pagati: IBAN, PayPal, Satispay… Senza cassa: sono della persona.
   metodiPersonali      MetodoPersonale[]
   /// La cassa, fra quelle che gestisce, in cui riceve i soldi che la squadra
@@ -4187,6 +4189,8 @@ model MembroChat {
   silenziata Boolean   @default(false)
   /// Di un'attività a cui non partecipa, con la chat aperta: vuole le notifiche.
   segue      Boolean   @default(false)
+  /// Sfondo e tema di questa sola chat; nullo, come le altre.
+  aspetto    Json?
   entratoIl  DateTime  @default(now())
 
   @@id([chatId, userId])

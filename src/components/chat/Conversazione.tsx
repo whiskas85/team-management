@@ -4,9 +4,11 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { esciDalGruppo } from '@/actions/chat';
-import { EMOJI_CHAT, type Intesta, type MessaggioVisto, type PaginaMessaggi, type PersonaChat } from '@/lib/chat-tipi';
+import { ASPETTO_PARTENZA, coloriChat, type TemaApp } from '@/lib/aspetto-chat';
+import { EMOJI_CHAT, MAX_SCELTI, type Intesta, type MessaggioVisto, type PaginaMessaggi, type PersonaChat } from '@/lib/chat-tipi';
 import { Icona } from '../Icona';
 import { mostraToast } from '../Toast';
+import { ScegliAspetto, Sfondo, Vetro } from './Aspetto';
 import { Bolla, siInoltra } from './Bolla';
 import { Finestra } from './Finestra';
 import { condividi, siCondivide } from './fuori';
@@ -27,7 +29,8 @@ const VELOCI = 5;
 const male = (e: unknown) => mostraToast(messaggioErrore(e), 'errore');
 
 /**
- * Una chat aperta: in cima chi c'è, in mezzo i messaggi, in fondo si scrive.
+ * Una chat aperta: in cima chi c'è, in mezzo i messaggi, in fondo si scrive. I
+ * messaggi occupano tutto il riquadro e passano sotto alle due barre, di vetro.
  *
  * `veloce` è la card nella scheda di un'attività: solo gli ultimi messaggi,
  * tutti in vista, e la pagina intera scorre come sempre.
@@ -35,11 +38,14 @@ const male = (e: unknown) => mostraToast(messaggioErrore(e), 'errore');
 export function Conversazione({
   id,
   veloce = false,
+  app,
   onIndietro,
   onCambiata,
 }: {
   id: string;
   veloce?: boolean;
+  /** Il tema del gestionale, su cui si appoggia quello della chat. Alla card non serve. */
+  app?: TemaApp;
   onIndietro: () => void;
   /** È cambiato qualcosa che l'elenco fa vedere. */
   onCambiata: () => void;
@@ -54,7 +60,10 @@ export function Conversazione({
   const [foto, setFoto] = useState<MessaggioVisto | null>(null);
   const [acceso, setAcceso] = useState<string | null>(null);
   const [persona, setPersona] = useState<PersonaChat | null>(null);
-  const [inoltro, setInoltro] = useState<MessaggioVisto | null>(null);
+  const [inoltro, setInoltro] = useState<MessaggioVisto[] | null>(null);
+  /** Quelli scelti tenendo premuto; nullo, non si sta scegliendo. */
+  const [scelti, setScelti] = useState<string[] | null>(null);
+  const [aspetto, setAspetto] = useState(false);
   const [info, setInfo] = useState(false);
   const [inFondo, setInFondo] = useState(true);
   const [nuovi, setNuovi] = useState(0);
@@ -337,6 +346,43 @@ export function Conversazione({
     dico({ scrive: cosa });
   };
 
+  const inoltraUno = useCallback((m: MessaggioVisto) => setInoltro([m]), []);
+  const scegli = useCallback((m: MessaggioVisto) => {
+    setScelti((s) => {
+      if (s?.includes(m.id)) return s.length === 1 ? null : s.filter((x) => x !== m.id);
+      if (s && s.length >= MAX_SCELTI) {
+        mostraToast(`Al massimo ${MAX_SCELTI} messaggi per volta.`, 'errore');
+        return s;
+      }
+      return [...(s ?? []), m.id];
+    });
+  }, []);
+  useEffect(() => {
+    if (!scelti || inoltro) return;
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setScelti(null);
+    document.addEventListener('keydown', esc);
+    return () => document.removeEventListener('keydown', esc);
+  }, [scelti, inoltro]);
+  // uno eliminato mentre si sceglie non si inoltra più
+  const daInoltrare = scelti ? messaggi.filter((m) => scelti.includes(m.id) && siInoltra(m)) : [];
+
+  // quanto sono alte le due barre: i messaggi ci passano sotto, ma il primo e
+  // l'ultimo devono poter stare in vista per intero
+  const radice = useRef<HTMLDivElement>(null);
+  const cima = useRef<HTMLDivElement>(null);
+  const piede = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (veloce) return;
+    const misura = () => {
+      radice.current?.style.setProperty('--cima', `${cima.current?.offsetHeight ?? 0}px`);
+      radice.current?.style.setProperty('--piede', `${piede.current?.offsetHeight ?? 0}px`);
+    };
+    misura();
+    const o = new ResizeObserver(misura);
+    for (const x of [cima.current, piede.current]) if (x) o.observe(x);
+    return () => o.disconnect();
+  }, [veloce, pronta]);
+
   const gente = chat && chat.tipo !== 'PRIVATA';
   /** L'ora fin dove qualcun altro ha letto: due spunte fin lì. */
   const lettoDaAltri = useMemo(
@@ -359,9 +405,13 @@ export function Conversazione({
     if (!chat) return ' ';
     if (!gente) return chat.membri.some((m) => !m.io && m.collegato) ? <span className="text-nvg">online</span> : ' ';
     const online = chat.membri.filter((m) => m.collegato).length;
-    return `${chat.membri.length === 1 ? '1 persona' : `${chat.membri.length} persone`}${
-      online > 1 ? ` · ${online} online` : ''
-    }${chat.sotto && !veloce ? ` · ${chat.sotto}` : ''}`;
+    return (
+      <>
+        {online > 0 && <span className="text-nvg">{online} online · </span>}
+        {chat.membri.length === 1 ? '1 persona' : `${chat.membri.length} persone`}
+        {chat.sotto && !veloce && ` · ${chat.sotto}`}
+      </>
+    );
   };
 
   if (veloce) {
@@ -385,8 +435,148 @@ export function Conversazione({
       </div>
     );
 
+  const mio = chat?.aspetto.questa ?? chat?.aspetto.tutte ?? ASPETTO_PARTENZA;
+  const colori = app && !veloce ? coloriChat(app, mio) : null;
+
+  const testata = scelti ? (
+    <div className="relative flex items-center gap-1 px-2 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] md:h-16 md:px-3 md:py-0">
+      <button
+        type="button"
+        onClick={() => setScelti(null)}
+        className="rounded-md p-3 text-muted hover:text-ink"
+        aria-label="Annulla la scelta"
+      >
+        <Icona nome="chiudi" size={18} />
+      </button>
+      <p role="status" className="min-w-0 flex-1 truncate py-2.5 font-semibold">
+        {daInoltrare.length === 1 ? '1 messaggio' : `${daInoltrare.length} messaggi`}
+      </p>
+      {/* col dito, a una foto il menu si arriva solo da qui: toccandola si apre */}
+      {daInoltrare.length === 1 && (
+        <button
+          type="button"
+          onClick={() => {
+            setAperto(daInoltrare[0]);
+            setScelti(null);
+          }}
+          className="rounded-md p-3 text-muted hover:text-ink"
+          aria-label="Cosa farne"
+          title="Cosa farne"
+        >
+          <Icona nome="puntini" size={20} />
+        </button>
+      )}
+    </div>
+  ) : (
+    <div className="relative flex items-center gap-1 px-2 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] md:h-16 md:shrink-0 md:px-3 md:py-0">
+      <button
+        type="button"
+        onClick={onIndietro}
+        className="rounded-md p-2 text-muted hover:text-ink md:hidden"
+        aria-label="Torna alle chat"
+      >
+        <span className="block rotate-180">
+          <Icona nome="freccia" size={20} />
+        </span>
+      </button>
+      {chat ? (
+        <>
+          <button
+            type="button"
+            onClick={() => setInfo(true)}
+            aria-label={`Informazioni su ${chat.nome}`}
+            className="flex min-w-0 flex-1 items-center gap-3 rounded-md px-1 py-0.5 text-left"
+          >
+            <FacciaChat tipo={chat.tipo} persona={chat.persona} />
+            <span className="min-w-0 flex-1">
+              <span className="flex items-center gap-1.5">
+                <span className="truncate font-semibold">{chat.nome}</span>
+                {chat.silenziata && (
+                  <span className="text-muted">
+                    <Icona nome="silenzio" size={14} />
+                  </span>
+                )}
+              </span>
+              <span className="block truncate text-xs text-muted">{sotto()}</span>
+            </span>
+          </button>
+          <MenuChat
+            chat={chat}
+            onInfo={() => setInfo(true)}
+            onSilenzia={silenzia}
+            onAspetto={() => setAspetto(true)}
+            onEsci={async () => {
+              const e = await esciDalGruppo(chat.id).catch(() => ({ errore: 'Niente rete: riprova fra poco.' }));
+              if (e.errore) return mostraToast(e.errore, 'errore');
+              onCambiata();
+              onIndietro();
+            }}
+          />
+        </>
+      ) : (
+        <div className="h-12" />
+      )}
+    </div>
+  );
+
+  const fissato = chat?.fissato && (
+    <div
+      className={`relative flex items-center gap-2 py-1.5 text-[13px] ${
+        veloce ? 'border-y border-line bg-surface px-4' : 'px-3'
+      }`}
+    >
+      <span className="text-nvg">
+        <Icona nome="puntina" size={16} />
+      </span>
+      <button
+        type="button"
+        className="min-w-0 flex-1 text-left"
+        onClick={() => void salta(chat.fissato!.id)}
+      >
+        <span className="block truncate font-semibold text-nvg">In cima</span>
+        <span className="block truncate text-muted">{chat.fissato.testo}</span>
+      </button>
+    </div>
+  );
+
+  const fondoChat =
+    chat &&
+    (chat.chiusa ? (
+      <p
+        className={`relative px-4 pt-3 text-center text-sm text-muted ${
+          veloce ? 'rounded-b-lg border-t border-line bg-surface pb-3' : 'pb-[max(0.75rem,env(safe-area-inset-bottom))]'
+        }`}
+      >
+        {chat.chiusa}
+      </p>
+    ) : (
+      <Scrivi
+        inCard={veloce}
+        chat={chat}
+        rispondo={rispondo}
+        cambio={cambio}
+        onLascia={lascia}
+        onScrive={scrive}
+        onManda={async (corpo) => {
+          const d = await chiedi<{ messaggio: MessaggioVisto }>(`/api/chat/${id}`, corpo);
+          setSoglia(null);
+          metti(d.messaggio);
+          onCambiata();
+          scorre.current?.scrollTo({ top: 0 });
+        }}
+        onCambia={async (testo) => {
+          if (cambio) await fai(cambio, { azione: 'modifica', testo });
+        }}
+      />
+    ));
+
   return (
-    <div className={veloce ? 'card !p-0' : 'flex h-full min-h-0 flex-col'}>
+    <div
+      ref={radice}
+      className={veloce ? 'card !p-0' : 'relative h-full min-h-0 overflow-hidden bg-bg text-ink'}
+      style={colori?.variabili}
+    >
+      {app && !veloce && chat && <Sfondo app={app} aspetto={mio} />}
       {/* ---------------------------------------------------------- testata */}
       {veloce && (
         <div className="flex items-start justify-between gap-3 px-4 pb-2 pt-4">
@@ -414,85 +604,16 @@ export function Conversazione({
           </div>
         </div>
       )}
-      {!veloce && (
-        <div className="flex items-center gap-1 border-b border-line bg-surface px-2 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] md:h-16 md:shrink-0 md:px-3 md:py-0">
-          <button
-            type="button"
-            onClick={onIndietro}
-            className="rounded-md p-2 text-muted hover:text-ink md:hidden"
-            aria-label="Torna alle chat"
-          >
-            <span className="block rotate-180">
-              <Icona nome="freccia" size={20} />
-            </span>
-          </button>
-          {chat ? (
-            <>
-              <button
-                type="button"
-                onClick={() => setInfo(true)}
-                aria-label={`Informazioni su ${chat.nome}`}
-                className="flex min-w-0 flex-1 items-center gap-3 rounded-md px-1 py-0.5 text-left"
-              >
-                <FacciaChat tipo={chat.tipo} persona={chat.persona} />
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-1.5">
-                    <span className="truncate font-semibold">{chat.nome}</span>
-                    {chat.silenziata && (
-                      <span className="text-muted">
-                        <Icona nome="silenzio" size={14} />
-                      </span>
-                    )}
-                  </span>
-                  <span className="block truncate text-xs text-muted">{sotto()}</span>
-                </span>
-              </button>
-              <MenuChat
-                chat={chat}
-                onInfo={() => setInfo(true)}
-                onSilenzia={silenzia}
-                onEsci={async () => {
-                  const e = await esciDalGruppo(chat.id).catch(() => ({ errore: 'Niente rete: riprova fra poco.' }));
-                  if (e.errore) return mostraToast(e.errore, 'errore');
-                  onCambiata();
-                  onIndietro();
-                }}
-              />
-            </>
-          ) : (
-            <div className="h-12" />
-          )}
-        </div>
-      )}
-
-      {chat?.fissato && (
-        <div
-          className={`flex items-center gap-2 border-line bg-surface py-1.5 text-[13px] ${
-            veloce ? 'border-y px-4' : 'border-b px-3'
-          }`}
-        >
-          <span className="text-nvg">
-            <Icona nome="puntina" size={16} />
-          </span>
-          <button
-            type="button"
-            className="min-w-0 flex-1 text-left"
-            onClick={() => void salta(chat.fissato!.id)}
-          >
-            <span className="block truncate font-semibold text-nvg">In cima</span>
-            <span className="block truncate text-muted">{chat.fissato.testo}</span>
-          </button>
-        </div>
-      )}
+      {veloce && fissato}
 
       {/* --------------------------------------------------------- messaggi */}
-      <div className={veloce ? '' : 'relative min-h-0 flex-1'}>
+      <div className={veloce ? '' : 'absolute inset-0'}>
         <div
           ref={scorre}
           className={
             veloce
               ? 'overflow-x-clip px-3 pb-3 pt-1 md:px-4'
-              : 'flex h-full flex-col-reverse overflow-y-auto overflow-x-hidden overscroll-contain px-2 py-3 [overflow-anchor:none] md:px-4'
+              : 'flex h-full flex-col-reverse overflow-y-auto overflow-x-hidden overscroll-contain px-2 pb-[calc(var(--piede,0px)+0.75rem)] pt-[calc(var(--cima,0px)+0.75rem)] scroll-pb-[calc(var(--piede,0px)+0.75rem)] scroll-pt-[calc(var(--cima,0px)+0.75rem)] [overflow-anchor:none] md:px-4'
           }
           onScroll={(e) => {
             const s = e.currentTarget;
@@ -504,7 +625,9 @@ export function Conversazione({
         >
           <div className="space-y-1">
             {altri && !veloce && (
-              <p className="py-2 text-center text-xs text-muted">Carico i messaggi prima…</p>
+              <p className="py-2 text-center text-xs" style={{ color: colori?.scritta }}>
+                Carico i messaggi prima…
+              </p>
             )}
             {messaggi.length > visti.length && (
               <p className="py-1 text-center text-xs">
@@ -518,7 +641,7 @@ export function Conversazione({
               </p>
             )}
             {chat && messaggi.length === 0 && (
-              <p className="py-10 text-center text-sm text-muted">
+              <p className="py-10 text-center text-sm text-muted" style={{ color: colori?.scritta }}>
                 {chat.tipo === 'EVENTO'
                   ? 'Qui dentro c’è chi ha risposto «ci sono» o «forse». Scrivete pure.'
                   : 'Ancora nessun messaggio.'}
@@ -549,7 +672,7 @@ export function Conversazione({
                     </p>
                   )}
                   {qui && (
-                    <p className="my-2 rounded bg-nvg/10 py-1 text-center text-xs font-medium text-nvg">
+                    <p className="my-2 rounded bg-surface/90 py-1 text-center text-xs font-medium text-nvg">
                       Nuovi messaggi
                     </p>
                   )}
@@ -564,7 +687,9 @@ export function Conversazione({
                     onApri={setAperto}
                     onRispondi={rispondi}
                     onSalta={salta}
-                    onInoltra={setInoltro}
+                    onInoltra={inoltraUno}
+                    scelta={scelti ? scelti.includes(m.id) : null}
+                    onLunga={veloce ? undefined : scegli}
                     onEvento={disponibilita}
                     onFoto={setFoto}
                     onReagisci={reagisci}
@@ -582,7 +707,7 @@ export function Conversazione({
             type="button"
             onClick={giu}
             aria-label={nuovi ? `Vai in fondo: ${nuovi} nuovi` : 'Vai in fondo'}
-            className="absolute bottom-3 right-3 flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface text-muted shadow-lg hover:text-ink"
+            className="absolute bottom-[calc(var(--piede,0px)+0.75rem)] right-3 flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface text-muted shadow-lg hover:text-ink"
           >
             <span className="block rotate-90">
               <Icona nome="freccia" size={18} />
@@ -596,36 +721,35 @@ export function Conversazione({
         )}
       </div>
 
-      {/* ------------------------------------------------------------ fondo */}
-      {chat &&
-        (chat.chiusa ? (
-          <p
-            className={`border-t border-line bg-surface px-4 pt-3 text-center text-sm text-muted ${
-              veloce ? 'rounded-b-lg pb-3' : 'pb-[max(0.75rem,env(safe-area-inset-bottom))]'
-            }`}
-          >
-            {chat.chiusa}
-          </p>
-        ) : (
-          <Scrivi
-            inCard={veloce}
-            chat={chat}
-            rispondo={rispondo}
-            cambio={cambio}
-            onLascia={lascia}
-            onScrive={scrive}
-            onManda={async (corpo) => {
-              const d = await chiedi<{ messaggio: MessaggioVisto }>(`/api/chat/${id}`, corpo);
-              setSoglia(null);
-              metti(d.messaggio);
-              onCambiata();
-              scorre.current?.scrollTo({ top: 0 });
-            }}
-            onCambia={async (testo) => {
-              if (cambio) await fai(cambio, { azione: 'modifica', testo });
-            }}
-          />
-        ))}
+      {/* ----------------------------------------------- le due barre, di vetro */}
+      {veloce ? (
+        fondoChat
+      ) : (
+        <>
+          <div ref={cima} className="absolute inset-x-0 top-0">
+            <Vetro verso="giu" />
+            {testata}
+            {fissato}
+          </div>
+          <div ref={piede} className="absolute inset-x-0 bottom-0">
+            <Vetro verso="su" />
+            {/* nascosta e non tolta: quello che si stava scrivendo resta lì */}
+            <div className={scelti ? 'hidden' : undefined}>{fondoChat}</div>
+            {scelti && (
+              <div className="relative flex justify-end px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
+                <button
+                  type="button"
+                  className="btn-primary"
+                  disabled={daInoltrare.length === 0}
+                  onClick={() => setInoltro(daInoltrare)}
+                >
+                  <Icona nome="inoltra" size={18} /> Inoltra{daInoltrare.length > 1 && ` (${daInoltrare.length})`}
+                </button>
+              </div>
+            )}
+          </div>
+        </>
+      )}
 
       {aperto && chat && (
         <MenuMessaggio
@@ -633,7 +757,8 @@ export function Conversazione({
           chat={chat}
           onChiuso={() => setAperto(null)}
           onRispondi={() => rispondi(aperto)}
-          onInoltra={() => setInoltro(aperto)}
+          onInoltra={() => setInoltro([aperto])}
+          onSeleziona={veloce ? undefined : () => scegli(aperto)}
           onCambia={() => {
             setRispondo(null);
             setCambio(aperto);
@@ -652,10 +777,26 @@ export function Conversazione({
         <Finestra titolo="Inoltra" onChiuso={() => setInoltro(null)}>
           {(chiudi) => (
             <Inoltra
-              m={inoltro}
+              messaggi={inoltro}
               onFatto={() => {
                 chiudi();
+                setScelti(null);
                 onCambiata();
+              }}
+            />
+          )}
+        </Finestra>
+      )}
+
+      {aspetto && chat && app && (
+        <Finestra titolo="Sfondo e tema" onChiuso={() => setAspetto(false)}>
+          {(chiudi) => (
+            <ScegliAspetto
+              app={app}
+              chat={chat}
+              onSalvato={(a) => {
+                setChat((c) => c && { ...c, aspetto: a });
+                chiudi();
               }}
             />
           )}
@@ -733,6 +874,7 @@ function MenuMessaggio({
   onChiuso,
   onRispondi,
   onInoltra,
+  onSeleziona,
   onCambia,
   onFai,
 }: {
@@ -741,6 +883,8 @@ function MenuMessaggio({
   onChiuso: () => void;
   onRispondi: () => void;
   onInoltra: () => void;
+  /** Comincia a sceglierne più d'uno, partendo da questo. */
+  onSeleziona?: () => void;
   onCambia: () => void;
   onFai: (corpo: Record<string, unknown>) => Promise<{ ok: unknown }>;
 }) {
@@ -904,6 +1048,18 @@ function MenuMessaggio({
                 }}
               >
                 <Icona nome="inoltra" size={18} /> Inoltra
+              </button>
+            )}
+            {siInoltra(m) && onSeleziona && (
+              <button
+                type="button"
+                className={voce}
+                onClick={() => {
+                  chiudi();
+                  onSeleziona();
+                }}
+              >
+                <Icona nome="approva" size={18} /> Seleziona più messaggi
               </button>
             )}
             {siCondivide(m) && (

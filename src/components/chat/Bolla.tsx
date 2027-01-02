@@ -15,8 +15,10 @@ import { Vocale } from './Vocale';
 const conMouse = () => typeof window !== 'undefined' && window.matchMedia('(hover: hover)').matches;
 
 /**
- * Un messaggio. Toccandolo, o tenendo premuto in un punto qualsiasi della sua
- * riga (sul computer: tasto destro, o la freccia) si apre cosa farci; trascinandolo verso destra si risponde, verso sinistra si inoltra.
+ * Un messaggio. Toccandolo (sul computer: tasto destro, o la freccia) si apre cosa
+ * farci; tenendo premuto in un punto qualsiasi della sua riga si comincia a
+ * sceglierne più d'uno, e allora ogni tocco sceglie o lascia; trascinandolo
+ * verso destra si risponde, verso sinistra si inoltra.
  */
 export const Bolla = memo(function Bolla({
   m,
@@ -26,7 +28,9 @@ export const Bolla = memo(function Bolla({
   letto,
   acceso,
   fermo,
+  scelta = null,
   onApri,
+  onLunga,
   onRispondi,
   onInoltra,
   onEvento,
@@ -47,7 +51,11 @@ export const Bolla = memo(function Bolla({
   /** Ci si è appena saltati sopra da una citazione. */
   acceso: boolean;
   fermo: boolean;
+  /** Se se ne stanno scegliendo più d'uno: questo c'è, o no. Nullo, non si sta scegliendo. */
+  scelta?: boolean | null;
   onApri: (m: MessaggioVisto) => void;
+  /** Tenuto premuto, o toccato mentre si sceglie. Senza, tenerlo premuto lo apre. */
+  onLunga?: (m: MessaggioVisto) => void;
   onRispondi: (m: MessaggioVisto) => void;
   onInoltra: (m: MessaggioVisto) => void;
   /** La risposta a un'attività mandata qui. */
@@ -78,7 +86,7 @@ export const Bolla = memo(function Bolla({
   const soloImmagine = (m.tipo === 'FOTO' || m.tipo === 'GIF') && !m.testo && !m.risposta;
   const sorgente = m.tipo === 'GIF' ? m.gif : m.file?.url;
 
-  const inoltro = colPulsante(m) && (
+  const inoltro = scelta === null && colPulsante(m) && (
     <button
       type="button"
       onClick={() => onInoltra(m)}
@@ -115,24 +123,25 @@ export const Bolla = memo(function Bolla({
       // Android ci metterebbe sopra le maniglie e la ricerca di Google
       className={`group relative flex items-end gap-2 rounded-lg transition-colors duration-700 [@media(pointer:coarse)]:select-none [@media(pointer:coarse)]:[-webkit-touch-callout:none] ${
         m.mio ? 'justify-end' : ''
-      } ${acceso ? 'bg-nvg/15' : ''}`}
+      } ${acceso || scelta ? 'bg-nvg/25' : ''}`}
       onTouchStart={(e) => {
         mosso.current = false;
         lunga.current = false;
         clearTimeout(attesa.current);
         // su un collegamento resta il menu del telefono, sulla barra di un vocale si cerca il punto
-        if (!m.eliminato && !(e.target as Element).closest('a, input'))
+        if (scelta === null && !m.eliminato && !(e.target as Element).closest('a, input'))
           attesa.current = setTimeout(() => {
             lunga.current = true;
             presa.current = null;
             navigator.vibrate?.(15);
-            apri();
+            if (onLunga && siInoltra(m)) onLunga(m);
+            else apri();
           }, 450);
         presa.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, lato: false };
       }}
       onTouchMove={(e) => {
         const p = presa.current;
-        if (!p || m.eliminato) return;
+        if (!p || m.eliminato || scelta !== null) return;
         const dx = e.touches[0].clientX - p.x;
         const dy = Math.abs(e.touches[0].clientY - p.y);
         if (Math.abs(dx) > 8 || dy > 8) {
@@ -164,16 +173,21 @@ export const Bolla = memo(function Bolla({
         // il tasto destro su un collegamento resta quello del browser
         if ((e.target as Element).closest('a')) return;
         e.preventDefault();
-        clearTimeout(attesa.current);
-        if (lunga.current) return;
-        lunga.current = true;
-        apri();
-      }}
-      onMouseDown={() => {
-        lunga.current = false;
+        // col dito ci pensa il conto qui sopra
+        if (scelta === null && conMouse()) apri();
       }}
       style={{ touchAction: 'pan-y' }}
     >
+      {scelta !== null && (
+        <span
+          aria-hidden
+          className={`mb-1.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 ${
+            m.mio ? 'mr-auto' : ''
+          } ${scelta ? 'border-nvg bg-nvg text-nvgink' : 'border-muted bg-surface'} ${siInoltra(m) ? '' : 'invisible'}`}
+        >
+          {scelta && <Icona nome="approva" size={14} />}
+        </span>
+      )}
       {tirato !== 0 && (
         <span
           aria-hidden
@@ -201,7 +215,9 @@ export const Bolla = memo(function Bolla({
       <div className={`min-w-0 max-w-[82%] sm:max-w-[70%] ${m.mio ? 'text-right' : ''}`}>
         <div
           className={`relative inline-block max-w-full rounded-2xl text-left text-[15px] leading-snug ${
-            m.mio ? 'rounded-br-md bg-nvg/20' : 'rounded-bl-md bg-surface2'
+            m.mio
+              ? 'rounded-br-md bg-surface ring-1 ring-nvg/30 [background-image:linear-gradient(rgb(var(--c-nvg)/0.2),rgb(var(--c-nvg)/0.2))]'
+              : 'rounded-bl-md bg-surface2 ring-1 ring-line'
           } ${soloImmagine && !m.eliminato ? 'overflow-hidden' : 'px-3 py-1.5'}`}
           style={{
             transform: tirato ? `translateX(${tirato}px)` : undefined,
@@ -336,7 +352,9 @@ export const Bolla = memo(function Bolla({
                 title={r.chi.join(', ')}
                 aria-pressed={r.mia}
                 className={`num flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs ${
-                  r.mia ? 'border-nvg/50 bg-nvg/15' : 'border-line bg-surface2'
+                  r.mia
+                    ? 'border-nvg/50 bg-surface [background-image:linear-gradient(rgb(var(--c-nvg)/0.15),rgb(var(--c-nvg)/0.15))]'
+                    : 'border-line bg-surface2'
                 }`}
               >
                 <span className="text-sm leading-none">{r.emoji}</span>
@@ -347,6 +365,17 @@ export const Bolla = memo(function Bolla({
         )}
       </div>
       {!m.mio && inoltro}
+      {/* copre la riga: mentre si sceglie, link, foto e pulsanti non rispondono */}
+      {scelta !== null && (
+        <button
+          type="button"
+          disabled={!siInoltra(m)}
+          aria-pressed={scelta}
+          aria-label={`Scegli il messaggio${m.autore && !m.mio ? ` di ${m.autore.nome}` : ''}`}
+          className="absolute inset-0 rounded-lg"
+          onClick={() => onLunga?.(m)}
+        />
+      )}
     </div>
   );
 });

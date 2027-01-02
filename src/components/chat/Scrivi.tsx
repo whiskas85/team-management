@@ -292,8 +292,8 @@ export function Scrivi({
 
   return (
     <div
-      className={`relative border-t border-line bg-surface px-2 pt-2 ${
-        inCard ? 'rounded-b-lg pb-2' : 'pb-[max(0.5rem,env(safe-area-inset-bottom))]'
+      className={`relative px-2 pt-2 ${
+        inCard ? 'rounded-b-lg border-t border-line bg-surface pb-2' : 'pb-[max(0.5rem,env(safe-area-inset-bottom))]'
       }`}
     >
       {errore && (

@@ -10,11 +10,13 @@ export function MenuChat({
   chat,
   onInfo,
   onSilenzia,
+  onAspetto,
   onEsci,
 }: {
   chat: Intesta;
   onInfo: () => void;
   onSilenzia: () => void;
+  onAspetto: () => void;
   onEsci: () => void;
 }) {
   const [aperto, setAperto] = useState(false);
@@ -55,6 +57,9 @@ export function MenuChat({
             <button type="button" className={voce} onClick={fai(onSilenzia)}>
               <Icona nome={chat.silenziata ? 'avvisi' : 'silenzio'} size={18} />
               {!chat.silenziata ? 'Silenzia le notifiche' : chat.partecipo ? 'Riattiva le notifiche' : 'Attiva le notifiche'}
+            </button>
+            <button type="button" className={voce} onClick={fai(onAspetto)}>
+              <Icona nome="immagine" size={18} /> Sfondo e tema
             </button>
             {chat.tipo === 'GRUPPO' && (
               <button

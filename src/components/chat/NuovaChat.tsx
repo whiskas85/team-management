@@ -2,21 +2,19 @@
 
 import { useEffect, useState } from 'react';
 import { apriPrivata, creaGruppo, salvaChiaveGif, togliChiaveGif, type EsitoChat } from '@/actions/chat';
+import type { TemaApp } from '@/lib/aspetto-chat';
 import type { MembroVisto } from '@/lib/chat-tipi';
 import { AzioneBottone } from '../AzioneBottone';
 import { Invia } from '../Bottone';
 import { FormAzione } from '../Form';
 import { useModale } from '../Modale';
 import { PiedeFinestra } from '../PiedeFinestra';
-import { ElencoPersone } from './pezzi';
+import { ScegliAspetto } from './Aspetto';
+import { ElencoPersone, scheda } from './pezzi';
 import { Membri } from './InfoChat';
 import { chiedi, messaggioErrore } from './vivo';
 
 const RETE = (): EsitoChat => ({ errore: 'Niente rete: riprova fra poco.' });
-const scheda = (attiva: boolean) =>
-  `flex-1 rounded-md border px-3 py-2 text-sm ${
-    attiva ? 'border-nvgdim bg-nvg/10 text-nvg' : 'border-line text-muted hover:text-ink'
-  }`;
 
 /** Una persona, o un gruppo: si sceglie chi, e si è dentro. */
 export function NuovaChat({
@@ -105,18 +103,32 @@ type Impostazioni = {
   gif: { accesa: boolean } | null;
 };
 
-/** Le chat della rosa e dei nuovi viste da fuori, e la chiave delle GIF. */
-export function ImpostazioniChat({ onCambiata }: { onCambiata: () => void }) {
+/**
+ * Sfondo e tema, per tutti; a chi le gestisce, anche le chat della rosa e dei
+ * nuovi viste da fuori e la chiave delle GIF.
+ */
+export function ImpostazioniChat({
+  app,
+  gestisce,
+  onCambiata,
+}: {
+  app: TemaApp;
+  gestisce: boolean;
+  onCambiata: () => void;
+}) {
   const [d, setD] = useState<Impostazioni | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
-  const [quale, setQuale] = useState(0);
+  /** Meno uno, l'aspetto. */
+  const [quale, setQuale] = useState(-1);
   const carica = () =>
     chiedi<Impostazioni>('/api/chat/impostazioni')
       .then(setD)
       .catch((e) => setErrore(messaggioErrore(e)));
-  useEffect(() => void carica(), []);
+  useEffect(() => {
+    if (gestisce) void carica();
+  }, [gestisce]);
 
-  const schede = [...(d?.chat.map((c) => c.nome) ?? []), ...(d?.gif ? ['GIF'] : [])];
+  const schede = ['Sfondo e tema', ...(d?.chat.map((c) => c.nome) ?? []), ...(d?.gif ? ['GIF'] : [])];
   const c = d?.chat[quale];
   return (
     <div className="min-h-[65dvh]">
@@ -125,11 +137,11 @@ export function ImpostazioniChat({ onCambiata }: { onCambiata: () => void }) {
           {errore}
         </p>
       )}
-      {!d && !errore && <p className="text-sm text-muted">Un momento…</p>}
+      {gestisce && !d && !errore && quale >= 0 && <p className="text-sm text-muted">Un momento…</p>}
       {schede.length > 1 && (
-        <div className="mb-4 flex gap-2">
+        <div className="mb-4 flex flex-wrap gap-2">
           {schede.map((s, i) => (
-            <button key={s} type="button" className={scheda(i === quale)} onClick={() => setQuale(i)}>
+            <button key={s} type="button" className={scheda(i - 1 === quale)} onClick={() => setQuale(i - 1)}>
               {s}
             </button>
           ))}
@@ -152,7 +164,8 @@ export function ImpostazioniChat({ onCambiata }: { onCambiata: () => void }) {
           />
         </>
       )}
-      {d?.gif && !c && (
+      {quale < 0 && <ScegliAspetto app={app} />}
+      {d?.gif && quale >= 0 && !c && (
         <div className="space-y-4 text-sm">
           <p>
             {d.gif.accesa

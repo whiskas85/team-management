@@ -1,6 +1,7 @@
 import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { getCurrentUser } from './auth';
+import type { TemaApp } from './aspetto-chat';
 import { leggiMiaSquadra } from './mia-squadra';
 import {
   COOKIE_MODO,
@@ -37,6 +38,7 @@ export const temaPagina = cache(async () => {
   const t = tavolozza({ ...squadra, modo }, personale);
   return {
     t,
+    app: { accento: squadra.accento, modo, personale } satisfies TemaApp as TemaApp,
     css: cssTema(t, {
       computer: !!utente?.testoGrande,
       telefono: !!utente?.testoGrandeMobile,

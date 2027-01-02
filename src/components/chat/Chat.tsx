@@ -2,6 +2,7 @@
 
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { TemaApp } from '@/lib/aspetto-chat';
 import type { RigaChat } from '@/lib/chat-tipi';
 import { Icona } from '../Icona';
 import { BottoneModale } from '../Modale';
@@ -22,11 +23,14 @@ export function Chat({
   privata,
   gruppi,
   impostazioni,
+  app,
 }: {
   iniziale: RigaChat[];
   privata: boolean;
   gruppi: boolean;
   impostazioni: boolean;
+  /** Il tema con cui si vede il gestionale. */
+  app: TemaApp;
 }) {
   const aperta = usePathname().split('/')[2] || null;
   const [lista, setLista] = useState(iniziale);
@@ -171,8 +175,8 @@ export function Chat({
   return (
     <div className="card -mx-4 overflow-hidden rounded-none !p-0 max-md:-mt-4 max-md:border-0 max-md:bg-transparent md:mx-0 md:grid md:h-[calc(100dvh-11.5rem)] md:min-h-[26rem] md:grid-cols-[20rem_1fr] md:rounded-lg">
       <div className="flex min-h-0 flex-col md:border-r md:border-line">
-        {/* alta come la testata della chat accanto (Conversazione): la riga sotto è una sola */}
-        <div className="flex shrink-0 items-center gap-2 px-4 py-2 md:h-16 md:border-b md:border-line md:px-3 md:py-0">
+        {/* alta come la testata della chat accanto (Conversazione): le due barre si leggono come una */}
+        <div className="flex shrink-0 items-center gap-2 px-4 py-2 md:h-16 md:px-3 md:py-0">
           <input
             className="input min-w-0 flex-1"
             type="search"
@@ -181,16 +185,14 @@ export function Chat({
             value={cerca}
             onChange={(e) => setCerca(e.target.value)}
           />
-          {impostazioni && (
-            <BottoneModale
-              etichetta="Impostazioni delle chat"
-              icona="puntini"
-              soloIcona
-              className="btn-ghost !px-2.5 max-md:-mr-2 max-md:border-transparent max-md:bg-transparent"
-            >
-              <ImpostazioniChat onCambiata={aggiorna} />
-            </BottoneModale>
-          )}
+          <BottoneModale
+            etichetta="Impostazioni delle chat"
+            icona="puntini"
+            soloIcona
+            className="btn-ghost !px-2.5 max-md:-mr-2 max-md:border-transparent max-md:bg-transparent"
+          >
+            <ImpostazioniChat app={app} gestisce={impostazioni} onCambiata={aggiorna} />
+          </BottoneModale>
           {nuova('btn-primary !px-2.5 max-md:hidden')}
         </div>
         <div className="min-h-0 flex-1 md:overflow-y-auto">
@@ -228,7 +230,7 @@ export function Chat({
           className="fixed inset-x-0 top-0 z-40 h-[100dvh] bg-bg md:static md:z-auto md:h-auto md:min-h-0"
           style={schermo ? { height: schermo.height, top: schermo.top } : undefined}
         >
-          <Conversazione key={aperta} id={aperta} onIndietro={indietro} onCambiata={aggiorna} />
+          <Conversazione key={aperta} id={aperta} app={app} onIndietro={indietro} onCambiata={aggiorna} />
         </div>
       ) : (
         <div className="hidden items-center justify-center p-6 text-center text-sm text-muted md:flex">

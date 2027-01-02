@@ -4,7 +4,7 @@ import { rispondiEvento } from '@/actions/eventi';
 import { prisma } from '@/lib/db';
 import { entra, errore, rispondi } from '@/lib/chat-rotte';
 import { amministra, chatMia, chiusa, dilloAllaChat, eliminaMessaggio, inBreve, inoltra } from '@/lib/chat';
-import { EMOJI_CHAT, MAX_INOLTRI, MAX_TESTO_CHAT } from '@/lib/chat-tipi';
+import { EMOJI_CHAT, MAX_INOLTRI, MAX_SCELTI, MAX_TESTO_CHAT } from '@/lib/chat-tipi';
 import { comeChiamare } from '@/lib/format';
 import { registraVoto } from '@/lib/sondaggi';
 import { avvisaChiusuraSondaggio } from '@/lib/sondaggi-chiusura';
@@ -64,7 +64,19 @@ export async function POST(req: Request, ctx: { params: Promise<{ mid: string }>
 
   // da una chat che si legge soltanto si inoltra lo stesso: conta dove va
   if (d?.azione === 'inoltra') {
-    if (m.tipo === 'SONDAGGIO') return errore('I sondaggi restano nella loro chat.');
+    // più d'uno insieme: gli altri stanno in `anche`, e arrivano in ordine
+    const ids = [
+      ...new Set([m.id, ...(Array.isArray(d.anche) ? d.anche : []).filter((x): x is string => typeof x === 'string')]),
+    ];
+    if (ids.length > MAX_SCELTI) return errore(`Al massimo ${MAX_SCELTI} messaggi per volta.`);
+    const scelti = await prisma.messaggioChat.findMany({
+      where: { id: { in: ids }, chatId: chat.id },
+      orderBy: [{ creatoIl: 'asc' }, { id: 'asc' }],
+      select: { id: true, tipo: true, eliminatoIl: true },
+    });
+    if (scelti.length < ids.length || scelti.some((x) => x.eliminatoIl || x.tipo === 'SISTEMA'))
+      return errore('Uno di questi messaggi non c’è più.');
+    if (scelti.some((x) => x.tipo === 'SONDAGGIO')) return errore('I sondaggi restano nella loro chat.');
     const verso = [
       ...new Set((Array.isArray(d.chat) ? d.chat : []).filter((x): x is string => typeof x === 'string')),
     ];
@@ -80,8 +92,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ mid: string }>
       mete.push(meta);
     }
     for (const meta of mete)
-      if (!(await inoltra(m.id, meta, me))) return errore('Questo messaggio non si può inoltrare.');
-    return rispondi({ ok: mete.length === 1 ? 'Inoltrato.' : `Inoltrato in ${mete.length} chat.` });
+      for (const x of scelti)
+        if (!(await inoltra(x.id, meta, me))) return errore('Questo messaggio non si può inoltrare.');
+    const quanti = scelti.length === 1 ? 'Inoltrato' : `${scelti.length} messaggi inoltrati`;
+    return rispondi({ ok: mete.length === 1 ? `${quanti}.` : `${quanti} in ${mete.length} chat.` });
   }
 
   // anche la risposta a un'attività vale in una chat ferma: è dell'attività
