@@ -64,6 +64,14 @@ export function Scrivi({
   const area = useRef<HTMLTextAreaElement>(null);
   const registratore = useRef<{ r: MediaRecorder; manda: boolean; da: number } | null>(null);
   const primaDelCambio = useRef('');
+  // arrivando dal simbolo su un'attività si è qui per scrivere
+  useEffect(() => {
+    const qui = new URL(window.location.href);
+    if (inCard || !qui.searchParams.has('scrivi')) return;
+    qui.searchParams.delete('scrivi');
+    window.history.replaceState(window.history.state, '', qui);
+    area.current?.focus();
+  }, [inCard]);
 
   // l'altezza segue quello che si scrive, fino a cinque righe; la barra di
   // scorrimento c'è solo dalla sesta

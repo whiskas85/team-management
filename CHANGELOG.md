@@ -17,8 +17,8 @@ accanto a ZERO DARK.
   solo. Un mese dopo l'attività la chat si archivia: si legge, non si scrive più.
 - **Il simbolo della chat sulla card di ogni attività e nella sua scheda**, con quanti messaggi ci sono da leggere, e
   **la chat veloce dentro la sua scheda**: gli ultimi messaggi e la casella per
-  rispondere da lì. Chi non ha ancora risposto vede il simbolo lo stesso, e come si
-  entra.
+  rispondere da lì. Chi non ha ancora risposto tocca il
+  simbolo, dice se c'è e si trova già a scrivere.
 - **I documenti della chat di un'attività sono quelli dell'attività**: ci si
   trovano gli allegati che c'erano già, e un documento mandato lì finisce fra gli
   allegati. Le squadre ospiti non lo vedono finché chi organizza non lo decide.

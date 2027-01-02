@@ -71,7 +71,7 @@ import { SchedeCondivise, SoloInScheda, TranneInScheda } from '@/components/Sche
 import { NESSUNA_QUOTA } from '@/lib/quote';
 import { genereAllegato } from '@/lib/allegati';
 import { chatDellAttivita, chatta, siEntra } from '@/lib/chat';
-import { SimboloChat } from '@/components/chat/SimboloChat';
+import { EntraInChat, SimboloChat } from '@/components/chat/SimboloChat';
 import { ChatVeloce } from '@/components/chat/ChatVeloce';
 import { linkEsternoAllegato } from '@/lib/allegati-link';
 import { ReferentiEvento } from '@/components/ReferentiEvento';
@@ -2208,11 +2208,15 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
             {chatQui && <ChatVeloce key={chatQui.id} id={chatQui.id} />}
             {chatDaEntrare && (
               <div className="card">
-                <p className="titolo-sezione">Chat</p>
-                <p className="mt-1 text-sm text-muted">
-                  Ci entra chi risponde «ci sono» o «forse». Rispondi, e qui trovi gli ultimi messaggi e la
-                  casella per scrivere agli altri.
-                </p>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="titolo-sezione">Chat</p>
+                    <p className="text-sm text-muted">Ci parla chi viene, o forse viene.</p>
+                  </div>
+                  <EntraInChat eventoId={evento.id} className="btn-primary btn-sm shrink-0">
+                    <Icona nome="chat" size={16} /> Scrivi
+                  </EntraInChat>
+                </div>
               </div>
             )}
           </div>
