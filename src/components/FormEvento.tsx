@@ -64,6 +64,8 @@ type Evento = {
   chiusuraIscrizioni: Date | null;
   /** Le polizze automatiche su questa attività: null segue l'impostazione generale. */
   assicuraAuto: boolean | null;
+  /** La chat, aperta o riservata: null segue la tipologia. */
+  chatAperta?: boolean | null;
   /** Quanti kit a noleggio per i nuovi: null, il noleggio non c'è. */
   kitNoleggio?: number | null;
   /** L'attività di cui questa fa parte, se qualcuno l'ha detto. */
@@ -511,6 +513,22 @@ export function FormEvento({
                 <p className="mt-1 text-xs text-muted">
                   Quanti kit hai da noleggiare. I nuovi lo chiedono segnandosi, tu lo confermi o lo
                   rifiuti; il prezzo è la voce «Noleggio attrezzatura» del Tariffario.
+                </p>
+              </Campo>
+
+              <Campo label="Chat dell’attività" span>
+                <select
+                  name="chatAperta"
+                  className="input"
+                  defaultValue={evento?.chatAperta == null ? '' : evento.chatAperta ? 'si' : 'no'}
+                >
+                  <option value="">Come dice la tipologia</option>
+                  <option value="si">Aperta a chi vede l&rsquo;attivit&agrave;</option>
+                  <option value="no">Riservata a chi partecipa</option>
+                </select>
+                <p className="mt-1 text-xs text-muted">
+                  Aperta, le notifiche arrivano solo a chi partecipa. Riservata, gli altri non la
+                  vedono. Aprendola si leggono anche i messaggi di prima: nella chat compare un avviso.
                 </p>
               </Campo>
 

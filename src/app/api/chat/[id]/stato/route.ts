@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { entra, errore, rispondi } from '@/lib/chat-rotte';
-import { dilloAllaChat, membriDi, nomePerTutti } from '@/lib/chat';
+import { dilloAllaChat, lettoriDi, partecipo, nomePerTutti } from '@/lib/chat';
 import { dillo, segnaDavanti } from '@/lib/chat-vivo';
 
 /**
@@ -43,7 +43,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
 
   if (d.scrive === 'scrive' || d.scrive === 'registra') {
     dillo(
-      (await membriDi(chat)).filter((id) => id !== me.id),
+      (await lettoriDi(chat)).filter((id) => id !== me.id),
       {
         tipo: 'scrive',
         chatId: chat.id,
@@ -55,10 +55,14 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   }
 
   if (typeof d.silenziata === 'boolean') {
+    // in una aperta a cui non si partecipa si chiedono, non si tolgono
+    const scelta = (await partecipo(chat.id, me))
+      ? { silenziata: d.silenziata }
+      : { segue: !d.silenziata, silenziata: false };
     await prisma.membroChat.upsert({
       where: dove,
-      create: { chatId: chat.id, userId: me.id, silenziata: d.silenziata },
-      update: { silenziata: d.silenziata },
+      create: { chatId: chat.id, userId: me.id, ...scelta },
+      update: scelta,
     });
     dillo([me.id], { tipo: 'chat', chatId: chat.id });
   }

@@ -204,7 +204,9 @@ export function InfoChat({
           gruppo={chat.tipo === 'GRUPPO'}
           nota={
             chat.tipo === 'EVENTO'
-              ? 'Chi risponde «ci sono» o «forse» entra da solo, chi non viene esce.'
+              ? chat.aperta
+                ? 'Le notifiche arrivano a chi risponde «ci sono» o «forse». La chat è aperta: la legge e ci scrive chiunque veda l’attività.'
+                : 'Chi risponde «ci sono» o «forse» entra da solo, chi non viene esce. La chat è riservata: gli altri non la vedono.'
               : chat.tipo === 'ROSA'
                 ? 'Chi è in rosa c’è da solo.'
                 : chat.tipo === 'NUOVI'

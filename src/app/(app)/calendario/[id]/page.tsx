@@ -70,8 +70,8 @@ import { personaVisibile } from '@/lib/format';
 import { SchedeCondivise, SoloInScheda, TranneInScheda } from '@/components/SchedeCondivise';
 import { NESSUNA_QUOTA } from '@/lib/quote';
 import { genereAllegato } from '@/lib/allegati';
-import { chatDellAttivita, chatta, siEntra } from '@/lib/chat';
-import { EntraInChat, SimboloChat } from '@/components/chat/SimboloChat';
+import { chatDellAttivita, chatta } from '@/lib/chat';
+import { SimboloChat } from '@/components/chat/SimboloChat';
 import { ChatVeloce } from '@/components/chat/ChatVeloce';
 import { linkEsternoAllegato } from '@/lib/allegati-link';
 import { ReferentiEvento } from '@/components/ReferentiEvento';
@@ -989,8 +989,6 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
   }));
 
   const chatQui = chatta(me) ? await chatDellAttivita(evento.id, me) : null;
-  // non ci sono ancora dentro: il simbolo c'è lo stesso, e porta a come si entra
-  const chatDaEntrare = !chatQui && chatta(me) && siEntra(evento);
 
   // Le tipologie segnate come riunione: se non ce n'è nessuna il pulsante non
   // compare, invece di aprire un modulo che non può funzionare.
@@ -1820,9 +1818,7 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                 {!bozza && (
                   <CondividiEvento indirizzo={indirizzoPagina} etichetta="Condividi l’attività" />
                 )}
-                {(chatQui || chatDaEntrare) && (
-                  <SimboloChat eventoId={evento.id} chat={chatQui ?? { id: null, nonLetti: 0 }} />
-                )}
+                {chatQui && <SimboloChat chat={chatQui} />}
               </div>
             </div>
 
@@ -2203,22 +2199,9 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
 
           {/* ------------------------------------------------------- chat */}
           {/* Gli ultimi messaggi e la casella per rispondere, senza uscire
-              dall'attività. Solo a chi è in quella chat. */}
+              dall'attività. Solo a chi la può leggere. */}
           <div id="chat" className="scroll-mt-28 empty:hidden">
             {chatQui && <ChatVeloce key={chatQui.id} id={chatQui.id} />}
-            {chatDaEntrare && (
-              <div className="card">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="titolo-sezione">Chat</p>
-                    <p className="text-sm text-muted">Ci parla chi viene, o forse viene.</p>
-                  </div>
-                  <EntraInChat eventoId={evento.id} className="btn-primary btn-sm shrink-0">
-                    <Icona nome="chat" size={16} /> Scrivi
-                  </EntraInChat>
-                </div>
-              </div>
-            )}
           </div>
 
           {/* ------------------------------------------------ in macchina */}

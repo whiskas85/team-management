@@ -237,7 +237,7 @@ async function main() {
   if ((await prisma.tipoAttivita.count()) === 0) {
     await prisma.tipoAttivita.createMany({
       data: [
-        { nome: 'Partita', colore: 'verde', tipoQuota: 'EVENTO', riserve: false, ordine: 1 },
+        { nome: 'Partita', colore: 'verde', tipoQuota: 'EVENTO', riserve: false, chatAperta: true, ordine: 1 },
         { nome: 'Torneo', colore: 'rosso', tipoQuota: 'TORNEO', riserve: true, ordine: 2 },
         { nome: 'Gara', colore: 'ambra', tipoQuota: 'GARA', riserve: true, ordine: 3 },
         {
@@ -245,6 +245,7 @@ async function main() {
           colore: 'azzurro',
           tipoQuota: 'ALLENAMENTO',
           riserve: false,
+          chatAperta: true,
           ordine: 4,
         },
         { nome: 'Riunione', colore: 'grigio', tipoQuota: 'ALTRO', riserve: false, ordine: 5 },

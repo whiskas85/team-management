@@ -1281,6 +1281,9 @@ model TipoAttivita {
   /// giornaliera di ripiego: il suo costo (Impostazioni.polizzaRipiego) si
   /// aggiunge alla quota, e la persona si assicura come chi viene da fuori.
   ripiegoPolizza Boolean     @default(false)
+  /// La chat delle sue attività la legge chi vede l'attività. Spento, solo chi
+  /// partecipa: gli altri non sanno nemmeno che c'è.
+  chatAperta     Boolean     @default(false)
   /// È una riunione: si fa in una sala o in videochiamata, non in campo. Le
   /// tipologie con questo segno sono quelle che si possono creare al volo da
   /// un'attività, e su di esse spariscono ritrovo, posti e quote — cose che a
@@ -1463,6 +1466,8 @@ model Event {
   /// con l'interruttore grande spento, e spegnerla per una sola con
   /// l'interruttore grande acceso.
   assicuraAuto          Boolean?
+  /// La chat, aperta o riservata. Nullo: come dice la tipologia.
+  chatAperta Boolean?
   visibilita            EventVisibility? // obbligatoria solo al rilascio
   status                EventStatus      @default(CREATA)
   /// Perché è stata annullata, con le parole di chi l'ha annullata.
@@ -4180,6 +4185,8 @@ model MembroChat {
   /// Fin dove ha letto: l'ora dell'ultimo messaggio visto.
   lettoIl    DateTime?
   silenziata Boolean   @default(false)
+  /// Di un'attività a cui non partecipa, con la chat aperta: vuole le notifiche.
+  segue      Boolean   @default(false)
   entratoIl  DateTime  @default(now())
 
   @@id([chatId, userId])

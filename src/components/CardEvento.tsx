@@ -103,7 +103,7 @@ export type EventoLista = {
   /** La mia macchinata, se ne ho una. */
   viaggio?: ViaggioInCard | null;
   /** La sua chat (lib/chat, conChat): senza id se chi guarda non c'è ancora dentro. */
-  chat?: { id: string | null; nonLetti: number } | null;
+  chat?: { id: string; nonLetti: number } | null;
 };
 
 /**
@@ -524,7 +524,7 @@ export function CardEvento({
               ))
             )}
             {/* la chat sempre per ultima a destra: lo stesso posto su ogni card */}
-            {e.chat && <SimboloChat eventoId={e.id} chat={e.chat} />}
+            {e.chat && <SimboloChat chat={e.chat} />}
           </span>
         </div>
       )}

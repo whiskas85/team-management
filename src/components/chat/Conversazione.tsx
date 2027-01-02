@@ -70,8 +70,6 @@ export function Conversazione({
   const [inVista, setInVista] = useState(!veloce);
   const fine = useRef<HTMLDivElement>(null);
 
-  const io = chat?.membri.find((m) => m.io);
-
   const apri = useCallback(
     async (fino?: string) => {
       try {
@@ -82,8 +80,7 @@ export function Conversazione({
         setErrore(null);
         if (primo.current) {
           primo.current = false;
-          const mio = d.chat.membri.find((m) => m.io)?.lettoIl ?? null;
-          setSoglia(mio);
+          setSoglia(d.chat.letto);
         }
       } catch (e) {
         setErrore(messaggioErrore(e));
@@ -125,7 +122,11 @@ export function Conversazione({
     else if (e.tipo === 'letto')
       setChat(
         (c) =>
-          c && { ...c, membri: c.membri.map((m) => (m.id === e.userId ? { ...m, lettoIl: e.fino } : m)) },
+          c && {
+            ...c,
+            letto: c.membri.some((m) => m.io && m.id === e.userId) ? e.fino : c.letto,
+            membri: c.membri.map((m) => (m.id === e.userId ? { ...m, lettoIl: e.fino } : m)),
+          },
       );
     else
       setScrivono((s) => ({ ...s, [e.userId]: { nome: e.nome, cosa: e.cosa, fino: Date.now() + 5000 } }));
@@ -203,7 +204,7 @@ export function Conversazione({
   }, [dico, inVista]);
 
   // letto: quello che si vede in fondo, a schermo acceso
-  const mioLetto = io?.lettoIl ?? null;
+  const mioLetto = chat?.letto ?? null;
   const visti = veloce ? messaggi.slice(-VELOCI) : messaggi;
   // nella card, quelli da leggere che stanno più su di quanto si vede
   const nascosti = messaggi
@@ -217,7 +218,11 @@ export function Conversazione({
       dico({ letto: ultimo.creatoIl });
       setChat(
         (c) =>
-          c && { ...c, membri: c.membri.map((m) => (m.io ? { ...m, lettoIl: ultimo.creatoIl } : m)) },
+          c && {
+            ...c,
+            letto: ultimo.creatoIl,
+            membri: c.membri.map((m) => (m.io ? { ...m, lettoIl: ultimo.creatoIl } : m)),
+          },
       );
     };
     segna();
@@ -389,9 +394,24 @@ export function Conversazione({
             <p className="titolo-sezione">Chat</p>
             <p className="truncate text-sm text-muted">{sotto()}</p>
           </div>
-          <Link href={`/chat/${id}`} className="btn-ghost btn-sm shrink-0">
-            Apri la chat
-          </Link>
+          <div className="flex shrink-0 items-center gap-2">
+            {/* di passaggio le notifiche non arrivano: si accendono da qui */}
+            {chat && !chat.partecipo && !chat.chiusa && (
+              <button
+                type="button"
+                onClick={() => void silenzia()}
+                aria-pressed={!chat.silenziata}
+                aria-label="Notifiche di questa chat"
+                title={chat.silenziata ? 'Attiva le notifiche' : 'Spegni le notifiche'}
+                className={`btn-ghost btn-sm h-9 w-9 !p-0 ${chat.silenziata ? 'text-muted' : 'text-nvg'}`}
+              >
+                <Icona nome={chat.silenziata ? 'silenzio' : 'avvisi'} size={18} />
+              </button>
+            )}
+            <Link href={`/chat/${id}`} className="btn-ghost btn-sm">
+              Apri la chat
+            </Link>
+          </div>
         </div>
       )}
       {!veloce && (

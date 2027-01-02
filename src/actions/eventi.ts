@@ -35,6 +35,7 @@ import {
 import { annoCredibile, annoSbagliato, giorniDi } from '@/lib/giorni';
 import { getCurrentUser, requireUser } from '@/lib/auth';
 import { avvisaCreditoArrivato } from '@/lib/avviso-credito';
+import { chatApertaDi, diciSeAperta } from '@/lib/chat';
 import { puoGestireCassa, quoteTutteSaldate } from '@/lib/casse';
 import {
   chiudiQuoteAnnullata,
@@ -293,6 +294,8 @@ export async function salvaEvento(_prev: StatoForm, fd: FormData): Promise<Stato
     // le polizze automatiche su questa attività: vuoto resta vuoto, cioè
     // «come dice l'impostazione generale»
     assicuraAuto: { si: true, no: false }[str(fd, 'assicuraAuto')] ?? null,
+    // la chat: vuoto, come dice la tipologia. Un modulo che non la mostra non la tocca
+    ...(fd.has('chatAperta') ? { chatAperta: { si: true, no: false }[str(fd, 'chatAperta')] ?? null } : {}),
     // a quale altra attività è legata: mai a sé stessa, che sarebbe un anello
     collegatoAId: strOpt(fd, 'collegatoAId') === id ? null : strOpt(fd, 'collegatoAId'),
     note: strOpt(fd, 'note'),
@@ -326,10 +329,14 @@ export async function salvaEvento(_prev: StatoForm, fd: FormData): Promise<Stato
       }
       scelti.fieldId = null;
     }
+    const eraAperta = await chatApertaDi(id);
     await prisma.event.update({
       where: { id },
       data: scelti as typeof valori,
     });
+    // vale anche cambiando solo la tipologia
+    const aperta = await chatApertaDi(id);
+    if (aperta !== eraAperta) await diciSeAperta(id, aperta);
     if (gestita) await proponiModifica(origine!.origineCollegamentoId!, origine!.origineIdRemoto!, scelti);
 
     if (quote) await salvaQuoteCasse(id, quote);

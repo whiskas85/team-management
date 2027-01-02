@@ -41,6 +41,7 @@ type Tipologia = {
   certMedico: boolean;
   certAgonistico: boolean;
   ripiegoPolizza: boolean;
+  chatAperta: boolean;
   ordine: number;
   attivo: boolean;
 };
@@ -223,6 +224,7 @@ export default async function TipologiePage() {
                   {t.certAgonistico && <Badge tono="danger">Cert. agonistico</Badge>}
                   {!t.certMedico && <Badge tono="neutro">Senza certificato</Badge>}
                   {t.certMedico && t.ripiegoPolizza && <Badge tono="info">Ripiego</Badge>}
+                  {t.chatAperta && <Badge tono="info">Chat aperta</Badge>}
                 </span>
                 <div className="piede">
                   <Azioni tipologia={t} />
@@ -249,11 +251,13 @@ export default async function TipologiePage() {
                     {t.certAgonistico && <Badge tono="danger">Cert. agonistico</Badge>}
                     {!t.certMedico && <Badge tono="neutro">Senza certificato</Badge>}
                     {t.certMedico && t.ripiegoPolizza && <Badge tono="info">Ripiego</Badge>}
+                    {t.chatAperta && <Badge tono="info">Chat aperta</Badge>}
                     {!t.riserve &&
                       !t.soloInterno &&
                       !t.certAgonistico &&
                       t.certMedico &&
-                      !t.ripiegoPolizza && <span className="text-xs text-muted">—</span>}
+                      !t.ripiegoPolizza &&
+                      !t.chatAperta && <span className="text-xs text-muted">—</span>}
                   </span>
                 </td>
                 <td className="text-muted num">{t._count.events}</td>
@@ -399,6 +403,23 @@ function CampiTipologia({ tipologia }: { tipologia?: Tipologia }) {
           <span className="block text-[11px] text-muted">
             Con questo attivo l’attività non può essere rilasciata a tutti: sparisce il pulsante e
             resta solo il rilascio interno.
+          </span>
+        </span>
+      </label>
+
+      <label className="flex min-w-0 items-start gap-2 text-sm sm:col-span-2">
+        <input
+          type="checkbox"
+          name="chatAperta"
+          defaultChecked={tipologia?.chatAperta ?? false}
+          className="mt-0.5 h-4 w-4 shrink-0 accent-[color:var(--nvg)]"
+        />
+        <span className="min-w-0">
+          Chat aperta
+          <span className="block text-[11px] text-muted">
+            La legge e ci scrive chi vede l’attività; le notifiche arrivano solo a chi partecipa. Va
+            bene per gli allenamenti. Spento è riservata, come serve alle gare: chi non partecipa non
+            la vede. Si può cambiare sulla singola attività, e dove si è già scritto resta com’era.
           </span>
         </span>
       </label>

@@ -54,7 +54,7 @@ export function MenuChat({
             )}
             <button type="button" className={voce} onClick={fai(onSilenzia)}>
               <Icona nome={chat.silenziata ? 'avvisi' : 'silenzio'} size={18} />
-              {chat.silenziata ? 'Riattiva le notifiche' : 'Silenzia le notifiche'}
+              {!chat.silenziata ? 'Silenzia le notifiche' : chat.partecipo ? 'Riattiva le notifiche' : 'Attiva le notifiche'}
             </button>
             {chat.tipo === 'GRUPPO' && (
               <button

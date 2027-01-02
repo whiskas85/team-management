@@ -5,7 +5,6 @@ import { getCurrentUser, requireUser, type SessionUser } from '@/lib/auth';
 import {
   amministra,
   chatConRegole,
-  chatDellAttivita,
   chatMia,
   chatta,
   creaGruppi,
@@ -19,7 +18,6 @@ import {
   togliFileChat,
   type ChatConRegole,
 } from '@/lib/chat';
-import { rispondiEvento } from '@/actions/eventi';
 import { dillo } from '@/lib/chat-vivo';
 import { vedeAttivitaSquadra } from '@/lib/domain';
 import { str, type StatoForm } from '@/lib/form';
@@ -44,22 +42,6 @@ const PERSONA = {
 async function io(): Promise<SessionUser | null> {
   const me = await getCurrentUser();
   return me && chatta(me) ? me : null;
-}
-
-/**
- * Dal simbolo della chat di un'attività, per chi non c'è ancora dentro: risponde
- * e ci arriva. Le regole della risposta sono quelle della scheda.
- */
-export async function entraRispondendo(eventoId: string, stato: 'PRESENTE' | 'FORSE'): Promise<EsitoChat> {
-  const me = await io();
-  if (!me || (stato !== 'PRESENTE' && stato !== 'FORSE')) return { errore: 'Non si può.' };
-  const fd = new FormData();
-  fd.set('eventId', String(eventoId));
-  fd.set('status', stato);
-  const esito = await rispondiEvento({}, fd);
-  if (esito.errore) return { errore: esito.errore };
-  const chat = await chatDellAttivita(String(eventoId), me);
-  return chat ? { id: chat.id } : { errore: 'Risposta registrata, ma la chat per ora non si apre.' };
 }
 
 /** Chi, fra questi, può mettere in una chat chi chiede: i nuovi solo se li può vedere. */

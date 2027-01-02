@@ -52,11 +52,19 @@ export async function salvaTipologia(_prev: StatoForm, fd: FormData): Promise<St
     certMedico: bool(fd, 'certMedico'),
     certAgonistico: bool(fd, 'certAgonistico'),
     ripiegoPolizza: bool(fd, 'ripiegoPolizza'),
+    chatAperta: bool(fd, 'chatAperta'),
     attivo: bool(fd, 'attivo'),
   };
 
   if (id) {
     const prima = await prisma.tipoAttivita.findUnique({ where: { id } });
+    // dove si è già scritto la chat resta com'era: chi ha scritto sapeva chi leggeva
+    if (prima && prima.chatAperta !== valori.chatAperta) {
+      await prisma.event.updateMany({
+        where: { tipoId: id, chatAperta: null, chat: { messaggi: { some: {} } } },
+        data: { chatAperta: prima.chatAperta },
+      });
+    }
     await prisma.tipoAttivita.update({ where: { id }, data: valori });
     // la polizza di ripiego entra o esce dalle quote delle attività in
     // programma di questa tipologia

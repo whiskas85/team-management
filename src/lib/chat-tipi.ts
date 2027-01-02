@@ -49,6 +49,12 @@ export type Intesta = {
   /** Si può aggiungere gente (mai nelle private). */
   aggiungo: boolean;
   silenziata: boolean;
+  /** Ci sono dentro. No: l'attività la vedo, la sua chat è aperta e la leggo di passaggio. */
+  partecipo: boolean;
+  /** Di un'attività: la legge chi la vede, non solo chi partecipa. */
+  aperta: boolean;
+  /** Fin dove ho letto. */
+  letto: string | null;
   /** Perché qui non si scrive più, o nulla se si può. */
   chiusa: string | null;
   fissato: { id: string; testo: string; chi: string | null } | null;
