@@ -207,10 +207,12 @@ export function Avatar({
 
   if (fotoDi) {
     return (
+      // max-w-none: di base un'immagine non supera il contenitore, e in uno
+      // stretto (il chip chiuso sul telefono) diventerebbe un ovale
       <img
         src={`/api/foto/${fotoDi}?mini=1`}
         alt=""
-        className={`${dim} shrink-0 rounded-full border border-nvg/30 object-cover`}
+        className={`${dim} max-w-none shrink-0 rounded-full border border-nvg/30 object-cover`}
       />
     );
   }

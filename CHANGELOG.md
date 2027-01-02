@@ -5,6 +5,13 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.146.1 — 2 gennaio 2027
+
+### Corretto
+
+- **Sul telefono la tua foto in alto a destra torna rotonda**: da quando il nick
+  è nascosto veniva schiacciata di lato. Con le sole iniziali non succedeva.
+
 ## 3.146.0 — 2 gennaio 2027
 
 ### Aggiunto
