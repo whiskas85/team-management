@@ -112,6 +112,7 @@ export default async function MieiCertificatiPage() {
             etichetta="Aggiungi certificato"
             icona="carica"
             titolo="Nuovo certificato"
+            apriCon="certificato"
           >
             {modulo}
           </BottoneModale>

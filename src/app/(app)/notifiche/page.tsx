@@ -1,10 +1,13 @@
 import type { Notifica } from '@prisma/client';
+import { AzioniNotifica } from '@/components/AzioniNotifica';
 import { RigaNotifica } from '@/components/RigaNotifica';
 import { ScegliVista } from '@/components/ScegliVista';
 import { Intestazione, Vuoto } from '@/components/ui';
+import { requireUser } from '@/lib/auth';
 import { fmtTime } from '@/lib/format';
 import { vociMenu } from '@/lib/menu';
-import { aspetto, notifichePassate, notifichePresenti } from '@/lib/notifiche';
+import { azioniNotifiche } from '@/lib/notifiche-azioni';
+import { icona, notifichePassate, notifichePresenti } from '@/lib/notifiche';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,15 +19,16 @@ const conAnno = new Intl.DateTimeFormat('it-IT', {
 });
 const mese = new Intl.DateTimeFormat('it-IT', { month: 'long', year: 'numeric' });
 
-/** «oggi, 9:12», «ieri, 18:40», «28 dic, 9:00». */
+/** «oggi, 9:12», «ieri, 18:40», «28 dic, 9:00»; di una scadenza, che non ha un'ora, solo il giorno. */
 function quando(d: Date) {
   const giorno = new Date(d).setHours(0, 0, 0, 0);
   const oggi = new Date().setHours(0, 0, 0, 0);
   const passati = Math.round((oggi - giorno) / 86_400_000);
-  if (passati === 0) return `oggi, ${fmtTime(d)}`;
-  if (passati === 1) return `ieri, ${fmtTime(d)}`;
+  const ora = d.getHours() || d.getMinutes() ? `, ${fmtTime(d)}` : '';
+  if (passati === 0) return `oggi${ora}`;
+  if (passati === 1) return `ieri${ora}`;
   const stessoAnno = d.getFullYear() === new Date().getFullYear() || passati < 180;
-  return stessoAnno ? `${giornoCorto.format(d)}, ${fmtTime(d)}` : conAnno.format(d);
+  return stessoAnno ? `${giornoCorto.format(d)}${ora}` : conAnno.format(d);
 }
 
 /**
@@ -40,30 +44,35 @@ export default async function NotifichePage({
   searchParams: Promise<{ vista?: string }>;
 }) {
   const passate = (await searchParams).vista === 'passate';
+  const me = await requireUser();
   const [voci, presenti] = await Promise.all([vociMenu(), notifichePresenti()]);
+  const azioni = passate ? new Map() : await azioniNotifiche(me.id, presenti);
 
   const riga = (n: Notifica) => {
-    const a = aspetto(n.cosa, voci);
+    const fare = azioni.get(n.id);
     return (
       <RigaNotifica
         key={n.id}
         id={n.id}
         url={n.url}
-        icona={a.icona}
+        icona={icona(n.cosa, voci)}
         titolo={n.titolo}
         testo={n.chiusaIl ? `${n.esito ?? 'Chiusa'} · ${quando(n.chiusaIl)}` : n.testo}
         quando={quando(n.arrivataIl)}
-        azione={!n.chiusaIl && n.daFare ? a.azione : undefined}
+        daFare={n.daFare}
+        azioni={fare?.length ? <AzioniNotifica id={n.id} azioni={fare} /> : undefined}
         passata={!!n.chiusaIl}
       />
     );
   };
   const gruppo = (titolo: string, sotto: string, righe: Notifica[]) =>
     righe.length > 0 && (
-      <section key={titolo} className="card">
+      <section key={titolo} className="card overflow-hidden">
         <p className="titolo-sezione">{titolo}</p>
         {sotto && <p className="mt-0.5 text-xs text-muted">{sotto}</p>}
-        <ul className="mt-2 divide-y divide-line border-t border-line">{righe.map(riga)}</ul>
+        <ul className="-mx-[var(--pad)] -mb-[var(--pad)] mt-3 divide-y divide-line border-t border-line">
+          {righe.map(riga)}
+        </ul>
       </section>
     );
 

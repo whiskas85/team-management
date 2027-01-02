@@ -74,3 +74,8 @@ Indicazioni fisse di chi gestisce il gestionale: valgono per ogni modifica.
   Togli (cestino) e matita in alto a destra, sulla riga del titolo; l'azione
   principale («Manda ora», «Accetta») in basso a destra. Non vanno a capo
   insieme al testo, così non cambiano posto da una riga all'altra.
+- **Nelle notifiche l'azione è una scritta verde sotto al testo**, a sinistra,
+  come su Android: mai un pulsante. C'è solo se fa qualcosa in più del tocco
+  sulla riga (apre già il modulo, o risponde da sola): `lib/notifiche-azioni.ts`.
+- **Una riga che si evidenzia al passaggio lo fa per intero**, da bordo a bordo
+  della card e con il suo margine dentro: niente contenuto a filo del grigio.

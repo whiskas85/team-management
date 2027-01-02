@@ -1,12 +1,13 @@
 'use client';
 
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { Icona, type NomeIcona } from './Icona';
 import { segnaLette } from './SegnaNotifiche';
 
 /**
- * Una notifica: tutta la riga porta dove serve. Quelle da fare hanno anche il
- * pulsante, che dice cosa c'è da fare; le altre, aperte, sono lette.
+ * Una notifica: tutta la riga, da bordo a bordo della card, porta dove si
+ * guarda. Sotto, se ce ne sono, le cose che si fanno senza passare di lì.
  */
 export function RigaNotifica({
   id,
@@ -15,7 +16,8 @@ export function RigaNotifica({
   titolo,
   testo,
   quando,
-  azione,
+  daFare = false,
+  azioni,
   passata = false,
 }: {
   id: string;
@@ -24,18 +26,13 @@ export function RigaNotifica({
   titolo: string;
   testo: string;
   quando: string;
-  azione?: string;
+  daFare?: boolean;
+  azioni?: ReactNode;
   passata?: boolean;
 }) {
   return (
-    <li>
-      <Link
-        href={url}
-        onClick={() => {
-          if (!passata && !azione) void segnaLette([id]);
-        }}
-        className="flex items-start gap-3 py-3 hover:bg-surface2/50"
-      >
+    <li className="relative px-[var(--pad)] py-3 transition-colors hover:bg-surface2/60">
+      <div className="flex items-start gap-3">
         <span
           className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
             passata ? 'bg-surface2 text-muted' : 'bg-nvg/10 text-nvg'
@@ -43,28 +40,28 @@ export function RigaNotifica({
         >
           <Icona nome={icona} size={18} />
         </span>
-        <span className="min-w-0 flex-1">
-          <span className="flex items-baseline justify-between gap-3">
-            <span
-              className={`min-w-0 break-words text-sm font-medium ${passata ? 'text-muted' : ''}`}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline justify-between gap-3">
+            {/* il link si stende su tutta la riga; le azioni gli stanno sopra */}
+            <Link
+              href={url}
+              onClick={() => {
+                if (!passata && !daFare) void segnaLette([id]);
+              }}
+              className={`min-w-0 break-words text-sm font-medium after:absolute after:inset-0 ${
+                passata ? 'text-muted' : ''
+              }`}
             >
               {titolo}
-            </span>
+            </Link>
             <span className="num shrink-0 text-[11px] text-muted">{quando}</span>
-          </span>
-          <span className="mt-0.5 block break-words text-xs text-muted">{testo}</span>
-          {azione && (
-            <span className="mt-2 flex justify-end">
-              <span className="btn-primary btn-sm">{azione}</span>
-            </span>
+          </div>
+          <p className="mt-0.5 break-words text-xs text-muted">{testo}</p>
+          {azioni && (
+            <div className="relative z-10 -mb-1.5 -ml-2 mt-1 flex w-fit flex-wrap gap-x-2">{azioni}</div>
           )}
-        </span>
-        {!azione && (
-          <span aria-hidden className="self-center text-lg leading-none text-muted">
-            ›
-          </span>
-        )}
-      </Link>
+        </div>
+      </div>
     </li>
   );
 }

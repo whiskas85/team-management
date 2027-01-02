@@ -470,18 +470,18 @@ export async function notifichePassate() {
   });
 }
 
-const ASPETTO: [prefisso: string, icona: NomeIcona, azione?: string][] = [
-  ['iscrizione-', 'tessera', 'Continua'],
+const ICONE: [prefisso: string, icona: NomeIcona][] = [
+  ['iscrizione-', 'tessera'],
   ['quota-ceduta-', 'pagamenti'],
-  ['quota-', 'pagamenti', 'Paga'],
+  ['quota-', 'pagamenti'],
   ['riga-', 'pagamenti'],
   ['pagamento-', 'pagamenti'],
   ['versamento-', 'pagamenti'],
   ['credito-', 'pagamenti'],
-  ['certificato-', 'certificato', 'Carica'],
-  ['sondaggio-', 'avvisi', 'Rispondi'],
-  ['viaggio-', 'naviga', 'Rispondi'],
-  ['invito-', 'calendario', 'Rispondi'],
+  ['certificato-', 'certificato'],
+  ['sondaggio-', 'avvisi'],
+  ['viaggio-', 'naviga'],
+  ['invito-', 'calendario'],
   ['evento-', 'calendario'],
   ['noleggio-', 'calendario'],
   ['bacheca-', 'bacheca'],
@@ -492,12 +492,9 @@ const ASPETTO: [prefisso: string, icona: NomeIcona, azione?: string][] = [
   ['posta-', 'email'],
 ];
 
-/** L'icona e il nome del pulsante di una notifica, da quello di cui parla. */
-export function aspetto(cosa: string, voci: VoceMenu[]): { icona: NomeIcona; azione: string } {
-  if (cosa.startsWith('voce-')) {
-    const voce = voci.find((v) => v.href === cosa.slice(5));
-    return { icona: voce?.icona ?? 'avvisi', azione: 'Apri' };
-  }
-  const a = ASPETTO.find(([p]) => cosa.startsWith(p));
-  return { icona: a?.[1] ?? 'avvisi', azione: a?.[2] ?? 'Apri' };
+/** L'icona di una notifica, da quello di cui parla. */
+export function icona(cosa: string, voci: VoceMenu[]): NomeIcona {
+  if (cosa.startsWith('voce-'))
+    return voci.find((v) => v.href === cosa.slice(5))?.icona ?? 'avvisi';
+  return ICONE.find(([p]) => cosa.startsWith(p))?.[1] ?? 'avvisi';
 }

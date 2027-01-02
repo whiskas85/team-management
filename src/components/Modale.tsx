@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icona, type NomeIcona } from './Icona';
 import { Foglio } from './Foglio';
 
@@ -41,6 +41,7 @@ export function BottoneModale({
   compatto = false,
   soloIcona = false,
   faccia,
+  apriCon,
 }: {
   etichetta: string;
   icona?: NomeIcona;
@@ -68,8 +69,25 @@ export function BottoneModale({
    * delle risposte nella card di un'attività. L'etichetta resta per la voce.
    */
   faccia?: ReactNode;
+  /**
+   * Si apre da sola arrivando con `?apri=` uguale a questo: «Carica
+   * certificato» da una notifica porta dritto al modulo.
+   */
+  apriCon?: string;
 }) {
   const [aperto, setAperto] = useState(false);
+  const pulsante = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!apriCon) return;
+    const qui = new URL(window.location.href);
+    // lo stesso pulsante può esserci due volte, nella card e nella tabella:
+    // vale quello che si vede
+    if (qui.searchParams.get('apri') !== apriCon || !pulsante.current?.offsetParent) return;
+    // una volta sola: ricaricando non si riapre
+    qui.searchParams.delete('apri');
+    window.history.replaceState(null, '', qui);
+    setAperto(true);
+  }, [apriCon]);
   // «Modifica» non si scrive mai: è la matita, da sola (regola del progetto).
   // Il nome resta per chi passa sopra col mouse e per chi legge con la voce
   const matita = !faccia && /^Modifica\b/.test(etichetta);
@@ -78,6 +96,7 @@ export function BottoneModale({
   return (
     <>
       <button
+        ref={pulsante}
         type="button"
         onClick={() => setAperto(true)}
         className={className}

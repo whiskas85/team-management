@@ -111,6 +111,7 @@ export const AIUTO: VoceAiuto[] = [
     passi: [
       { titolo: 'Dove sono', testo: 'La campanella [[avvisi]]: sul telefono nella barra in basso, sul computer in alto accanto al tuo nome. Il numero dice quante ti aspettano.' },
       { titolo: 'Da fare', testo: 'Una quota da pagare, la reiscrizione, un sondaggio, un passaggio a cui rispondere. Toccala e ti porta lì. **Resta finché non l’hai fatta davvero**: aprirla non basta.' },
+      { titolo: 'Le scritte verdi', testo: 'Sotto alcune notifiche c’è quello che puoi fare subito: **Carica certificato** e **Paga** aprono già il modulo; **Accetta**, **Rifiuta** e le risposte a un sondaggio valgono appena le tocchi.' },
       { titolo: 'Da leggere', testo: 'Le attività nuove, i messaggi in bacheca, gli avvisi: passano nello storico quando li apri.' },
       { titolo: 'Passate', testo: 'In [[v|Passate]] c’è lo storico, mese per mese: quando è arrivata e com’è finita (pagata, letta, hai risposto). Resta per un anno.' },
       { titolo: 'Anche senza notifiche sul telefono', testo: 'Gli avvisi arrivano qui anche se sul tuo dispositivo le notifiche sono spente.' },

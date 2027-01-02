@@ -5,6 +5,17 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.144.0 — 2 gennaio 2027
+
+### Cambiato
+
+- **Notifiche: le azioni sono scritte verdi sotto al testo**, come su Android, e
+  ci sono solo quando fanno qualcosa in più del tocco. «Carica certificato» e
+  «Paga» aprono già il modulo giusto; ai passaggi in macchina e ai sondaggi sì/no
+  si risponde da lì. Dove portavano nello stesso posto della riga, non ci sono più.
+- La riga si evidenzia tutta, da bordo a bordo della card, con il suo margine.
+- Le scadenze mostrano il giorno, senza «00:00».
+
 ## 3.143.0 — 1 gennaio 2027
 
 ### Cambiato

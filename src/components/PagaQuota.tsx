@@ -306,6 +306,7 @@ export function Dichiara({
       icona="incassa"
       titolo={`${giaSegnalato ? 'Correggi la segnalazione' : 'Paga'} · ${pagamento.descrizione}`}
       className={giaSegnalato ? 'btn-ghost btn-sm' : 'btn-primary btn-sm'}
+      apriCon={`quota-${pagamento.id}`}
     >
       {/* allineata a sinistra di suo: sul computer il pulsante sta in una
           cella di tabella allineata a destra, e la finestra se la portava
