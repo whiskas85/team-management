@@ -50,6 +50,14 @@ accanto a ZERO DARK.
 - **Test2 si apre come test**: dritto alla pagina di accesso, senza la password
   del server prima.
 
+## 3.144.1 — 2 gennaio 2027
+
+### Cambiato
+
+- **Attività: il pulsante per condividere sta in alto a destra nella scheda**,
+  accanto al quando. La fascia in fondo con la frase non c'è più: resta, con i
+  soli pulsanti di stato, a chi può concludere, annullare o riaprire.
+
 ## 3.144.0 — 2 gennaio 2027
 
 ### Cambiato
