@@ -11,7 +11,9 @@ import {
   dilloAllaChat,
   membriDi,
   messaggioDiSistema,
-  personaChat,
+  nomePerTutti as nomeDi,
+  perChatNuovi,
+  sceglibili,
   scriveInPrivato,
   togliFileChat,
   type ChatConRegole,
@@ -42,19 +44,15 @@ async function io(): Promise<SessionUser | null> {
   return me && chatta(me) ? me : null;
 }
 
-/** Chi si può mettere in una chat: gli account vivi, e solo quelli. */
-const persone = (ids: unknown) =>
+/** Chi, fra questi, può mettere in una chat chi chiede: i nuovi solo se li può vedere. */
+const persone = (me: SessionUser, ids: unknown) =>
   prisma.user.findMany({
     where: {
       id: { in: Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string') : [] },
-      stato: { notIn: ['REGISTRATO', 'RIFIUTATO', 'DISABILITATO'] },
+      ...sceglibili(me),
     },
     select: PERSONA,
   });
-
-// nei messaggi di sistema il nome lo legge chiunque sia dentro, anche un nuovo
-const nomeDi = (p: Parameters<typeof personaChat>[0]) =>
-  personaChat(p, { id: '', stato: 'NUOVO', permessi: [] }).nome;
 
 /** La chat che si può gestire: una in cui comando, o quelle di squadra anche da fuori. */
 async function gestibile(id: string, me: SessionUser): Promise<ChatConRegole | null> {
@@ -69,17 +67,17 @@ async function gestibile(id: string, me: SessionUser): Promise<ChatConRegole | n
 export async function apriPrivata(userId: string): Promise<EsitoChat> {
   const me = await io();
   if (!me) return { errore: 'Accesso scaduto: rientra.' };
-  const [altro] = await persone([userId]);
-  if (!altro || altro.id === me.id) return { errore: 'Persona non trovata.' };
-  const [a, b] = [me.id, altro.id].sort();
+  const [a, b] = [me.id, String(userId)].sort();
   const chiave = `coppia-${a}-${b}`;
   const gia = await prisma.chat.findUnique({
     where: { chiave },
     select: { id: true, creataDaId: true, _count: { select: { messaggi: true } } },
   });
-  // una che va avanti la riapre chiunque; cominciarne una no
-  if (gia && (gia._count.messaggi > 0 || gia.creataDaId === me.id)) return { id: gia.id };
+  // una che va avanti la riapre chi c'è dentro; cominciarne una no
+  if (gia && gia._count.messaggi > 0) return { id: gia.id };
   if (!scriveInPrivato(me)) return { errore: 'Puoi rispondere a chi ti scrive, non cominciare tu.' };
+  const [altro] = await persone(me, [userId]);
+  if (!altro || altro.id === me.id) return { errore: 'Persona non trovata.' };
   const c = await prisma.chat.upsert({
     where: { chiave },
     create: {
@@ -100,7 +98,7 @@ export async function creaGruppo(nome: string, ids: string[]): Promise<EsitoChat
   if (!creaGruppi(me)) return { errore: 'I gruppi li crea chi è in squadra.' };
   const pulito = String(nome ?? '').trim().slice(0, 60);
   if (!pulito) return { errore: 'Dai un nome al gruppo.' };
-  const chi = (await persone(ids)).filter((p) => p.id !== me.id);
+  const chi = (await persone(me, ids)).filter((p) => p.id !== me.id);
   if (chi.length === 0) return { errore: 'Scegli almeno una persona.' };
   const c = await prisma.chat.create({
     data: {
@@ -139,8 +137,17 @@ export async function aggiungiPersone(id: string, ids: string[]): Promise<EsitoC
   const c = me && (await gestibile(id, me));
   if (!me || !c || c.tipo === 'PRIVATA') return NON_SI_PUO;
   const dentro = new Set(await membriDi(c));
-  const nuove = (await persone(ids)).filter((p) => !dentro.has(p.id));
-  if (nuove.length === 0) return { errore: 'Scegli almeno una persona.' };
+  const scelte = (await persone(me, ids)).filter((p) => !dentro.has(p.id));
+  if (scelte.length === 0) return { errore: 'Scegli almeno una persona.' };
+  const nuove =
+    c.tipo === 'NUOVI'
+      ? await prisma.user.findMany({
+          where: { AND: [{ id: { in: scelte.map((p) => p.id) } }, perChatNuovi] },
+          select: PERSONA,
+        })
+      : scelte;
+  if (nuove.length < scelte.length)
+    return { errore: 'Nella chat dei nuovi entra solo chi ha il permesso di vederli.' };
   await prisma.$transaction(
     nuove.map((p) =>
       prisma.membroChat.upsert({

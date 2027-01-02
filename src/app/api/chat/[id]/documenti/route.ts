@@ -6,7 +6,14 @@ import type { DocumentoChat } from '@/lib/chat-tipi';
 
 export const dynamic = 'force-dynamic';
 
-const CHI = { id: true, nome: true, cognome: true, callsign: true, fotoPath: true } as const;
+const CHI = {
+  id: true,
+  nome: true,
+  cognome: true,
+  callsign: true,
+  fotoPath: true,
+  stato: true,
+} as const;
 
 /**
  * I documenti della chat. In quella di un'attività sono gli allegati

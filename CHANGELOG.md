@@ -15,12 +15,21 @@ accanto a ZERO DARK.
 - **Ogni attività ha la sua chat**, senza crearla: dentro c'è chi risponde «ci
   sono» o «forse», chi la organizza e i referenti. Chi passa a «non vengo» esce da
   solo. Un mese dopo l'attività la chat si archivia: si legge, non si scrive più.
+- **«Chat» sulla card di ogni attività**, con quanti messaggi ci sono da leggere, e
+  **la chat veloce dentro la sua scheda**: gli ultimi messaggi e la casella per
+  rispondere da lì. Le vede solo chi è in quella chat.
 - **I documenti della chat di un'attività sono quelli dell'attività**: ci si
   trovano gli allegati che c'erano già, e un documento mandato lì finisce fra gli
   allegati. Le squadre ospiti non lo vedono finché chi organizza non lo decide.
 - **La chat della rosa** della stagione e **la chat dei nuovi**, in cui il
   direttivo si aggiunge a mano. Chi entra in squadra passa da solo dall'una
   all'altra.
+- **I nuovi li vede solo chi ha il permesso di vederli**: gli altri non li trovano
+  scegliendo con chi scrivere o chi aggiungere, e nella loro chat non entrano. Un
+  nuovo in un gruppo lo mette chi lo amministra e può vedere i nuovi.
+  Dove ci si incontra lo stesso, come nella chat di un'attività, ne leggono il
+  nome con l'iniziale del cognome.
+- Operatori e nuovi stanno in due gruppi, scegliendo le persone e in «Chi c'è».
 - Risposte, reazioni, foto, documenti, vocali, GIF, sondaggi, messaggi in cima,
   spunte di lettura, «sta scrivendo» e chi è online. I messaggi si cambiano e si
   eliminano.

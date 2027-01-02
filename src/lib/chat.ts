@@ -2,8 +2,8 @@ import type { Prisma, StatoOperatore, TipoChat, TipoMessaggioChat } from '@prism
 import { revalidatePath } from 'next/cache';
 import { prisma } from './db';
 import { puo } from './permessi';
-import { RUOLI_PER_PERMESSI, conPermessi } from './ruoli';
-import { inSquadra, isNuovo, STATI_SQUADRA, vedeAttivitaSquadra } from './domain';
+import { chiPuo, RUOLI_PER_PERMESSI, conPermessi } from './ruoli';
+import { inSquadra, isContatto, isNuovo, STATI_SQUADRA, vedeAttivitaSquadra } from './domain';
 import { comeChiamare, fmtDate } from './format';
 import { stagioneAttiva } from './stagioni';
 import { loRiguarda, eAperto, puoFareSondaggi } from './sondaggi';
@@ -12,6 +12,7 @@ import { avvisaChat } from './push';
 import { linkVedi } from './vedi';
 import { eliminaAllegato, type RegoleFile } from './storage';
 import type { Intesta, MessaggioVisto, PersonaChat, RigaChat } from './chat-tipi';
+import type { EventoLista } from '@/components/CardEvento';
 
 /**
  * Le chat: chi c'è dentro, cosa si vede, chi comanda.
@@ -27,6 +28,12 @@ import type { Intesta, MessaggioVisto, PersonaChat, RigaChat } from './chat-tipi
  * chi modera è la copia di un messaggio segnalato. Per questo «Vedi come» qui
  * non funziona: guardare con gli occhi di un altro vorrebbe dire leggergli la
  * posta (`chiChatta`).
+ *
+ * **I nuovi li vede chi ha il permesso di vederli** (`nuovi.vedi`), come nel
+ * resto del gestionale: gli altri non li trovano fra le persone da scegliere e
+ * nella chat dei nuovi non entrano, nemmeno se qualcuno ce li mette. Dove ci si
+ * incontra lo stesso — la chat di un'attività, un gruppo — ne leggono il nome
+ * ridotto («Marco R.»), come nell'elenco dei presenti.
  */
 
 export type Io = { id: string; stato: StatoOperatore; permessi: readonly string[] };
@@ -44,14 +51,28 @@ export const chatta = (me: { stato: StatoOperatore; vistoDa?: unknown }) =>
 export const scriveInPrivato = (me: Io) => vedeAttivitaSquadra(me.stato) && puo(me, 'chat.privata');
 export const creaGruppi = (me: Io) => vedeAttivitaSquadra(me.stato) && puo(me, 'chat.gruppi');
 
+/** Le persone che si possono scegliere per una chat: la squadra, e i nuovi per chi li vede. */
+export const sceglibili = (me: Io): Prisma.UserWhereInput => ({
+  stato: { in: puo(me, 'nuovi.vedi') ? [...STATI_SQUADRA, ...NUOVI] : STATI_SQUADRA },
+});
+
+/** Chi si può aggiungere alla chat dei nuovi: in squadra, e con il permesso di vederli. */
+export const perChatNuovi: Prisma.UserWhereInput = {
+  AND: [{ stato: { in: STATI_SQUADRA } }, chiPuo('nuovi.vedi')],
+};
+
 // ------------------------------------------------------------ chi c'è dentro
 
-export function filtroChat(me: { id: string; stato: StatoOperatore }): Prisma.ChatWhereInput {
+export function filtroChat(me: Io): Prisma.ChatWhereInput {
   if (SENZA_CHAT.includes(me.stato)) return { id: { in: [] } };
   const miei = { some: { userId: me.id } };
   return {
     OR: [
-      { membri: { some: { userId: me.id, aMano: true } } },
+      {
+        membri: { some: { userId: me.id, aMano: true } },
+        // messo a mano fra i nuovi, ma senza più il permesso di vederli: è fuori
+        ...(puo(me, 'nuovi.vedi') ? {} : { tipo: { not: 'NUOVI' as const } }),
+      },
       {
         tipo: 'EVENTO',
         evento: {
@@ -110,10 +131,7 @@ const conRegole = {
 export type ChatConRegole = Prisma.ChatGetPayload<{ include: typeof conRegole }>;
 
 /** La chat, se chi chiede c'è dentro. Altrimenti nulla: non si dice che esiste. */
-export async function chatMia(
-  id: string,
-  me: { id: string; stato: StatoOperatore },
-): Promise<ChatConRegole | null> {
+export async function chatMia(id: string, me: Io): Promise<ChatConRegole | null> {
   return prisma.chat.findFirst({ where: { AND: [{ id }, filtroChat(me)] }, include: conRegole });
 }
 
@@ -124,7 +142,9 @@ export const chatConRegole = (id: string): Promise<ChatConRegole | null> =>
 /** La regola di `filtroChat`, vista dall'altra parte: chi c'è in questa chat. */
 function filtroMembri(c: ChatConRegole): Prisma.UserWhereInput {
   const aMano = c.membri.filter((m) => m.aMano).map((m) => m.userId);
-  const regole: Prisma.UserWhereInput[] = [{ id: { in: aMano } }];
+  const regole: Prisma.UserWhereInput[] = [
+    c.tipo === 'NUOVI' ? { AND: [{ id: { in: aMano } }, chiPuo('nuovi.vedi')] } : { id: { in: aMano } },
+  ];
   if (c.tipo === 'EVENTO' && c.evento && c.evento.status !== 'CREATA' && c.evento.status !== 'INVITATA') {
     const inMano = [c.evento.organizzatoreId, ...c.evento.referenti.map((r) => r.userId)];
     regole.push(
@@ -168,7 +188,8 @@ export async function membriDi(c: ChatConRegole): Promise<string[]> {
 /**
  * Chi comanda in una chat: aggiunge, toglie, fissa, cancella i messaggi altrui.
  * In un'attività chi la tiene in mano; nei gruppi chi li amministra; in rosa e
- * nuovi chi ha il permesso. In una privata nessuno.
+ * nuovi chi ha il permesso, e per i nuovi serve anche poterli vedere. In una
+ * privata nessuno.
  */
 export function amministra(c: ChatConRegole, me: Io): boolean {
   if (!vedeAttivitaSquadra(me.stato)) return false;
@@ -183,6 +204,8 @@ export function amministra(c: ChatConRegole, me: Io): boolean {
         c.evento?.organizzatoreId === me.id ||
         !!c.evento?.referenti.some((r) => r.userId === me.id)
       );
+    case 'NUOVI':
+      return puo(me, 'chat.squadra') && puo(me, 'nuovi.vedi');
     default:
       return puo(me, 'chat.squadra');
   }
@@ -269,13 +292,22 @@ type Nominabile = {
   cognome: string;
   callsign: string | null;
   fotoPath: string | null;
+  stato: StatoOperatore;
 };
 
-/** Chi non è in squadra non riceve i cognomi interi, come nel resto del gestionale. */
+/**
+ * Come si legge una persona, per chi guarda. I cognomi interi sono fra
+ * compagni di squadra; quello di un nuovo solo per chi può vedere i nuovi.
+ */
 export function personaChat(u: Nominabile, me: Io): PersonaChat {
-  const n = comeChiamare(u, { incarico: false, diSquadra: vedeAttivitaSquadra(me.stato) });
+  const intero = isContatto(u.stato) ? puo(me, 'nuovi.vedi') : vedeAttivitaSquadra(me.stato);
+  const n = comeChiamare(u, { incarico: false, diSquadra: intero });
   return { id: u.id, nome: n.nome, iniziali: n.iniziali, foto: !!u.fotoPath };
 }
+
+/** Il nome scritto una volta per tutti quelli che sono dentro, nuovi compresi: il ridotto. */
+export const nomePerTutti = (u: Nominabile) =>
+  personaChat(u, { id: '', stato: 'NUOVO', permessi: [] }).nome;
 
 const SPARITO: PersonaChat = { id: '', nome: 'Account eliminato', iniziali: '–', foto: false };
 
@@ -348,6 +380,28 @@ async function nonLetti(me: Io, ids: string[]): Promise<Map<string, number>> {
       AND (s."lettoIl" IS NULL OR m."creatoIl" > s."lettoIl")
     GROUP BY m."chatId"`;
   return new Map(righe.map((r) => [r.chatId, Number(r.n)]));
+}
+
+/**
+ * Le attività di un elenco con la loro chat accanto, per il pulsante sulla
+ * card. Ce l'ha solo quella in cui chi guarda è dentro.
+ */
+export async function conChat(
+  lista: EventoLista[],
+  me: Io & { vistoDa?: unknown },
+): Promise<EventoLista[]> {
+  if (lista.length === 0 || !chatta(me)) return lista;
+  await assicuraChat(me);
+  const chat = await prisma.chat.findMany({
+    where: { AND: [{ eventoId: { in: lista.map((e) => e.id) } }, filtroChat(me)] },
+    select: { id: true, eventoId: true },
+  });
+  const conti = await nonLetti(
+    me,
+    chat.map((c) => c.id),
+  );
+  const di = new Map(chat.map((c) => [c.eventoId, { id: c.id, nonLetti: conti.get(c.id) ?? 0 }]));
+  return lista.map((e) => ({ ...e, chat: di.get(e.id) ?? null }));
 }
 
 /** Le private ancora vuote le vede solo chi le ha aperte: all'altro non è arrivato niente. */
@@ -447,6 +501,7 @@ export async function intestaChat(c: ChatConRegole, me: Io): Promise<Intesta> {
       const riga = c.membri.find((m) => m.userId === p.id);
       return {
         ...personaChat(p, me),
+        nuovo: isNuovo(p.stato),
         admin: amministra(c, conPermessi(p)),
         aMano: !!riga?.aMano,
         collegato: collegato(p.id),

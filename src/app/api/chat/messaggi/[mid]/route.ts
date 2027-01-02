@@ -106,7 +106,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ mid: string }>
     case 'vota': {
       if (!m.sondaggio) return errore('Questo sondaggio non c’è più.');
       const scelte = Array.isArray(d.scelte) ? d.scelte.filter((x): x is string => typeof x === 'string') : [];
-      const esito = await registraVoto({ id: me.id, stato: me.stato }, m.sondaggio.id, scelte, true);
+      const esito = await registraVoto(me, m.sondaggio.id, scelte, true);
       if (!esito.ok) return errore(esito.errore);
       break;
     }

@@ -9,7 +9,8 @@ export const dynamic = 'force-dynamic';
 
 /**
  * Chi c'è nelle chat della rosa e dei nuovi, per chi le tiene in ordine: può
- * non esserci dentro, e allora vede i nomi ma non i messaggi.
+ * non esserci dentro, e allora vede i nomi ma non i messaggi. Quella dei nuovi
+ * solo se può vedere i nuovi.
  */
 export async function GET() {
   const me = await chiChatta();
@@ -22,7 +23,12 @@ export async function GET() {
   if (squadra) {
     await assicuraChat(me);
     const righe = await prisma.chat.findMany({
-      where: { OR: [{ tipo: 'NUOVI' }, { tipo: 'ROSA', stagione: { corrente: true } }] },
+      where: {
+        OR: [
+          ...(puo(me, 'nuovi.vedi') ? [{ tipo: 'NUOVI' as const }] : []),
+          { tipo: 'ROSA', stagione: { corrente: true } },
+        ],
+      },
       select: { id: true },
       orderBy: { tipo: 'desc' },
     });

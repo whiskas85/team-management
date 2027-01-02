@@ -113,7 +113,7 @@ export function quantoManca(scadeIl: Date | null, adesso = new Date()): string |
 export type EsitoVoto = { ok: true } | { ok: false; errore: string };
 
 export async function registraVoto(
-  persona: { id: string; stato: StatoOperatore },
+  persona: { id: string; stato: StatoOperatore; permessi: readonly string[] },
   sondaggioId: string,
   scelte: string[],
   /**

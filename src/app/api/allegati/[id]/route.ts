@@ -87,7 +87,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
       !admin &&
       !partecipo &&
       !aperta &&
-      (await prisma.chat.count({ where: { AND: [{ eventoId: e.id }, filtroChat(me)] } })) > 0;
+      (await prisma.chat.count({ where: { AND: [{ eventoId: e.id }, filtroChat(conPermessi(me))] } })) > 0;
     if (!admin && !partecipo && !aperta && !inChat) return new NextResponse('Non trovato', { status: 404 });
   }
 

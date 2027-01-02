@@ -101,6 +101,8 @@ export type EventoLista = {
   oraRitrovo?: Date | null;
   /** La mia macchinata, se ne ho una. */
   viaggio?: ViaggioInCard | null;
+  /** La sua chat, se chi guarda c'è dentro (lib/chat, conChat). */
+  chat?: { id: string; nonLetti: number } | null;
 };
 
 /**
@@ -496,12 +498,12 @@ export function CardEvento({
         <div className="mx-4 mb-4 flex flex-wrap items-center gap-3 border-t border-line pt-3">
           {/* dopo l'appello, chi c'è davvero al posto delle risposte */}
           <ChiHaRisposto e={e} appello={appello} />
-          {terminata || segnato ? (
-            // finita, o fatto l'appello: niente più pulsanti, la mia presenza
-            // la dice un badge. Dopo l'appello vale quello che ha segnato,
-            // prima la risposta
-            <span className="ml-auto">
-              {e.mioPresente === true ? (
+          <span className="ml-auto flex flex-wrap items-center justify-end gap-2">
+            {terminata || segnato ? (
+              // finita, o fatto l'appello: niente più pulsanti, la mia presenza
+              // la dice un badge. Dopo l'appello vale quello che ha segnato,
+              // prima la risposta
+              e.mioPresente === true ? (
                 <Badge tono="ok">{terminata ? 'C’eri' : 'Ci sei'}</Badge>
               ) : e.mioPresente === false ? (
                 <Badge tono="danger">{terminata ? 'Non c’eri' : 'Non ci sei'}</Badge>
@@ -509,21 +511,32 @@ export function CardEvento({
                 <Badge tono={tonoRsvp[e.mioStato] ?? 'neutro'}>{umanizza(e.mioStato)}</Badge>
               ) : (
                 <Badge tono="neutro">Non hai risposto</Badge>
-              )}
-            </span>
-          ) : (
-            !e.adesioniAperte && (
-              <span className="ml-auto">
-                {e.iscrizioneMancante ? (
-                  <Badge tono="warn">Iscrizione {e.iscrizioneMancante} da completare</Badge>
-                ) : e.mioStato ? (
-                  <Badge tono={tonoRsvp[e.mioStato] ?? 'neutro'}>{umanizza(e.mioStato)}</Badge>
-                ) : (
-                  <Badge tono="neutro">Da rispondere</Badge>
+              )
+            ) : (
+              !e.adesioniAperte &&
+              (e.iscrizioneMancante ? (
+                <Badge tono="warn">Iscrizione {e.iscrizioneMancante} da completare</Badge>
+              ) : e.mioStato ? (
+                <Badge tono={tonoRsvp[e.mioStato] ?? 'neutro'}>{umanizza(e.mioStato)}</Badge>
+              ) : (
+                <Badge tono="neutro">Da rispondere</Badge>
+              ))
+            )}
+            {/* la chat sempre per ultima a destra: lo stesso posto su ogni card */}
+            {e.chat && (
+              <Link href={`/chat/${e.chat.id}`} className="btn-ghost btn-sm">
+                <Icona nome="commento" size={15} /> Chat
+                {e.chat.nonLetti > 0 && (
+                  <span
+                    className="num min-w-5 rounded-full bg-nvg px-1.5 text-center text-xs font-semibold leading-5 text-bg"
+                    aria-label={`${e.chat.nonLetti} da leggere`}
+                  >
+                    {e.chat.nonLetti > 99 ? '99+' : e.chat.nonLetti}
+                  </span>
                 )}
-              </span>
-            )
-          )}
+              </Link>
+            )}
+          </span>
         </div>
       )}
 

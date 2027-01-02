@@ -17,7 +17,7 @@ import { Icona } from '../Icona';
 import { BottoneModale, useModale } from '../Modale';
 import { PiedeFinestra } from '../PiedeFinestra';
 import { mostraToast } from '../Toast';
-import { ElencoPersone, Faccia, quando } from './pezzi';
+import { ElencoPersone, Faccia, InGruppi, quando } from './pezzi';
 import { chiedi, messaggioErrore } from './vivo';
 
 /** Chi c'è, i documenti, le notifiche: quello che si apre toccando il nome della chat. */
@@ -225,49 +225,52 @@ export function Membri({
         )}
       </div>
       {nota && <p className="mt-1 text-xs text-muted">{nota}</p>}
-      <ul className="-mx-5 mt-2">
-        {membri.map((m) => (
-          <li key={m.id} className="flex items-center gap-3 px-5 py-2 hover:bg-surface2">
-            <span className="relative">
-              <Faccia p={m} size="md" />
-              {m.collegato && (
-                <span
-                  title="Online"
-                  className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-surface bg-nvg"
-                />
+      <div className="mt-2">
+        <InGruppi
+          persone={membri}
+          riga={(m) => (
+            <li key={m.id} className="flex items-center gap-3 px-5 py-2 hover:bg-surface2">
+              <span className="relative">
+                <Faccia p={m} size="md" />
+                {m.collegato && (
+                  <span
+                    title="Online"
+                    className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-surface bg-nvg"
+                  />
+                )}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm">{m.io ? `${m.nome} (tu)` : m.nome}</span>
+                {m.admin && gruppo && <span className="block text-xs text-muted">Amministra</span>}
+                {!gruppo && m.aMano && <span className="block text-xs text-muted">Aggiunto a mano</span>}
+              </span>
+              {comando && gruppo && !m.io && (
+                <button
+                  type="button"
+                  className={`p-1.5 ${m.admin ? 'text-nvg' : 'text-muted hover:text-ink'}`}
+                  aria-pressed={m.admin}
+                  aria-label={m.admin ? `${m.nome} non amministra più` : `${m.nome} amministra il gruppo`}
+                  title={m.admin ? 'Non amministra più' : 'Fallo amministrare'}
+                  onClick={() => void fai(cambiaAdmin(id, m.id, !m.admin))}
+                >
+                  <Icona nome="scudo" size={17} />
+                </button>
               )}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm">{m.io ? `${m.nome} (tu)` : m.nome}</span>
-              {m.admin && gruppo && <span className="block text-xs text-muted">Amministra</span>}
-              {!gruppo && m.aMano && <span className="block text-xs text-muted">Aggiunto a mano</span>}
-            </span>
-            {comando && gruppo && !m.io && (
-              <button
-                type="button"
-                className={`p-1.5 ${m.admin ? 'text-nvg' : 'text-muted hover:text-ink'}`}
-                aria-pressed={m.admin}
-                aria-label={m.admin ? `${m.nome} non amministra più` : `${m.nome} amministra il gruppo`}
-                title={m.admin ? 'Non amministra più' : 'Fallo amministrare'}
-                onClick={() => void fai(cambiaAdmin(id, m.id, !m.admin))}
-              >
-                <Icona nome="scudo" size={17} />
-              </button>
-            )}
-            {comando && m.aMano && !(gruppo && m.io) && (
-              <button
-                type="button"
-                className="p-1.5 text-muted hover:text-danger"
-                aria-label={`Togli ${m.nome}`}
-                title="Togli"
-                onClick={() => window.confirm(`Tolgo ${m.nome} dalla chat?`) && void fai(togliPersona(id, m.id))}
-              >
-                <Icona nome="elimina" size={17} />
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
+              {comando && m.aMano && !(gruppo && m.io) && (
+                <button
+                  type="button"
+                  className="p-1.5 text-muted hover:text-danger"
+                  aria-label={`Togli ${m.nome}`}
+                  title="Togli"
+                  onClick={() => window.confirm(`Tolgo ${m.nome} dalla chat?`) && void fai(togliPersona(id, m.id))}
+                >
+                  <Icona nome="elimina" size={17} />
+                </button>
+              )}
+            </li>
+          )}
+        />
+      </div>
     </section>
   );
 }
@@ -283,6 +286,7 @@ function Aggiungi({ id, dentro, onFatto }: { id: string; dentro: string[]; onFat
         <ElencoPersone
           scelte={scelte}
           tranne={dentro}
+          chat={id}
           onTocca={(p) =>
             setScelte((s) => (s.includes(p.id) ? s.filter((x) => x !== p.id) : [...s, p.id]))
           }

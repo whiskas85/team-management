@@ -150,7 +150,8 @@ export function Chat({
   return (
     <div className="card -mx-4 overflow-hidden rounded-none border-x-0 !p-0 md:mx-0 md:grid md:h-[calc(100dvh-11.5rem)] md:min-h-[26rem] md:grid-cols-[20rem_1fr] md:rounded-lg md:border-x">
       <div className="flex min-h-0 flex-col md:border-r md:border-line">
-        <div className="flex items-center gap-2 border-b border-line p-3">
+        {/* alta come la testata della chat accanto (Conversazione): la riga sotto è una sola */}
+        <div className="flex shrink-0 items-center gap-2 border-b border-line p-3 md:h-16 md:py-0">
           <input
             className="input min-w-0 flex-1"
             type="search"

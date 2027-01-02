@@ -71,6 +71,7 @@ import { SchedeCondivise, SoloInScheda, TranneInScheda } from '@/components/Sche
 import { NESSUNA_QUOTA } from '@/lib/quote';
 import { genereAllegato } from '@/lib/allegati';
 import { chatDellAttivita, chatta } from '@/lib/chat';
+import { ChatVeloce } from '@/components/chat/ChatVeloce';
 import { linkEsternoAllegato } from '@/lib/allegati-link';
 import { ReferentiEvento } from '@/components/ReferentiEvento';
 import { ContaRisposte } from '@/components/ContaRisposte';
@@ -2203,6 +2204,11 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
               </div>
             )}
           </div>
+
+          {/* ------------------------------------------------------- chat */}
+          {/* Gli ultimi messaggi e la casella per rispondere, senza uscire
+              dall'attività. Solo a chi è in quella chat. */}
+          {chatQui && <ChatVeloce key={chatQui} id={chatQui} />}
 
           {/* ------------------------------------------------ in macchina */}
           {/* Chi porta la macchina e chi sale con chi: subito dopo il dove,

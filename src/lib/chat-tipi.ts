@@ -26,6 +26,8 @@ export type RigaChat = {
 };
 
 export type MembroVisto = PersonaChat & {
+  /** Non è ancora in squadra: nell'elenco sta nel suo gruppo. */
+  nuovo: boolean;
   admin: boolean;
   /** Messo a mano: si può togliere. Gli altri ci sono per la regola. */
   aMano: boolean;

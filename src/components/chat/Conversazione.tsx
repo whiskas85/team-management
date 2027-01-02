@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { EMOJI_CHAT, type Intesta, type MessaggioVisto, type PaginaMessaggi } from '@/lib/chat-tipi';
 import { Icona } from '../Icona';
@@ -15,15 +17,25 @@ import { chiedi, messaggioErrore, useVivo } from './vivo';
 /** Come risponde il server a chi non è (più) in una chat: lib/chat-rotte. */
 const FUORI = 'Questa chat non c’è, o non ne fai più parte.';
 
+/** Quanti messaggi si vedono nella chat veloce. */
+const VELOCI = 5;
+
 const male = (e: unknown) => mostraToast(messaggioErrore(e), 'errore');
 
-/** Una chat aperta: in cima chi c'è, in mezzo i messaggi, in fondo si scrive. */
+/**
+ * Una chat aperta: in cima chi c'è, in mezzo i messaggi, in fondo si scrive.
+ *
+ * `veloce` è la card nella scheda di un'attività: solo gli ultimi messaggi,
+ * tutti in vista, e la pagina intera scorre come sempre.
+ */
 export function Conversazione({
   id,
+  veloce = false,
   onIndietro,
   onCambiata,
 }: {
   id: string;
+  veloce?: boolean;
   onIndietro: () => void;
   /** È cambiato qualcosa che l'elenco fa vedere. */
   onCambiata: () => void;
@@ -46,6 +58,10 @@ export function Conversazione({
   const caricando = useRef(false);
   const fondo = useRef(true);
   const primo = useRef(true);
+  const router = useRouter();
+  /** La card può stare più in basso di dove si sta leggendo: allora non conta come letta. */
+  const [inVista, setInVista] = useState(!veloce);
+  const fine = useRef<HTMLDivElement>(null);
 
   const io = chat?.membri.find((m) => m.io);
 
@@ -146,6 +162,13 @@ export function Conversazione({
   }, [scrivono]);
 
   // ---------------------------------------------------------- ce l'ho davanti
+  const pronta = !!chat;
+  useEffect(() => {
+    if (!veloce || !fine.current) return;
+    const o = new IntersectionObserver(([x]) => setInVista(x.isIntersecting));
+    o.observe(fine.current);
+    return () => o.disconnect();
+  }, [veloce, pronta]);
   const dico = useCallback(
     (corpo: Record<string, unknown>) =>
       void fetch(`/api/chat/${id}/stato`, {
@@ -157,22 +180,32 @@ export function Conversazione({
     [id],
   );
   useEffect(() => {
+    if (!inVista) return;
     const segna = () => dico({ davanti: document.visibilityState === 'visible' });
     segna();
+    // passando dalla card alla chat intera, il «non più» della prima può arrivare dopo
+    const subito = setTimeout(segna, 1500);
     const t = setInterval(() => document.visibilityState === 'visible' && segna(), 25_000);
     document.addEventListener('visibilitychange', segna);
     return () => {
+      clearTimeout(subito);
       clearInterval(t);
       document.removeEventListener('visibilitychange', segna);
       dico({ davanti: false });
     };
-  }, [dico]);
+  }, [dico, inVista]);
 
   // letto: quello che si vede in fondo, a schermo acceso
   const mioLetto = io?.lettoIl ?? null;
+  const visti = veloce ? messaggi.slice(-VELOCI) : messaggi;
+  // nella card, quelli da leggere che stanno più su di quanto si vede
+  const nascosti = messaggi
+    .slice(0, messaggi.length - visti.length)
+    .filter((m) => !m.mio && m.tipo !== 'SISTEMA' && (!mioLetto || m.creatoIl > mioLetto)).length;
   useEffect(() => {
     const segna = () => {
-      if (!ultimo || !inFondo || document.visibilityState !== 'visible') return;
+      if (!ultimo || !inFondo || !inVista || nascosti > 0) return;
+      if (document.visibilityState !== 'visible') return;
       if (mioLetto && mioLetto >= ultimo.creatoIl) return;
       dico({ letto: ultimo.creatoIl });
       setChat(
@@ -183,7 +216,7 @@ export function Conversazione({
     segna();
     document.addEventListener('visibilitychange', segna);
     return () => document.removeEventListener('visibilitychange', segna);
-  }, [ultimo, inFondo, mioLetto, dico]);
+  }, [ultimo, inFondo, inVista, nascosti, mioLetto, dico]);
 
   // ------------------------------------------------------------- scorrimento
   // L'area è rovesciata (column-reverse): il fondo è lo zero, e aggiungendo i
@@ -223,7 +256,10 @@ export function Conversazione({
 
   const salta = useCallback(
     async (mid: string) => {
-      if (!document.getElementById(`m-${mid}`)) await apri(mid);
+      if (!document.getElementById(`m-${mid}`)) {
+        if (veloce) return router.push(`/chat/${id}`);
+        await apri(mid);
+      }
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
           document.getElementById(`m-${mid}`)?.scrollIntoView({ block: 'center' });
@@ -232,7 +268,7 @@ export function Conversazione({
         }),
       );
     },
-    [apri],
+    [apri, id, router, veloce],
   );
 
   // --------------------------------------------------------------------- fare
@@ -292,9 +328,20 @@ export function Conversazione({
     const online = chat.membri.filter((m) => m.collegato).length;
     return `${chat.membri.length === 1 ? '1 persona' : `${chat.membri.length} persone`}${
       online > 1 ? ` · ${online} online` : ''
-    }${chat.sotto ? ` · ${chat.sotto}` : ''}`;
+    }${chat.sotto && !veloce ? ` · ${chat.sotto}` : ''}`;
   };
 
+  if (veloce) {
+    // uscendo dalla chat la card se ne va; archiviata e mai usata non serve
+    if (errore === FUORI || (chat?.chiusa && messaggi.length === 0)) return null;
+    if (!chat)
+      return (
+        <div className="card">
+          <p className="titolo-sezione">Chat</p>
+          <p className="py-10 text-center text-sm text-muted">{errore ?? 'Un momento…'}</p>
+        </div>
+      );
+  }
   if (errore && !chat)
     return (
       <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
@@ -306,63 +353,80 @@ export function Conversazione({
     );
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className={veloce ? 'card !p-0' : 'flex h-full min-h-0 flex-col'}>
       {/* ---------------------------------------------------------- testata */}
-      <div className="flex items-center gap-1 border-b border-line bg-surface px-2 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] md:px-3 md:pt-2">
-        <button
-          type="button"
-          onClick={onIndietro}
-          className="rounded-md p-2 text-muted hover:text-ink md:hidden"
-          aria-label="Torna alle chat"
-        >
-          <span className="block rotate-180">
-            <Icona nome="freccia" size={20} />
-          </span>
-        </button>
-        {chat ? (
-          <BottoneModale
-            etichetta={`Informazioni su ${chat.nome}`}
-            titolo={chat.nome}
-            className="flex min-w-0 flex-1 items-center gap-3 rounded-md px-1 py-0.5 text-left"
-            faccia={
-              <>
-                <FacciaChat tipo={chat.tipo} persona={chat.persona} />
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-1.5">
-                    <span className="truncate font-semibold">{chat.nome}</span>
-                    {chat.silenziata && (
-                      <span className="text-muted">
-                        <Icona nome="silenzio" size={14} />
-                      </span>
-                    )}
-                  </span>
-                  <span className="block truncate text-xs text-muted">{sotto()}</span>
-                </span>
-              </>
-            }
+      {veloce && (
+        <div className="flex items-start justify-between gap-3 px-4 pb-2 pt-4">
+          <div className="min-w-0">
+            <p className="titolo-sezione">Chat</p>
+            <p className="truncate text-sm text-muted">{sotto()}</p>
+          </div>
+          <Link href={`/chat/${id}`} className="btn-ghost btn-sm shrink-0">
+            Apri la chat
+          </Link>
+        </div>
+      )}
+      {!veloce && (
+        <div className="flex items-center gap-1 border-b border-line bg-surface px-2 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] md:h-16 md:shrink-0 md:px-3 md:py-0">
+          <button
+            type="button"
+            onClick={onIndietro}
+            className="rounded-md p-2 text-muted hover:text-ink md:hidden"
+            aria-label="Torna alle chat"
           >
-            {(chiudi) => (
-              <InfoChat
-                chat={chat}
-                onCambiata={() => {
-                  intesta();
-                  onCambiata();
-                }}
-                onVia={() => {
-                  chiudi();
-                  onCambiata();
-                  onIndietro();
-                }}
-              />
-            )}
-          </BottoneModale>
-        ) : (
-          <div className="h-12" />
-        )}
-      </div>
+            <span className="block rotate-180">
+              <Icona nome="freccia" size={20} />
+            </span>
+          </button>
+          {chat ? (
+            <BottoneModale
+              etichetta={`Informazioni su ${chat.nome}`}
+              titolo={chat.nome}
+              className="flex min-w-0 flex-1 items-center gap-3 rounded-md px-1 py-0.5 text-left"
+              faccia={
+                <>
+                  <FacciaChat tipo={chat.tipo} persona={chat.persona} />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5">
+                      <span className="truncate font-semibold">{chat.nome}</span>
+                      {chat.silenziata && (
+                        <span className="text-muted">
+                          <Icona nome="silenzio" size={14} />
+                        </span>
+                      )}
+                    </span>
+                    <span className="block truncate text-xs text-muted">{sotto()}</span>
+                  </span>
+                </>
+              }
+            >
+              {(chiudi) => (
+                <InfoChat
+                  chat={chat}
+                  onCambiata={() => {
+                    intesta();
+                    onCambiata();
+                  }}
+                  onVia={() => {
+                    chiudi();
+                    onCambiata();
+                    onIndietro();
+                  }}
+                />
+              )}
+            </BottoneModale>
+          ) : (
+            <div className="h-12" />
+          )}
+        </div>
+      )}
 
       {chat?.fissato && (
-        <div className="flex items-center gap-2 border-b border-line bg-surface px-3 py-1.5 text-[13px]">
+        <div
+          className={`flex items-center gap-2 border-line bg-surface py-1.5 text-[13px] ${
+            veloce ? 'border-y px-4' : 'border-b px-3'
+          }`}
+        >
           <span className="text-nvg">
             <Icona nome="puntina" size={16} />
           </span>
@@ -378,10 +442,14 @@ export function Conversazione({
       )}
 
       {/* --------------------------------------------------------- messaggi */}
-      <div className="relative min-h-0 flex-1">
+      <div className={veloce ? '' : 'relative min-h-0 flex-1'}>
         <div
           ref={scorre}
-          className="flex h-full flex-col-reverse overflow-y-auto overflow-x-hidden overscroll-contain px-2 py-3 [overflow-anchor:none] md:px-4"
+          className={
+            veloce
+              ? 'overflow-x-clip px-3 pb-3 pt-1 md:px-4'
+              : 'flex h-full flex-col-reverse overflow-y-auto overflow-x-hidden overscroll-contain px-2 py-3 [overflow-anchor:none] md:px-4'
+          }
           onScroll={(e) => {
             const s = e.currentTarget;
             fondo.current = s.scrollTop > -60;
@@ -391,7 +459,20 @@ export function Conversazione({
           }}
         >
           <div className="space-y-1">
-            {altri && <p className="py-2 text-center text-xs text-muted">Carico i messaggi prima…</p>}
+            {altri && !veloce && (
+              <p className="py-2 text-center text-xs text-muted">Carico i messaggi prima…</p>
+            )}
+            {messaggi.length > visti.length && (
+              <p className="py-1 text-center text-xs">
+                <Link href={`/chat/${id}`} className="text-nvg hover:underline">
+                  {nascosti === 0
+                    ? 'I messaggi prima'
+                    : nascosti === 1
+                      ? 'Un altro messaggio da leggere'
+                      : `Altri ${nascosti} messaggi da leggere`}
+                </Link>
+              </p>
+            )}
             {chat && messaggi.length === 0 && (
               <p className="py-10 text-center text-sm text-muted">
                 {chat.tipo === 'EVENTO'
@@ -399,9 +480,9 @@ export function Conversazione({
                   : 'Ancora nessun messaggio.'}
               </p>
             )}
-            {messaggi.map((m, i) => {
-              const p = messaggi[i - 1];
-              const d = messaggi[i + 1];
+            {visti.map((m, i) => {
+              const p = visti[i - 1];
+              const d = visti[i + 1];
               const stesso = (a?: MessaggioVisto) =>
                 !!a &&
                 a.tipo !== 'SISTEMA' &&
@@ -413,7 +494,7 @@ export function Conversazione({
                 !m.mio &&
                 m.tipo !== 'SISTEMA' &&
                 m.creatoIl > soglia &&
-                !messaggi.slice(0, i).some((x) => x.creatoIl > soglia && !x.mio && x.tipo !== 'SISTEMA');
+                !visti.slice(0, i).some((x) => x.creatoIl > soglia && !x.mio && x.tipo !== 'SISTEMA');
               return (
                 <div key={m.id} className={stesso(p) ? '' : 'pt-1.5'}>
                   {nuovoGiorno && (
@@ -446,6 +527,7 @@ export function Conversazione({
                 </div>
               );
             })}
+            <div ref={fine} />
           </div>
         </div>
         {!inFondo && (
@@ -470,11 +552,16 @@ export function Conversazione({
       {/* ------------------------------------------------------------ fondo */}
       {chat &&
         (chat.chiusa ? (
-          <p className="border-t border-line bg-surface px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 text-center text-sm text-muted">
+          <p
+            className={`border-t border-line bg-surface px-4 pt-3 text-center text-sm text-muted ${
+              veloce ? 'rounded-b-lg pb-3' : 'pb-[max(0.75rem,env(safe-area-inset-bottom))]'
+            }`}
+          >
             {chat.chiusa}
           </p>
         ) : (
           <Scrivi
+            inCard={veloce}
             chat={chat}
             rispondo={rispondo}
             cambio={cambio}

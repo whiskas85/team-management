@@ -12,6 +12,8 @@ import { messaggioErrore } from './vivo';
 
 /** Quello che si stava scrivendo resta, cambiando chat e tornando. */
 const bozze = new Map<string, string>();
+/** Quante righe si vedono intere scrivendo, prima di scorrere. */
+const RIGHE = 5;
 const FORMATI_VOCE = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'];
 const DOCUMENTI = '.pdf,.md,.txt,.docx,.xlsx,.pptx';
 const FOTO = 'image/jpeg,image/png,image/webp,image/gif';
@@ -25,6 +27,7 @@ export function Scrivi({
   onManda,
   onCambia,
   onScrive,
+  inCard = false,
 }: {
   chat: Intesta;
   rispondo: MessaggioVisto | null;
@@ -34,6 +37,8 @@ export function Scrivi({
   onManda: (corpo: Record<string, unknown> | FormData) => Promise<void>;
   onCambia: (testo: string) => Promise<void>;
   onScrive: (cosa: 'scrive' | 'registra') => void;
+  /** In fondo a una card, non allo schermo. */
+  inCard?: boolean;
 }) {
   const [testo, setTesto] = useState(() => bozze.get(chat.id) ?? '');
   const [file, setFile] = useState<{ tipo: 'FOTO' | 'DOCUMENTO'; files: File[]; urls: string[] } | null>(null);
@@ -46,12 +51,19 @@ export function Scrivi({
   const registratore = useRef<{ r: MediaRecorder; manda: boolean; da: number } | null>(null);
   const primaDelCambio = useRef('');
 
-  // l'altezza segue quello che si scrive, fino a sei righe
+  // l'altezza segue quello che si scrive, fino a cinque righe; la barra di
+  // scorrimento c'è solo dalla sesta
   useEffect(() => {
     const a = area.current;
     if (!a) return;
     a.style.height = 'auto';
-    a.style.height = `${Math.min(a.scrollHeight, 148)}px`;
+    const st = getComputedStyle(a);
+    const margini = parseFloat(st.paddingTop) + parseFloat(st.paddingBottom);
+    const massimo = Math.ceil(parseFloat(st.lineHeight) * RIGHE + margini);
+    // scrollHeight non conta i bordi, l'altezza sì: senza, avanzerebbero due pixel da scorrere
+    const bordi = a.offsetHeight - a.clientHeight;
+    a.style.height = `${Math.min(a.scrollHeight, massimo) + bordi}px`;
+    a.style.overflowY = a.scrollHeight > massimo ? 'auto' : 'hidden';
   }, [testo]);
 
   useEffect(() => {
@@ -211,7 +223,11 @@ export function Scrivi({
   const voce = 'flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm hover:bg-surface2';
 
   return (
-    <div className="relative border-t border-line bg-surface px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2">
+    <div
+      className={`relative border-t border-line bg-surface px-2 pt-2 ${
+        inCard ? 'rounded-b-lg pb-2' : 'pb-[max(0.5rem,env(safe-area-inset-bottom))]'
+      }`}
+    >
       {errore && (
         <p role="alert" className="flex items-start gap-2 px-2 pb-2 text-sm text-danger">
           <span className="min-w-0 flex-1">{errore}</span>
