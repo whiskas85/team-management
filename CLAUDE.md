@@ -81,6 +81,7 @@ Indicazioni fisse di chi gestisce il gestionale: valgono per ogni modifica.
   della card e con il suo margine dentro: niente contenuto a filo del grigio.
 - **Finché il repository è pubblico, le modifiche pronte si rilasciano subito,
   produzione compresa:** provate e con la build a posto, vanno in produzione e
-  poi su test2, test e demo, senza risparmiare sulle build. Se torna privato, i
+  poi sulla demo, senza risparmiare sulle build. **test e test2 per ora non si
+  aggiornano** (gennaio 2027), finché chi gestisce non dice di riprendere. Se torna privato, i
   minuti di compilazione si contano: si raggruppano le modifiche e si chiede
   prima di rilasciare. Lo stato si controlla, non si dà per scontato.
