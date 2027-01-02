@@ -50,6 +50,7 @@ const DIM = {
   md: 'h-8 w-8 text-[11px]',
   base: 'h-11 w-11 text-sm',
   lg: 'h-14 w-14 text-base',
+  xl: 'h-24 w-24 text-3xl',
 } as const;
 
 /** L'avatar: la foto se c'è, altrimenti le iniziali. */
@@ -67,7 +68,7 @@ export function AvatarPersona({
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
-        src={`/api/foto/${p.id}?mini=1`}
+        src={`/api/foto/${p.id}${size === 'xl' ? '' : '?mini=1'}`}
         alt=""
         loading="lazy"
         onError={() => setSenza(true)}

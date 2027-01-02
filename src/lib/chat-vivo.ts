@@ -60,9 +60,10 @@ function dilloATutti(n: Novita) {
 export const collegato = (userId: string) => stato.ascolti.has(userId);
 
 /** «Ho questa chat davanti»: lo ripete la pagina finché è vero. */
-export function segnaDavanti(userId: string, chatId: string | null) {
-  if (chatId) stato.davanti.set(userId, { chatId, fino: Date.now() + 40_000 });
-  else stato.davanti.delete(userId);
+export function segnaDavanti(userId: string, chatId: string, davanti: boolean) {
+  if (davanti) stato.davanti.set(userId, { chatId, fino: Date.now() + 40_000 });
+  // «non più» vale per quella chat: intanto se ne può essere aperta un'altra
+  else if (stato.davanti.get(userId)?.chatId === chatId) stato.davanti.delete(userId);
 }
 
 export function haDavanti(userId: string, chatId: string) {

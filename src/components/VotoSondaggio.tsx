@@ -53,6 +53,8 @@ export function VotoSondaggio({
   totale,
   puoProporre = false,
   soloOsservo = false,
+  manda = vota,
+  inChat = false,
 }: {
   sondaggioId: string;
   opzioni: OpzioneVoto[];
@@ -69,6 +71,10 @@ export function VotoSondaggio({
    * domanda non è rivolta a lui.
    */
   soloOsservo?: boolean;
+  /** Come parte il voto: dalla chat passa dal messaggio. */
+  manda?: typeof vota;
+  /** Dentro un messaggio: senza le spiegazioni in fondo. */
+  inChat?: boolean;
 }) {
   const [scelte, setScelte] = useState<string[]>(miei);
   const [proposta, setProposta] = useState('');
@@ -94,7 +100,7 @@ export function VotoSondaggio({
     setScelte(nuove);
     setEsito({});
     avvia(async () => {
-      const r = await vota(sondaggioId, nuove);
+      const r = await manda(sondaggioId, nuove);
       if (r.errore) setScelte(prima);
       setEsito(r);
     });
@@ -116,7 +122,8 @@ export function VotoSondaggio({
             <span className="flex items-center gap-2.5">
               <input
                 type={sceltaMultipla ? 'checkbox' : 'radio'}
-                name="opzione"
+                // più sondaggi nella stessa chat: ognuno il suo gruppo
+                name={`opzione-${sondaggioId}`}
                 value={o.id}
                 checked={scelta}
                 onChange={() => spunta(o.id)}
@@ -159,7 +166,7 @@ export function VotoSondaggio({
     return (
       <div>
         {righe}
-        <p className="mt-3 flex items-center gap-1.5 text-xs text-muted">
+        <p className={`mt-3 items-center gap-1.5 text-xs text-muted ${inChat ? 'hidden' : 'flex'}`}>
           <Icona nome={aperto ? 'apri' : 'concludi'} size={14} />
           {aperto
             ? 'Non è rivolto a te: lo vedi perché l’hai aperto, ma non voti.'
@@ -207,11 +214,15 @@ export function VotoSondaggio({
           </button>
         </form>
       )}
-      <p className="mt-3 text-xs text-muted">
-        {sceltaMultipla ? 'Puoi spuntarne più di una. ' : 'Si sceglie una risposta sola. '}
-        Si salva appena tocchi, e finché il sondaggio è aperto puoi cambiare idea.
+      <p className={inChat ? 'mt-1 text-xs text-muted empty:hidden' : 'mt-3 text-xs text-muted'}>
+        {!inChat && (
+          <>
+            {sceltaMultipla ? 'Puoi spuntarne più di una. ' : 'Si sceglie una risposta sola. '}
+            Si salva appena tocchi, e finché il sondaggio è aperto puoi cambiare idea.
+          </>
+        )}
         {inCorso && <span className="ml-2">salvo…</span>}
-        {!inCorso && esito.ok && <span className="ml-2 text-nvg">{esito.ok}</span>}
+        {!inCorso && !inChat && esito.ok && <span className="ml-2 text-nvg">{esito.ok}</span>}
         {!inCorso && esito.errore && <span className="ml-2 text-danger">{esito.errore}</span>}
       </p>
     </div>

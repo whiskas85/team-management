@@ -12,6 +12,7 @@ import { festivitaVicine } from '@/lib/festivita';
 import { requireUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { giorniDi } from '@/lib/giorni';
+import { conChat } from '@/lib/chat';
 import { eventiPerLista, filtroVisibilita } from '@/lib/query';
 import { STATI_SQUADRA, etichettaEvento, tonoEvento } from '@/lib/domain';
 import { fmtDateLong, fmtDateTime, umanizza } from '@/lib/format';
@@ -153,7 +154,7 @@ export default async function CalendarioPage({
   // corso, o finite e da concludere. Stanno in cima, fra le correnti, finché
   // qualcuno non fa l'appello — e lo storico le lascia fuori, per non
   // mostrarle due volte.
-  const tutte =
+  const trovate =
     attuale === 'mese'
       ? []
       : await eventiPerLista({
@@ -189,6 +190,9 @@ export default async function CalendarioPage({
                     },
           ordine: attuale === 'passati' ? 'desc' : 'asc',
         });
+  // nello storico e negli inviti il pulsante della chat non c'è
+  const tutte =
+    attuale === 'passati' || attuale === 'inviti' ? trovate : await conChat(trovate, me);
 
   // Una giornata finita e non chiusa la ritrova chi la può chiudere, admin e
   // team leader; agli altri non chiede niente, e per loro è già storico. Quelle

@@ -30,6 +30,9 @@ const APERTO = 240;
  * momento prima, più grande. Un riquadro che sbuca staccato sotto il chip
  * sarebbe un secondo oggetto da riconoscere; così invece si vede da dove viene.
  *
+ * **Sul telefono, chiuso, è solo la faccia**: il nick compare aprendolo, e in
+ * barra lo spazio resta al nome della squadra.
+ *
  * Dentro compare il nome per esteso, che è quello che il chip non ha spazio di
  * dire. Il callsign no: sta già in cima, e ripeterlo due centimetri più sotto
  * è il tipo di doppione che fa sembrare l'interfaccia scritta da due persone
@@ -106,9 +109,9 @@ export function MenuUtente({
       <div
         ref={segnaposto}
         aria-hidden
-        className="invisible flex items-center gap-2 border border-transparent py-0.5 pl-2.5 pr-0.5"
+        className="invisible flex items-center gap-2 border border-transparent px-0.5 py-0.5 md:pl-2.5"
       >
-        <span className="num max-w-[130px] truncate text-[14px] font-semibold tracking-wide">
+        <span className="num hidden max-w-[130px] truncate md:block text-[14px] font-semibold tracking-wide">
           {nick}
         </span>
         <Avatar iniziali={utente.iniziali} fotoDi={utente.foto ? utente.id : null} size="barra" />
@@ -138,7 +141,13 @@ export function MenuUtente({
           {/* Il nick si legge intero, per lungo che sia: essendo allineato a
               destra cresce verso sinistra, dove lo spazio c'è. Prima era
               tagliato a centodieci pixel, e certi nomi finivano a metà. */}
-          <span className="num whitespace-nowrap text-right text-[14px] font-semibold tracking-wide text-nvg">
+          {/* sul telefono, chiuso, resta fuori dal bordo sinistro: lo scopre
+              il chip allargandosi */}
+          <span
+            className={`num whitespace-nowrap text-right text-[14px] font-semibold tracking-wide text-nvg transition-opacity duration-200 motion-reduce:transition-none ${
+              aperto ? '' : 'max-md:opacity-0'
+            }`}
+          >
             {nick}
           </span>
           <Avatar iniziali={utente.iniziali} fotoDi={utente.foto ? utente.id : null} size="barra" />

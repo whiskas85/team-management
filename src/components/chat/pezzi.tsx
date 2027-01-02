@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { TipoChat } from '@prisma/client';
 import type { PersonaChat } from '@/lib/chat-tipi';
 import { AvatarPersona } from '../Persona';
@@ -15,7 +15,7 @@ const SIMBOLO: Record<TipoChat, NomeIcona> = {
   NUOVI: 'nuovi',
 };
 
-export function Faccia({ p, size = 'base' }: { p: PersonaChat; size?: 'sm' | 'md' | 'base' | 'lg' }) {
+export function Faccia({ p, size = 'base' }: { p: PersonaChat; size?: 'sm' | 'md' | 'base' | 'lg' | 'xl' }) {
   return (
     <AvatarPersona
       size={size}
@@ -32,16 +32,16 @@ export function FacciaChat({
 }: {
   tipo: TipoChat;
   persona: PersonaChat | null;
-  size?: 'md' | 'base';
+  size?: 'md' | 'base' | 'xl';
 }) {
   if (persona) return <Faccia p={persona} size={size} />;
   return (
     <span
       className={`inline-flex shrink-0 items-center justify-center rounded-full border border-nvg/30 bg-nvg/10 text-nvg ${
-        size === 'md' ? 'h-8 w-8' : 'h-11 w-11'
+        size === 'xl' ? 'h-24 w-24' : size === 'md' ? 'h-8 w-8' : 'h-11 w-11'
       }`}
     >
-      <Icona nome={SIMBOLO[tipo]} size={size === 'md' ? 16 : 20} />
+      <Icona nome={SIMBOLO[tipo]} size={size === 'xl' ? 40 : size === 'md' ? 16 : 20} />
     </span>
   );
 }
@@ -68,7 +68,37 @@ export const quando = (iso: string) => {
 
 export const minuti = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-export type PersonaTrovata = PersonaChat & { cerca: string; nota: string | null };
+export type PersonaTrovata = PersonaChat & { cerca: string; nuovo: boolean };
+
+/** Gli operatori e i nuovi, ognuno sotto il suo titolo. Senza nuovi è un elenco solo. */
+export function InGruppi<T extends { nuovo: boolean }>({
+  persone,
+  riga,
+}: {
+  persone: T[];
+  riga: (p: T) => ReactNode;
+}) {
+  const nuovi = persone.filter((p) => p.nuovo);
+  if (nuovi.length === 0) return <ul className="-mx-5">{persone.map(riga)}</ul>;
+  const operatori = persone.filter((p) => !p.nuovo);
+  return (
+    <div className="space-y-4">
+      {[
+        { titolo: 'Operatori', chi: operatori },
+        { titolo: 'Nuovi', chi: nuovi },
+      ]
+        .filter((g) => g.chi.length > 0)
+        .map((g) => (
+          <section key={g.titolo} aria-label={g.titolo}>
+            <p className="titolo-sezione pb-1 pt-1">
+              {g.titolo} <span className="num">({g.chi.length})</span>
+            </p>
+            <ul className="-mx-5">{g.chi.map(riga)}</ul>
+          </section>
+        ))}
+    </div>
+  );
+}
 
 const piatto = (s: string) =>
   s
@@ -84,20 +114,23 @@ export function ElencoPersone({
   scelte,
   onTocca,
   tranne = [],
+  chat,
 }: {
   /** Con le spunte, per sceglierne più d'una; senza, un tocco e via. */
   scelte?: string[];
   onTocca: (p: PersonaTrovata) => void;
   tranne?: string[];
+  /** La chat a cui si aggiunge: in quella dei nuovi non entrano tutti. */
+  chat?: string;
 }) {
   const [persone, setPersone] = useState<PersonaTrovata[] | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
   const [cerca, setCerca] = useState('');
   useEffect(() => {
-    chiedi<{ persone: PersonaTrovata[] }>('/api/chat/persone')
+    chiedi<{ persone: PersonaTrovata[] }>(`/api/chat/persone${chat ? `?chat=${chat}` : ''}`)
       .then((d) => setPersone(d.persone))
       .catch((e) => setErrore(messaggioErrore(e)));
-  }, []);
+  }, [chat]);
   const trovate = useMemo(() => {
     const parole = piatto(cerca).split(/\s+/).filter(Boolean);
     return (persone ?? []).filter(
@@ -122,8 +155,9 @@ export function ElencoPersone({
       {persone && trovate.length === 0 && (
         <p className="py-3 text-sm text-muted">Nessuno con questo nome.</p>
       )}
-      <ul className="-mx-5">
-        {trovate.map((p) => {
+      <InGruppi
+        persone={trovate}
+        riga={(p) => {
           const scelta = scelte?.includes(p.id);
           return (
             <li key={p.id}>
@@ -134,10 +168,7 @@ export function ElencoPersone({
                 className="flex w-full items-center gap-3 px-5 py-2 text-left hover:bg-surface2"
               >
                 <Faccia p={p} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{p.nome}</span>
-                  {p.nota && <span className="block truncate text-xs text-muted">{p.nota}</span>}
-                </span>
+                <span className="min-w-0 flex-1 truncate text-sm font-medium">{p.nome}</span>
                 {scelte && (
                   <span
                     className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
@@ -150,8 +181,8 @@ export function ElencoPersone({
               </button>
             </li>
           );
-        })}
-      </ul>
+        }}
+      />
     </div>
   );
 }

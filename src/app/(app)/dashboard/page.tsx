@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { requireUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { stagioneAttiva } from '@/lib/stagioni';
+import { conChat } from '@/lib/chat';
 import { eventiPerLista } from '@/lib/query';
 import { GIORNI_PREAVVISO_SCADENZA, statoEffettivo, tonoCertificato, vedeAreaTesseramento, devePortareCertificato } from '@/lib/domain';
 import { fmtDate, fmtEuro, giorniA, umanizza } from '@/lib/format';
@@ -41,7 +42,7 @@ export default async function DashboardPage({
       // chiusa (conclusa) è storia: anche se era stamattina, da «oggi» sparisce
       dove: { inizio: { gte: inizioOggi }, status: { notIn: ['ANNULLATA', 'CONCLUSA'] } },
       limite: 6,
-    }),
+    }).then((lista) => conChat(lista, me)),
     tesserato
       ? prisma.medicalCertificate.findMany({
           where: { userId: me.id },

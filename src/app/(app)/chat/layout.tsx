@@ -27,7 +27,11 @@ export default async function ChatLayout({ children }: { children: React.ReactNo
   await assicuraChat(me);
   return (
     <>
-      <Intestazione titolo="Chat" />
+      {/* sul telefono niente testata: lo spazio è delle chat, e dove si è lo dice il menu */}
+      <h1 className="sr-only md:hidden">Chat</h1>
+      <div className="hidden md:block">
+        <Intestazione titolo="Chat" />
+      </div>
       <Chat
         iniziale={await elencoChat(me)}
         privata={scriveInPrivato(me)}

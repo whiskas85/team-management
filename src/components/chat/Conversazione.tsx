@@ -1,13 +1,20 @@
 'use client';
 
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { EMOJI_CHAT, type Intesta, type MessaggioVisto, type PaginaMessaggi } from '@/lib/chat-tipi';
+import { esciDalGruppo } from '@/actions/chat';
+import { EMOJI_CHAT, type Intesta, type MessaggioVisto, type PaginaMessaggi, type PersonaChat } from '@/lib/chat-tipi';
 import { Icona } from '../Icona';
-import { BottoneModale } from '../Modale';
 import { mostraToast } from '../Toast';
-import { Bolla } from './Bolla';
+import { Bolla, siInoltra } from './Bolla';
 import { Finestra } from './Finestra';
+import { condividi, siCondivide } from './fuori';
+import { Inoltra } from './Inoltra';
+import { SchedaPersona } from './SchedaPersona';
 import { InfoChat } from './InfoChat';
+import { MenuChat } from './MenuChat';
+import { Silenzia } from './Silenzia';
 import { Scrivi, breve } from './Scrivi';
 import { Faccia, FacciaChat, giorno, ora, quando } from './pezzi';
 import { chiedi, messaggioErrore, useVivo } from './vivo';
@@ -15,15 +22,25 @@ import { chiedi, messaggioErrore, useVivo } from './vivo';
 /** Come risponde il server a chi non è (più) in una chat: lib/chat-rotte. */
 const FUORI = 'Questa chat non c’è, o non ne fai più parte.';
 
+/** Quanti messaggi si vedono nella chat veloce. */
+const VELOCI = 5;
+
 const male = (e: unknown) => mostraToast(messaggioErrore(e), 'errore');
 
-/** Una chat aperta: in cima chi c'è, in mezzo i messaggi, in fondo si scrive. */
+/**
+ * Una chat aperta: in cima chi c'è, in mezzo i messaggi, in fondo si scrive.
+ *
+ * `veloce` è la card nella scheda di un'attività: solo gli ultimi messaggi,
+ * tutti in vista, e la pagina intera scorre come sempre.
+ */
 export function Conversazione({
   id,
+  veloce = false,
   onIndietro,
   onCambiata,
 }: {
   id: string;
+  veloce?: boolean;
   onIndietro: () => void;
   /** È cambiato qualcosa che l'elenco fa vedere. */
   onCambiata: () => void;
@@ -37,6 +54,10 @@ export function Conversazione({
   const [aperto, setAperto] = useState<MessaggioVisto | null>(null);
   const [foto, setFoto] = useState<MessaggioVisto | null>(null);
   const [acceso, setAcceso] = useState<string | null>(null);
+  const [persona, setPersona] = useState<PersonaChat | null>(null);
+  const [inoltro, setInoltro] = useState<MessaggioVisto | null>(null);
+  const [info, setInfo] = useState(false);
+  const [zittisci, setZittisci] = useState(false);
   const [inFondo, setInFondo] = useState(true);
   const [nuovi, setNuovi] = useState(0);
   const [scrivono, setScrivono] = useState<Record<string, { nome: string; cosa: string; fino: number }>>({});
@@ -46,6 +67,10 @@ export function Conversazione({
   const caricando = useRef(false);
   const fondo = useRef(true);
   const primo = useRef(true);
+  const router = useRouter();
+  /** La card può stare più in basso di dove si sta leggendo: allora non conta come letta. */
+  const [inVista, setInVista] = useState(!veloce);
+  const fine = useRef<HTMLDivElement>(null);
 
   const io = chat?.membri.find((m) => m.io);
 
@@ -146,6 +171,13 @@ export function Conversazione({
   }, [scrivono]);
 
   // ---------------------------------------------------------- ce l'ho davanti
+  const pronta = !!chat;
+  useEffect(() => {
+    if (!veloce || !fine.current) return;
+    const o = new IntersectionObserver(([x]) => setInVista(x.isIntersecting));
+    o.observe(fine.current);
+    return () => o.disconnect();
+  }, [veloce, pronta]);
   const dico = useCallback(
     (corpo: Record<string, unknown>) =>
       void fetch(`/api/chat/${id}/stato`, {
@@ -157,22 +189,32 @@ export function Conversazione({
     [id],
   );
   useEffect(() => {
+    if (!inVista) return;
     const segna = () => dico({ davanti: document.visibilityState === 'visible' });
     segna();
+    // passando dalla card alla chat intera, il «non più» della prima può arrivare dopo
+    const subito = setTimeout(segna, 1500);
     const t = setInterval(() => document.visibilityState === 'visible' && segna(), 25_000);
     document.addEventListener('visibilitychange', segna);
     return () => {
+      clearTimeout(subito);
       clearInterval(t);
       document.removeEventListener('visibilitychange', segna);
       dico({ davanti: false });
     };
-  }, [dico]);
+  }, [dico, inVista]);
 
   // letto: quello che si vede in fondo, a schermo acceso
   const mioLetto = io?.lettoIl ?? null;
+  const visti = veloce ? messaggi.slice(-VELOCI) : messaggi;
+  // nella card, quelli da leggere che stanno più su di quanto si vede
+  const nascosti = messaggi
+    .slice(0, messaggi.length - visti.length)
+    .filter((m) => !m.mio && m.tipo !== 'SISTEMA' && (!mioLetto || m.creatoIl > mioLetto)).length;
   useEffect(() => {
     const segna = () => {
-      if (!ultimo || !inFondo || document.visibilityState !== 'visible') return;
+      if (!ultimo || !inFondo || !inVista || nascosti > 0) return;
+      if (document.visibilityState !== 'visible') return;
       if (mioLetto && mioLetto >= ultimo.creatoIl) return;
       dico({ letto: ultimo.creatoIl });
       setChat(
@@ -183,7 +225,7 @@ export function Conversazione({
     segna();
     document.addEventListener('visibilitychange', segna);
     return () => document.removeEventListener('visibilitychange', segna);
-  }, [ultimo, inFondo, mioLetto, dico]);
+  }, [ultimo, inFondo, inVista, nascosti, mioLetto, dico]);
 
   // ------------------------------------------------------------- scorrimento
   // L'area è rovesciata (column-reverse): il fondo è lo zero, e aggiungendo i
@@ -216,6 +258,21 @@ export function Conversazione({
     }
   }, [altri, id, messaggi]);
 
+  const silenzia = async () => {
+    if (!chat) return;
+    // per silenziarla si chiede per quanto; per riaccenderla basta il tocco
+    if (!chat.silenziata) return setZittisci(true);
+    const metti = (silenziata: boolean) => setChat((c) => c && { ...c, silenziata });
+    metti(false);
+    try {
+      await chiedi(`/api/chat/${chat.id}/stato`, { silenziata: false });
+      onCambiata();
+    } catch (e) {
+      metti(true);
+      male(e);
+    }
+  };
+
   const giu = () => {
     scorre.current?.scrollTo({ top: 0, behavior: 'smooth' });
     setNuovi(0);
@@ -223,7 +280,10 @@ export function Conversazione({
 
   const salta = useCallback(
     async (mid: string) => {
-      if (!document.getElementById(`m-${mid}`)) await apri(mid);
+      if (!document.getElementById(`m-${mid}`)) {
+        if (veloce) return router.push(`/chat/${id}`);
+        await apri(mid);
+      }
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
           document.getElementById(`m-${mid}`)?.scrollIntoView({ block: 'center' });
@@ -232,7 +292,7 @@ export function Conversazione({
         }),
       );
     },
-    [apri],
+    [apri, id, router, veloce],
   );
 
   // --------------------------------------------------------------------- fare
@@ -249,7 +309,14 @@ export function Conversazione({
     [fai],
   );
   const vota = useCallback(
-    (m: MessaggioVisto, scelte: string[]) => void fai(m, { azione: 'vota', scelte }).catch(male),
+    (m: MessaggioVisto, scelte: string[]) => fai(m, { azione: 'vota', scelte }),
+    [fai],
+  );
+  const disponibilita = useCallback(
+    (m: MessaggioVisto, stato: string) =>
+      void fai(m, { azione: 'disponibilita', stato })
+        .then((d) => typeof d.ok === 'string' && mostraToast(d.ok, 'ok'))
+        .catch(male),
     [fai],
   );
   const rispondi = useCallback((m: MessaggioVisto) => {
@@ -292,9 +359,20 @@ export function Conversazione({
     const online = chat.membri.filter((m) => m.collegato).length;
     return `${chat.membri.length === 1 ? '1 persona' : `${chat.membri.length} persone`}${
       online > 1 ? ` · ${online} online` : ''
-    }${chat.sotto ? ` · ${chat.sotto}` : ''}`;
+    }${chat.sotto && !veloce ? ` · ${chat.sotto}` : ''}`;
   };
 
+  if (veloce) {
+    // uscendo dalla chat la card se ne va; archiviata e mai usata non serve
+    if (errore === FUORI || (chat?.chiusa && messaggi.length === 0)) return null;
+    if (!chat)
+      return (
+        <div className="card">
+          <p className="titolo-sezione">Chat</p>
+          <p className="py-10 text-center text-sm text-muted">{errore ?? 'Un momento…'}</p>
+        </div>
+      );
+  }
   if (errore && !chat)
     return (
       <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
@@ -306,26 +384,39 @@ export function Conversazione({
     );
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className={veloce ? 'card !p-0' : 'flex h-full min-h-0 flex-col'}>
       {/* ---------------------------------------------------------- testata */}
-      <div className="flex items-center gap-1 border-b border-line bg-surface px-2 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] md:px-3 md:pt-2">
-        <button
-          type="button"
-          onClick={onIndietro}
-          className="rounded-md p-2 text-muted hover:text-ink md:hidden"
-          aria-label="Torna alle chat"
-        >
-          <span className="block rotate-180">
-            <Icona nome="freccia" size={20} />
-          </span>
-        </button>
-        {chat ? (
-          <BottoneModale
-            etichetta={`Informazioni su ${chat.nome}`}
-            titolo={chat.nome}
-            className="flex min-w-0 flex-1 items-center gap-3 rounded-md px-1 py-0.5 text-left"
-            faccia={
-              <>
+      {veloce && (
+        <div className="flex items-start justify-between gap-3 px-4 pb-2 pt-4">
+          <div className="min-w-0">
+            <p className="titolo-sezione">Chat</p>
+            <p className="truncate text-sm text-muted">{sotto()}</p>
+          </div>
+          <Link href={`/chat/${id}`} className="btn-ghost btn-sm shrink-0">
+            Apri la chat
+          </Link>
+        </div>
+      )}
+      {!veloce && (
+        <div className="flex items-center gap-1 border-b border-line bg-surface px-2 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] md:h-16 md:shrink-0 md:px-3 md:py-0">
+          <button
+            type="button"
+            onClick={onIndietro}
+            className="rounded-md p-2 text-muted hover:text-ink md:hidden"
+            aria-label="Torna alle chat"
+          >
+            <span className="block rotate-180">
+              <Icona nome="freccia" size={20} />
+            </span>
+          </button>
+          {chat ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setInfo(true)}
+                aria-label={`Informazioni su ${chat.nome}`}
+                className="flex min-w-0 flex-1 items-center gap-3 rounded-md px-1 py-0.5 text-left"
+              >
                 <FacciaChat tipo={chat.tipo} persona={chat.persona} />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5">
@@ -338,31 +429,31 @@ export function Conversazione({
                   </span>
                   <span className="block truncate text-xs text-muted">{sotto()}</span>
                 </span>
-              </>
-            }
-          >
-            {(chiudi) => (
-              <InfoChat
+              </button>
+              <MenuChat
                 chat={chat}
-                onCambiata={() => {
-                  intesta();
-                  onCambiata();
-                }}
-                onVia={() => {
-                  chiudi();
+                onInfo={() => setInfo(true)}
+                onSilenzia={silenzia}
+                onEsci={async () => {
+                  const e = await esciDalGruppo(chat.id).catch(() => ({ errore: 'Niente rete: riprova fra poco.' }));
+                  if (e.errore) return mostraToast(e.errore, 'errore');
                   onCambiata();
                   onIndietro();
                 }}
               />
-            )}
-          </BottoneModale>
-        ) : (
-          <div className="h-12" />
-        )}
-      </div>
+            </>
+          ) : (
+            <div className="h-12" />
+          )}
+        </div>
+      )}
 
       {chat?.fissato && (
-        <div className="flex items-center gap-2 border-b border-line bg-surface px-3 py-1.5 text-[13px]">
+        <div
+          className={`flex items-center gap-2 border-line bg-surface py-1.5 text-[13px] ${
+            veloce ? 'border-y px-4' : 'border-b px-3'
+          }`}
+        >
           <span className="text-nvg">
             <Icona nome="puntina" size={16} />
           </span>
@@ -378,10 +469,14 @@ export function Conversazione({
       )}
 
       {/* --------------------------------------------------------- messaggi */}
-      <div className="relative min-h-0 flex-1">
+      <div className={veloce ? '' : 'relative min-h-0 flex-1'}>
         <div
           ref={scorre}
-          className="flex h-full flex-col-reverse overflow-y-auto overflow-x-hidden overscroll-contain px-2 py-3 [overflow-anchor:none] md:px-4"
+          className={
+            veloce
+              ? 'overflow-x-clip px-3 pb-3 pt-1 md:px-4'
+              : 'flex h-full flex-col-reverse overflow-y-auto overflow-x-hidden overscroll-contain px-2 py-3 [overflow-anchor:none] md:px-4'
+          }
           onScroll={(e) => {
             const s = e.currentTarget;
             fondo.current = s.scrollTop > -60;
@@ -391,7 +486,20 @@ export function Conversazione({
           }}
         >
           <div className="space-y-1">
-            {altri && <p className="py-2 text-center text-xs text-muted">Carico i messaggi prima…</p>}
+            {altri && !veloce && (
+              <p className="py-2 text-center text-xs text-muted">Carico i messaggi prima…</p>
+            )}
+            {messaggi.length > visti.length && (
+              <p className="py-1 text-center text-xs">
+                <Link href={`/chat/${id}`} className="text-nvg hover:underline">
+                  {nascosti === 0
+                    ? 'I messaggi prima'
+                    : nascosti === 1
+                      ? 'Un altro messaggio da leggere'
+                      : `Altri ${nascosti} messaggi da leggere`}
+                </Link>
+              </p>
+            )}
             {chat && messaggi.length === 0 && (
               <p className="py-10 text-center text-sm text-muted">
                 {chat.tipo === 'EVENTO'
@@ -399,9 +507,9 @@ export function Conversazione({
                   : 'Ancora nessun messaggio.'}
               </p>
             )}
-            {messaggi.map((m, i) => {
-              const p = messaggi[i - 1];
-              const d = messaggi[i + 1];
+            {visti.map((m, i) => {
+              const p = visti[i - 1];
+              const d = visti[i + 1];
               const stesso = (a?: MessaggioVisto) =>
                 !!a &&
                 a.tipo !== 'SISTEMA' &&
@@ -413,7 +521,7 @@ export function Conversazione({
                 !m.mio &&
                 m.tipo !== 'SISTEMA' &&
                 m.creatoIl > soglia &&
-                !messaggi.slice(0, i).some((x) => x.creatoIl > soglia && !x.mio && x.tipo !== 'SISTEMA');
+                !visti.slice(0, i).some((x) => x.creatoIl > soglia && !x.mio && x.tipo !== 'SISTEMA');
               return (
                 <div key={m.id} className={stesso(p) ? '' : 'pt-1.5'}>
                   {nuovoGiorno && (
@@ -439,13 +547,17 @@ export function Conversazione({
                     onApri={setAperto}
                     onRispondi={rispondi}
                     onSalta={salta}
+                    onInoltra={setInoltro}
+                    onEvento={disponibilita}
                     onFoto={setFoto}
                     onReagisci={reagisci}
                     onVota={vota}
+                    onPersona={setPersona}
                   />
                 </div>
               );
             })}
+            <div ref={fine} />
           </div>
         </div>
         {!inFondo && (
@@ -470,11 +582,16 @@ export function Conversazione({
       {/* ------------------------------------------------------------ fondo */}
       {chat &&
         (chat.chiusa ? (
-          <p className="border-t border-line bg-surface px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 text-center text-sm text-muted">
+          <p
+            className={`border-t border-line bg-surface px-4 pt-3 text-center text-sm text-muted ${
+              veloce ? 'rounded-b-lg pb-3' : 'pb-[max(0.75rem,env(safe-area-inset-bottom))]'
+            }`}
+          >
             {chat.chiusa}
           </p>
         ) : (
           <Scrivi
+            inCard={veloce}
             chat={chat}
             rispondo={rispondo}
             cambio={cambio}
@@ -499,12 +616,76 @@ export function Conversazione({
           chat={chat}
           onChiuso={() => setAperto(null)}
           onRispondi={() => rispondi(aperto)}
+          onInoltra={() => setInoltro(aperto)}
           onCambia={() => {
             setRispondo(null);
             setCambio(aperto);
           }}
           onFai={(corpo) => fai(aperto, corpo)}
         />
+      )}
+
+      {persona && (
+        <Finestra titolo={persona.nome} onChiuso={() => setPersona(null)}>
+          {() => <SchedaPersona id={persona.id} />}
+        </Finestra>
+      )}
+
+      {inoltro && (
+        <Finestra titolo="Inoltra" onChiuso={() => setInoltro(null)}>
+          {(chiudi) => (
+            <Inoltra
+              m={inoltro}
+              onFatto={() => {
+                chiudi();
+                onCambiata();
+              }}
+            />
+          )}
+        </Finestra>
+      )}
+
+      {info && chat && (
+        <Finestra
+          titolo={chat.tipo === 'PRIVATA' ? 'Informazioni sulla persona' : 'Informazioni sulla chat'}
+          onChiuso={() => setInfo(false)}
+        >
+          {(chiudi) => (
+            <InfoChat
+              chat={chat}
+              onSilenzia={silenzia}
+              onSalta={(mid) => {
+                chiudi();
+                // prima si chiude la finestra, che ferma lo scorrimento sotto
+                setTimeout(() => void salta(mid).catch(male), 350);
+              }}
+              onCambiata={() => {
+                intesta();
+                onCambiata();
+              }}
+              onVia={() => {
+                chiudi();
+                onCambiata();
+                onIndietro();
+              }}
+            />
+          )}
+        </Finestra>
+      )}
+
+      {zittisci && chat && (
+        <Finestra titolo="Silenzia le notifiche" onChiuso={() => setZittisci(false)}>
+          {(chiudi) => (
+            <Silenzia
+              id={chat.id}
+              chiudi={chiudi}
+              onFatto={() => {
+                intesta();
+                onCambiata();
+              }}
+            />
+          )}
+        </Finestra>
       )}
 
       {foto?.file && (
@@ -548,6 +729,7 @@ function MenuMessaggio({
   chat,
   onChiuso,
   onRispondi,
+  onInoltra,
   onCambia,
   onFai,
 }: {
@@ -555,11 +737,15 @@ function MenuMessaggio({
   chat: Intesta;
   onChiuso: () => void;
   onRispondi: () => void;
+  onInoltra: () => void;
   onCambia: () => void;
   onFai: (corpo: Record<string, unknown>) => Promise<{ ok: unknown }>;
 }) {
   const [segnalo, setSegnalo] = useState(false);
   const [motivo, setMotivo] = useState('');
+  /** Il file già arrivato, se per condividerlo serve un altro tocco. */
+  const [pronto, setPronto] = useState<File | null>(null);
+  const [prendo, setPrendo] = useState(false);
   const [errore, setErrore] = useState<string | null>(null);
   const aperta = !chat.chiusa;
   const miaReazione = m.reazioni.find((r) => r.mia)?.emoji;
@@ -705,6 +891,44 @@ function MenuMessaggio({
                 <Icona nome="rispondi" size={18} /> Rispondi
               </button>
             )}
+            {siInoltra(m) && (
+              <button
+                type="button"
+                className={voce}
+                onClick={() => {
+                  chiudi();
+                  onInoltra();
+                }}
+              >
+                <Icona nome="inoltra" size={18} /> Inoltra
+              </button>
+            )}
+            {siCondivide(m) && (
+              <button
+                type="button"
+                className={voce}
+                disabled={prendo}
+                onClick={async () => {
+                  setPrendo(true);
+                  setErrore(null);
+                  try {
+                    const e = await condividi(m, pronto ?? undefined);
+                    if (typeof e === 'object') return setPronto(e.riprova);
+                    if (e === 'copiato') mostraToast('Copiato: incollalo dove vuoi.', 'ok');
+                    if (e === 'scaricato')
+                      mostraToast('Questo tipo di file il telefono non lo passa da solo: è fra i download, aprilo da lì con l’app che vuoi.', 'ok');
+                    if (e !== 'annullato') chiudi();
+                  } catch (x) {
+                    setErrore(messaggioErrore(x));
+                  } finally {
+                    setPrendo(false);
+                  }
+                }}
+              >
+                <Icona nome="condividi" size={18} />
+                {prendo ? 'Un momento…' : pronto ? 'Pronto: tocca per scegliere l’app' : 'Condividi con un’altra app'}
+              </button>
+            )}
             {m.testo && (
               <button
                 type="button"
@@ -726,7 +950,7 @@ function MenuMessaggio({
                 {chat.fissato?.id === m.id ? 'Togli da in cima' : 'Tieni in cima'}
               </button>
             )}
-            {m.sondaggio && !m.sondaggio.href && m.sondaggio.aperto && aperta && (m.mio || chat.amministro) && (
+            {m.sondaggio?.diChat && m.sondaggio.aperto && aperta && (m.mio || chat.amministro) && (
               <button
                 type="button"
                 className={voce}

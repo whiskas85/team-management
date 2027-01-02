@@ -1,6 +1,7 @@
 import { prisma } from './db';
 import { avvisaPersona } from './avvisi';
 import { fmtDateTime } from './format';
+import { chatConRegole, dilloDelSondaggio, membriDi } from './chat';
 import { loRiguarda, risultato } from './sondaggi';
 
 /**
@@ -39,12 +40,19 @@ export async function avvisaChiusuraSondaggio(id: string): Promise<number> {
 
   const testo = comeEAndato(s.opzioni);
 
+  await dilloDelSondaggio(id);
+
+  // nato in una chat: lo sa chi è lì dentro, tranne chi l'ha silenziata
+  const chat = s.chatId ? await chatConRegole(s.chatId) : null;
+  const zitte = new Set(chat?.membri.filter((m) => m.silenziata).map((m) => m.userId));
+  const dentro = chat ? new Set((await membriDi(chat)).filter((p) => !zitte.has(p))) : null;
+
   const persone = await prisma.user.findMany({
     where: { stato: { notIn: ['DISABILITATO', 'RIFIUTATO', 'REGISTRATO'] } },
     select: { id: true, stato: true },
   });
   const chi = persone.filter(
-    (p) => loRiguarda(s.destinatari, p.stato) || p.id === s.creatoDaId,
+    (p) => (dentro ? dentro.has(p.id) : loRiguarda(s.destinatari, p.stato) || p.id === s.creatoDaId),
   );
 
   await Promise.all(
@@ -92,7 +100,6 @@ export async function avvisaSondaggiScaduti(): Promise<{ avvisati: number }> {
   const adesso = new Date();
   const scaduti = await prisma.sondaggio.findMany({
     where: {
-      chatId: null,
       chiusuraAvvisataIl: null,
       chiusoIl: null,
       scadeIl: { lte: adesso, gt: new Date(adesso.getTime() - 2 * 86_400_000) },

@@ -11,34 +11,53 @@ import {
   togliPersona,
   type EsitoChat,
 } from '@/actions/chat';
-import { SILENZI, type DocumentoChat, type Intesta, type MembroVisto } from '@/lib/chat-tipi';
+import type { DocumentoChat, FotoChat, Intesta, MembroVisto } from '@/lib/chat-tipi';
 import { mega } from '@/lib/allegati';
 import { fmtDateTime } from '@/lib/format';
 import { Icona } from '../Icona';
 import { BottoneModale, useModale } from '../Modale';
 import { PiedeFinestra } from '../PiedeFinestra';
 import { mostraToast } from '../Toast';
-import { ElencoPersone, Faccia, quando } from './pezzi';
+import { ElencoPersone, Faccia, FacciaChat, InGruppi, quando } from './pezzi';
+import { Cima, SchedaPersona } from './SchedaPersona';
 import { chiedi, messaggioErrore } from './vivo';
 
-const RIGA = 'flex w-full items-center gap-3 px-5 py-2.5 text-left text-sm hover:bg-surface2';
+/** Quante foto si vedono subito. */
+const POCHE = 8;
+const COSA = {
+  PRIVATA: 'Chat',
+  GRUPPO: 'Gruppo',
+  EVENTO: 'Attività',
+  ROSA: 'Chat della rosa',
+  NUOVI: 'Chat dei nuovi',
+} as const;
 
 /** Chi c'è, i documenti, le notifiche: quello che si apre toccando il nome della chat. */
 export function InfoChat({
   chat,
   onCambiata,
+  onSilenzia,
+  onSalta,
   onVia,
 }: {
   chat: Intesta;
   onCambiata: () => void;
+  onSilenzia: () => void;
+  /** Va a quel messaggio. */
+  onSalta: (id: string) => void;
   /** La chat non c'è più, per me o per tutti. */
   onVia: () => void;
 }) {
   const [documenti, setDocumenti] = useState<DocumentoChat[] | null>(null);
+  const [foto, setFoto] = useState<FotoChat[] | null>(null);
+  const [tutte, setTutte] = useState(false);
 
   useEffect(() => {
-    chiedi<{ documenti: DocumentoChat[] }>(`/api/chat/${chat.id}/documenti`)
-      .then((d) => setDocumenti(d.documenti))
+    chiedi<{ documenti: DocumentoChat[]; foto: FotoChat[] }>(`/api/chat/${chat.id}/documenti`)
+      .then((d) => {
+        setDocumenti(d.documenti);
+        setFoto(d.foto);
+      })
       .catch((e) => mostraToast(messaggioErrore(e), 'errore'));
   }, [chat.id]);
 
@@ -48,42 +67,35 @@ export function InfoChat({
     else poi();
   };
 
-  return (
-    <div className="min-h-[65dvh] space-y-6">
+  const impostazioni = (
+    <>
       <div className="-mx-5">
-        {chat.silenziata ? (
-          <button
-            type="button"
-            role="switch"
-            aria-checked={false}
-            className={RIGA}
-            onClick={async () => {
-              try {
-                await chiedi(`/api/chat/${chat.id}/stato`, { silenziata: false });
-                onCambiata();
-              } catch (e) {
-                mostraToast(messaggioErrore(e), 'errore');
-              }
-            }}
-          >
-            <RigaNotifiche
-              accese={false}
-              sotto={
-                chat.silenziataFino
+        <button
+          type="button"
+          role="switch"
+          aria-checked={!chat.silenziata}
+          className="flex w-full items-center gap-3 px-5 py-2.5 text-left text-sm hover:bg-surface2"
+          onClick={onSilenzia}
+        >
+          <Icona nome={chat.silenziata ? 'silenzio' : 'avvisi'} size={18} />
+          <span className="min-w-0 flex-1">
+            <span className="block">Notifiche di questa chat</span>
+            <span className="block text-xs text-muted">
+              {!chat.silenziata
+                ? 'Accese'
+                : chat.silenziataFino
                   ? `Silenziate fino a ${fmtDateTime(chat.silenziataFino)}`
-                  : 'Silenziate per sempre'
-              }
+                  : 'Silenziate per sempre'}
+            </span>
+          </span>
+          <span className={`relative h-6 w-10 shrink-0 rounded-full ${chat.silenziata ? 'bg-line' : 'bg-nvg'}`}>
+            <span
+              className={`absolute top-1 h-4 w-4 rounded-full bg-white transition-all ${
+                chat.silenziata ? 'left-1' : 'left-5'
+              }`}
             />
-          </button>
-        ) : (
-          <BottoneModale
-            etichetta="Silenzia le notifiche"
-            className={RIGA}
-            faccia={<RigaNotifiche accese sotto="Accese" />}
-          >
-            <Silenzia id={chat.id} onFatto={onCambiata} />
-          </BottoneModale>
-        )}
+          </span>
+        </button>
         {chat.eventoId && (
           <Link
             href={`/calendario/${chat.eventoId}`}
@@ -94,17 +106,33 @@ export function InfoChat({
         )}
       </div>
 
-      {chat.tipo === 'GRUPPO' && chat.amministro && (
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="titolo-sezione">Nome del gruppo</p>
-            <p className="truncate text-sm">{chat.nome}</p>
-          </div>
-          <BottoneModale etichetta="Modifica il nome" className="btn-ghost btn-sm">
-            <Nome chat={chat} onFatto={onCambiata} />
-          </BottoneModale>
+      <section>
+        <p className="titolo-sezione">Foto</p>
+        <p className="mb-2 text-sm text-muted">
+          {foto === null ? 'Un momento…' : foto.length === 0 ? 'Ancora nessuna' : 'Toccandone una si va al messaggio'}
+        </p>
+        <div className="grid grid-cols-4 gap-1">
+          {foto?.slice(0, tutte ? undefined : POCHE).map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => onSalta(f.id)}
+              aria-label="Vai alla foto"
+              className="aspect-square overflow-hidden rounded-md bg-surface2"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={f.url} alt="" loading="lazy" className="h-full w-full object-cover" />
+            </button>
+          ))}
         </div>
-      )}
+        {!tutte && foto && foto.length > POCHE && (
+          <div className="mt-2 flex justify-end">
+            <button type="button" className="btn-ghost btn-sm" onClick={() => setTutte(true)}>
+              Altre {foto.length - POCHE}
+            </button>
+          </div>
+        )}
+      </section>
 
       <section>
         <p className="titolo-sezione">Documenti</p>
@@ -148,6 +176,35 @@ export function InfoChat({
           })}
         </ul>
       </section>
+
+    </>
+  );
+
+  // in una privata la scheda è quella della persona
+  if (chat.tipo === 'PRIVATA' && chat.persona)
+    return (
+      <SchedaPersona id={chat.persona.id} inPrivata>
+        {impostazioni}
+      </SchedaPersona>
+    );
+
+  return (
+    <div className="min-h-[70dvh] space-y-6">
+      <Cima
+        faccia={<FacciaChat tipo={chat.tipo} persona={chat.persona} size="xl" />}
+        nome={
+          <>
+            <span className="min-w-0 break-words">{chat.nome}</span>
+            {chat.tipo === 'GRUPPO' && chat.amministro && (
+              <BottoneModale etichetta="Modifica il nome" className="shrink-0 p-1.5 text-muted hover:text-ink">
+                <Nome chat={chat} onFatto={onCambiata} />
+              </BottoneModale>
+            )}
+          </>
+        }
+        sotto={`${COSA[chat.tipo]}${chat.sotto ? ` · ${chat.sotto}` : ''}`}
+      />
+      {impostazioni}
 
       {chat.tipo !== 'PRIVATA' && (
         <Membri
@@ -235,49 +292,63 @@ export function Membri({
         )}
       </div>
       {nota && <p className="mt-1 text-xs text-muted">{nota}</p>}
-      <ul className="-mx-5 mt-2">
-        {membri.map((m) => (
-          <li key={m.id} className="flex items-center gap-3 px-5 py-2 hover:bg-surface2">
-            <span className="relative">
-              <Faccia p={m} size="md" />
-              {m.collegato && (
-                <span
-                  title="Online"
-                  className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-surface bg-nvg"
-                />
+      <div className="mt-2">
+        <InGruppi
+          persone={membri}
+          riga={(m) => (
+            <li key={m.id} className="flex items-center gap-3 px-5 py-2 hover:bg-surface2">
+              <BottoneModale
+                etichetta={`Profilo di ${m.nome}`}
+                titolo={m.nome}
+                className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                faccia={
+                  <>
+                    <span className="relative">
+                      <Faccia p={m} size="md" />
+                      {m.collegato && (
+                        <span
+                          title="Online"
+                          className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-surface bg-nvg"
+                        />
+                      )}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm">{m.io ? `${m.nome} (tu)` : m.nome}</span>
+                      {m.admin && gruppo && <span className="block text-xs text-muted">Amministra</span>}
+                      {!gruppo && m.aMano && <span className="block text-xs text-muted">Aggiunto a mano</span>}
+                    </span>
+                  </>
+                }
+              >
+                <SchedaPersona id={m.id} />
+              </BottoneModale>
+              {comando && gruppo && !m.io && (
+                <button
+                  type="button"
+                  className={`p-1.5 ${m.admin ? 'text-nvg' : 'text-muted hover:text-ink'}`}
+                  aria-pressed={m.admin}
+                  aria-label={m.admin ? `${m.nome} non amministra più` : `${m.nome} amministra il gruppo`}
+                  title={m.admin ? 'Non amministra più' : 'Fallo amministrare'}
+                  onClick={() => void fai(cambiaAdmin(id, m.id, !m.admin))}
+                >
+                  <Icona nome="scudo" size={17} />
+                </button>
               )}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm">{m.io ? `${m.nome} (tu)` : m.nome}</span>
-              {m.admin && gruppo && <span className="block text-xs text-muted">Amministra</span>}
-              {!gruppo && m.aMano && <span className="block text-xs text-muted">Aggiunto a mano</span>}
-            </span>
-            {comando && gruppo && !m.io && (
-              <button
-                type="button"
-                className={`p-1.5 ${m.admin ? 'text-nvg' : 'text-muted hover:text-ink'}`}
-                aria-pressed={m.admin}
-                aria-label={m.admin ? `${m.nome} non amministra più` : `${m.nome} amministra il gruppo`}
-                title={m.admin ? 'Non amministra più' : 'Fallo amministrare'}
-                onClick={() => void fai(cambiaAdmin(id, m.id, !m.admin))}
-              >
-                <Icona nome="scudo" size={17} />
-              </button>
-            )}
-            {comando && m.aMano && !(gruppo && m.io) && (
-              <button
-                type="button"
-                className="p-1.5 text-muted hover:text-danger"
-                aria-label={`Togli ${m.nome}`}
-                title="Togli"
-                onClick={() => window.confirm(`Tolgo ${m.nome} dalla chat?`) && void fai(togliPersona(id, m.id))}
-              >
-                <Icona nome="elimina" size={17} />
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
+              {comando && m.aMano && !(gruppo && m.io) && (
+                <button
+                  type="button"
+                  className="p-1.5 text-muted hover:text-danger"
+                  aria-label={`Togli ${m.nome}`}
+                  title="Togli"
+                  onClick={() => window.confirm(`Tolgo ${m.nome} dalla chat?`) && void fai(togliPersona(id, m.id))}
+                >
+                  <Icona nome="elimina" size={17} />
+                </button>
+              )}
+            </li>
+          )}
+        />
+      </div>
     </section>
   );
 }
@@ -293,6 +364,7 @@ function Aggiungi({ id, dentro, onFatto }: { id: string; dentro: string[]; onFat
         <ElencoPersone
           scelte={scelte}
           tranne={dentro}
+          chat={id}
           onTocca={(p) =>
             setScelte((s) => (s.includes(p.id) ? s.filter((x) => x !== p.id) : [...s, p.id]))
           }
@@ -323,79 +395,6 @@ function Aggiungi({ id, dentro, onFatto }: { id: string; dentro: string[]; onFat
         </button>
       </PiedeFinestra>
     </div>
-  );
-}
-
-function RigaNotifiche({ accese, sotto }: { accese: boolean; sotto: string }) {
-  return (
-    <>
-      <Icona nome={accese ? 'avvisi' : 'silenzio'} size={18} />
-      <span className="min-w-0 flex-1">
-        <span className="block">Notifiche di questa chat</span>
-        <span className="block text-xs text-muted">{sotto}</span>
-      </span>
-      <span className={`relative h-6 w-10 shrink-0 rounded-full ${accese ? 'bg-nvg' : 'bg-line'}`}>
-        <span
-          className={`absolute top-1 h-4 w-4 rounded-full bg-white transition-all ${accese ? 'left-5' : 'left-1'}`}
-        />
-      </span>
-    </>
-  );
-}
-
-/** Per quanto: si riaccendono da sole, o restano spente finché non le si riaccende. */
-function Silenzia({ id, onFatto }: { id: string; onFatto: () => void }) {
-  const modale = useModale();
-  const [quanto, setQuanto] = useState<string>('sempre');
-  const [errore, setErrore] = useState<string | null>(null);
-  const [attende, setAttende] = useState(false);
-  return (
-    <form
-      onSubmit={async (ev) => {
-        ev.preventDefault();
-        if (attende) return;
-        setAttende(true);
-        try {
-          await chiedi(`/api/chat/${id}/stato`, { silenziata: quanto });
-          modale?.chiudi();
-          onFatto();
-        } catch (e) {
-          setErrore(messaggioErrore(e));
-          setAttende(false);
-        }
-      }}
-    >
-      <p className="text-sm text-muted">
-        Gli altri non vedono che l’hai silenziata. I messaggi arrivano lo stesso: li trovi aprendo la chat.
-      </p>
-      <div role="radiogroup" aria-label="Per quanto" className="-mx-5 mt-3">
-        {SILENZI.map((s) => (
-          <label
-            key={s.chiave}
-            className="flex cursor-pointer items-center gap-3 px-5 py-3 text-sm hover:bg-surface2"
-          >
-            <input
-              type="radio"
-              name="quanto"
-              className="h-5 w-5 accent-nvg"
-              checked={quanto === s.chiave}
-              onChange={() => setQuanto(s.chiave)}
-            />
-            {s.etichetta}
-          </label>
-        ))}
-      </div>
-      {errore && (
-        <p role="alert" className="mt-2 text-sm text-danger">
-          {errore}
-        </p>
-      )}
-      <PiedeFinestra>
-        <button className="btn-primary" disabled={attende}>
-          Silenzia
-        </button>
-      </PiedeFinestra>
-    </form>
   );
 }
 

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { entra, errore, rispondi } from '@/lib/chat-rotte';
-import { dilloAllaChat, membriDi, personaChat } from '@/lib/chat';
+import { dilloAllaChat, membriDi, nomePerTutti } from '@/lib/chat';
 import { SILENZI } from '@/lib/chat-tipi';
 import { dillo, segnaDavanti } from '@/lib/chat-vivo';
 
@@ -16,7 +16,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const d = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (!d) return errore('Richiesta illeggibile.');
 
-  if (d.davanti !== undefined) segnaDavanti(me.id, d.davanti ? chat.id : null);
+  if (d.davanti !== undefined) segnaDavanti(me.id, chat.id, !!d.davanti);
 
   const dove = { chatId_userId: { chatId: chat.id, userId: me.id } };
 
@@ -49,7 +49,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         tipo: 'scrive',
         chatId: chat.id,
         userId: me.id,
-        nome: personaChat({ ...me, fotoPath: null }).nome,
+        nome: nomePerTutti({ ...me, fotoPath: null }),
         cosa: d.scrive,
       },
     );

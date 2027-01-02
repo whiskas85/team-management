@@ -1584,6 +1584,8 @@ model Event {
   allegati     AllegatoEvento[] @relation("AllegatiEvento")
   /// La sua chat: nasce da sola (lib/chat).
   chat            Chat?
+  /// Dove è stata mandata come card.
+  inChat          MessaggioChat[] @relation("EventoInChat")
 
   @@index([inizio])
 }
@@ -4126,6 +4128,9 @@ enum TipoMessaggioChat {
   SONDAGGIO
   /// «Marco ha aggiunto Anna»: lo scrive il gestionale.
   SISTEMA
+  POSIZIONE
+  /// La card piccola di un'attività, con la risposta.
+  EVENTO
 }
 
 /// Una conversazione.
@@ -4216,6 +4221,15 @@ model MessaggioChat {
   allegato    AllegatoEvento? @relation(fields: [allegatoId], references: [id], onDelete: SetNull)
   sondaggioId String?
   sondaggio   Sondaggio?      @relation(fields: [sondaggioId], references: [id], onDelete: SetNull)
+
+  /// Una posizione mandata: il punto.
+  lat       Float?
+  lng       Float?
+  /// L'attività mandata come card. La vede chi la può già vedere.
+  eventoId  String?
+  evento    Event?  @relation("EventoInChat", fields: [eventoId], references: [id], onDelete: SetNull)
+  /// Arriva da un'altra chat: da quale non si dice.
+  inoltrato Boolean @default(false)
 
   reazioni     ReazioneChat[]
   segnalazioni Segnalazione[]

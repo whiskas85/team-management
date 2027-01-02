@@ -264,7 +264,8 @@ export const CATALOGO: Area[] = [
           {
             chiave: 'nuovi.vedi',
             titolo: 'Vedere nuovi e contatti per intero',
-            spiega: 'Nome e cognome completi, scheda apribile, contatti dal sito.',
+            spiega:
+              'Nome e cognome completi, scheda apribile, contatti dal sito. Nelle chat: scrivergli, aggiungerli a un gruppo e stare nella loro.',
             preset: [A, AM, SE],
           },
           {
@@ -448,9 +449,9 @@ export const CATALOGO: Area[] = [
         azioni: [
           {
             chiave: 'chat.privata',
-            titolo: 'Scrivere in privato a chiunque',
+            titolo: 'Scrivere in privato',
             spiega:
-              'Vale solo per chi è in squadra. Un nuovo può rispondere a chi gli ha scritto, non cominciare.',
+              'Vale solo per chi è in squadra, e ai nuovi scrive chi ha il permesso di vederli. Un nuovo può rispondere a chi gli ha scritto, non cominciare.',
             preset: [A, AM, SE, TL, MO, AT],
           },
           {
@@ -463,7 +464,7 @@ export const CATALOGO: Area[] = [
             chiave: 'chat.squadra',
             titolo: 'Decidere chi sta nelle chat della rosa e dei nuovi',
             spiega:
-              'Aggiunge e toglie persone oltre a quelle che ci sono da sole. Non fa leggere le chat in cui non si è.',
+              'Aggiunge e toglie persone oltre a quelle che ci sono da sole. Per quella dei nuovi serve anche il permesso di vederli. Non fa leggere le chat in cui non si è.',
             preset: [A],
           },
           {

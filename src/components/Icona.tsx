@@ -65,6 +65,11 @@ export type NomeIcona =
   | 'commento'
   // le chat
   | 'microfono'
+  | 'faccina'
+  | 'lucchetto'
+  | 'inoltra'
+  | 'immagine'
+  | 'cancella'
   | 'rispondi'
   | 'puntina'
   | 'gif'
@@ -80,10 +85,18 @@ export type NomeIcona =
   | 'maglietta'
   | 'avvisi'
   | 'bacheca'
+  | 'puntini'
   | 'impostazioni';
 
 const PATHS: Record<NomeIcona, string> = {
   // ---------------------------------------------------------------- navigazione
+  faccina: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM8.5 14a4.2 4.2 0 0 0 7 0M9 9.5h.01M15 9.5h.01',
+  // la freccia di «rispondi», girata: va via da qui
+  inoltra: 'M14 6l6 6-6 6M20 12H10a6 6 0 0 0-6 6v1',
+  immagine: 'M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1ZM4 16l4.5-4.5L16 19M13.5 16l2.5-2.5 4 4M15 9h.01',
+  lucchetto: 'M6.5 11h11a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1ZM8.5 11V7.5a3.5 3.5 0 0 1 7 0V11',
+  // il tasto che cancella all'indietro, come sulla tastiera
+  cancella: 'M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6-7 6-7ZM11.5 9.5l5 5M16.5 9.5l-5 5',
   microfono: 'M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3ZM6 11.5a6 6 0 0 0 12 0M12 17.5V21M9 21h6',
   rispondi: 'M10 6 4 12l6 6M4 12h10a6 6 0 0 1 6 6v1',
   puntina: 'M9 4h6l-.7 6 3.2 3.5h-11L9.7 10 9 4ZM12 13.5V21',
@@ -204,6 +217,8 @@ const PATHS: Record<NomeIcona, string> = {
     'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Zm9.5 2.8a2.8 2.8 0 1 0 0-5.6 2.8 2.8 0 0 0 0 5.6Z',
   occhioChiuso:
     'M4 4l16 16M9.9 5.7A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a16 16 0 0 1-2.7 3.4M6.3 7.6A15.6 15.6 0 0 0 2.5 12s3.5 6.5 9.5 6.5a9.4 9.4 0 0 0 4-.9M10 10a2.8 2.8 0 0 0 4 4',
+  // i tre puntini in colonna: il resto di una schermata, accanto alla ricerca
+  puntini: 'M14 5a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM14 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM14 19a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
   // l'ingranaggio: si configura, non si modifica un contenuto
   impostazioni:
     'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7.4-3a7.4 7.4 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-2-1.2L14.5 3h-5l-.4 2.6a7.6 7.6 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7.4 7.4 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 2 1.2l.4 2.6h5l.4-2.6a7.6 7.6 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z',
@@ -216,7 +231,7 @@ export const eIcona = (nome: string): nome is NomeIcona => Object.hasOwn(PATHS, 
  * Le icone disegnate piene (prese da Material Design Icons) invece che di
  * contorno: la matita di «Modifica» è mdi:pencil.
  */
-const PIENE = new Set<NomeIcona>(['play', 'pausa', 'tutto', 'modifica']);
+const PIENE = new Set<NomeIcona>(['play', 'pausa', 'tutto', 'modifica', 'puntini']);
 
 export function Icona({
   nome,

@@ -4,6 +4,7 @@ import { Persona } from '@/components/Persona';
 import { puo } from '@/lib/permessi';
 import Link from 'next/link';
 import { requireUser } from '@/lib/auth';
+import { filtroSondaggi, PERSONA, personaChat } from '@/lib/chat';
 
 import { prisma } from '@/lib/db';
 import { fmtDateTime } from '@/lib/format';
@@ -52,11 +53,11 @@ export default async function SondaggiPage({
   const arch = await vistaArchivio(archivio);
 
   const tutti = await prisma.sondaggio.findMany({
-    // quelli nati in una chat stanno solo lì
-    where: { chatId: null },
+    // quelli nati in una chat li trova chi è in quella chat
+    where: filtroSondaggi(me),
     orderBy: [{ scadeIl: 'asc' }, { creatoIl: 'desc' }],
     include: {
-      creatoDa: { select: { id: true, nome: true, cognome: true, callsign: true } },
+      creatoDa: { select: PERSONA },
       opzioni: {
         orderBy: { ordine: 'asc' },
         select: { id: true, testo: true, quando: true, voti: { select: { userId: true } } },
@@ -69,7 +70,7 @@ export default async function SondaggiPage({
   // domanda ai nuovi non è un nuovo, ma il suo sondaggio lo deve ritrovare.
   // L'admin li vede tutti, anche quelli per altri aperti da altri.
   const admin = puo(me, 'sondaggi.gestisci');
-  const perMe = (s: (typeof tutti)[number]) => loRiguarda(s.destinatari, me.stato);
+  const perMe = (s: (typeof tutti)[number]) => !!s.chatId || loRiguarda(s.destinatari, me.stato);
   const miei = tutti.filter((s) => perMe(s) || s.creatoDaId === me.id || admin);
   const elenco = miei.filter((s) =>
     storico ? !eAperto(s) && daMostrare(s.creatoIl, arch) : eAperto(s),
@@ -110,7 +111,15 @@ export default async function SondaggiPage({
               <p className="mt-0.5 line-clamp-2 break-words text-sm text-ink/80">{s.dettaglio}</p>
             )}
             <p className="mt-1 text-xs text-muted">
-              {etichettaDestinatari[s.destinatari]} · <Persona persona={s.creatoDa} size="xs" /> ·{' '}
+              {s.chatId ? (
+                <>In chat · {personaChat(s.creatoDa).nome}</>
+              ) : (
+                <>
+                  {etichettaDestinatari[s.destinatari]} ·{' '}
+                  <Persona persona={{ id: s.creatoDa.id, nome: s.creatoDa.nome, cognome: s.creatoDa.cognome, callsign: s.creatoDa.callsign }} size="xs" />
+                </>
+              )}{' '}
+              ·{' '}
               <span className="num">
                 {votanti} {votanti === 1 ? 'risposta' : 'risposte'}
               </span>

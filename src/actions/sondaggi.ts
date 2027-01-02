@@ -27,6 +27,7 @@ import { avvisaChiusuraSondaggio } from '@/lib/sondaggi-chiusura';
 import { copiaAllegato, eliminaAllegato as cancellaDalDisco, salvaAllegato } from '@/lib/storage';
 import { gestisceSegnalazioni } from '@/lib/segnalazioni-canali';
 import { REGOLE_BANNER } from '@/lib/bacheche';
+import { amministra, chatMia, chatta, chiusa, dilloDeiMessaggi, dilloDelSondaggio, filtroSondaggi, mandaMessaggio } from '@/lib/chat';
 
 const TIPI = ['TESTO', 'DATA', 'PRESENZE', 'DECISIONE'] as const;
 
@@ -41,8 +42,15 @@ const DESTINATARI = ['SQUADRA', 'NUOVI', 'TUTTI'] as const;
  * anche su quelli degli altri: è chi rimette a posto quando serve.
  */
 const SOLO_AUTORE = 'Lo può fare solo chi ha aperto il sondaggio, o l’admin.';
-const puoGovernare = (me: { id: string; permessi: readonly string[] }, s: { creatoDaId: string }) =>
-  s.creatoDaId === me.id || puo(me, 'sondaggi.gestisci');
+type Me = Awaited<ReturnType<typeof requireUser>>;
+/** Quello nato in una chat lo governa chi l'ha fatto, e chi amministra la chat. */
+async function puoGovernare(me: Me, s: { creatoDaId: string; chatId: string | null }) {
+  if (s.creatoDaId === me.id) return true;
+  if (!s.chatId) return puo(me, 'sondaggi.gestisci');
+  const chat = await chatMia(s.chatId, me);
+  return !!chat && amministra(chat, me);
+}
+const suo = (id: string, me: Me) => ({ AND: [{ id }, filtroSondaggi(me)] });
 
 function aggiorna(id?: string) {
   revalidatePath('/sondaggi');
@@ -88,7 +96,19 @@ async function copertinaDalModulo(
  */
 export async function creaSondaggio(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoFareSondaggi(me)) {
+
+  /*
+   * Aperto da una chat: il sondaggio è lo stesso, e in più arriva lì come
+   * messaggio. Rivolto a «chi è nella chat» lo può fare chiunque ci scriva;
+   * per la squadra serve il permesso di sempre.
+   */
+  const chatId = strOpt(fd, 'chatId');
+  const chat = chatId && chatta(me) ? await chatMia(chatId, me) : null;
+  if (chatId && !chat) return { errore: 'Questa chat non c’è più.' };
+  const perche = chat && (await chiusa(chat, me));
+  if (perche) return { errore: perche };
+  const soloChat = !!chat && (str(fd, 'destinatari') === 'CHAT' || !puoFareSondaggi(me));
+  if (!soloChat && !puoFareSondaggi(me)) {
     return { errore: 'Solo l’admin e chi schiera la squadra possono aprire un sondaggio.' };
   }
 
@@ -125,6 +145,10 @@ export async function creaSondaggio(_prev: StatoForm, fd: FormData): Promise<Sta
   if (risposte.length < 2) {
     return { errore: 'Servono almeno due risposte possibili: con una sola non c’è niente da scegliere.' };
   }
+  if (risposte.length > 30) return { errore: 'Al massimo trenta risposte.' };
+  if (domanda.length > 200 || risposte.some((r) => r.testo.length > 120)) {
+    return { errore: 'Troppo lungo: 200 caratteri per la domanda, 120 per ogni risposta.' };
+  }
 
   const copertina = await copertinaDalModulo(fd);
   if ('errore' in copertina) return { errore: copertina.errore };
@@ -138,7 +162,7 @@ export async function creaSondaggio(_prev: StatoForm, fd: FormData): Promise<Sta
   const segnalazioneId = strOpt(fd, 'segnalazioneId');
   let daSegnalazione: { segnalazioneId: string; copertinaPath?: string; copertinaTipo?: string } | null =
     null;
-  if (segnalazioneId) {
+  if (segnalazioneId && !chat) {
     if (!gestisceSegnalazioni(me)) {
       return { errore: 'Da una segnalazione nasce un sondaggio solo per mano di chi la gestisce.' };
     }
@@ -169,11 +193,29 @@ export async function creaSondaggio(_prev: StatoForm, fd: FormData): Promise<Sta
       proposteAperte: tipo === 'TESTO' && bool(fd, 'proposteAperte'),
       scadeIl,
       creatoDaId: me.id,
+      chatId: soloChat ? chat!.id : null,
       opzioni: { create: risposte },
     },
   });
 
-  await annuncia(sondaggio.id);
+  // in chat la notifica è quella del messaggio
+  if (!soloChat) await annuncia(sondaggio.id);
+  if (chat) {
+    const rispostaA = strOpt(fd, 'rispostaA');
+    const citato =
+      rispostaA &&
+      (await prisma.messaggioChat.findFirst({
+        where: { id: rispostaA, chatId: chat.id, eliminatoIl: null },
+        select: { id: true },
+      }));
+    await mandaMessaggio(chat, me, {
+      tipo: 'SONDAGGIO',
+      sondaggioId: sondaggio.id,
+      rispostaAId: citato ? citato.id : null,
+    });
+    aggiorna(sondaggio.id);
+    return { ok: 'Sondaggio mandato.' };
+  }
 
   aggiorna(sondaggio.id);
   redirect(`/sondaggi/${sondaggio.id}`);
@@ -192,17 +234,16 @@ export async function creaSondaggio(_prev: StatoForm, fd: FormData): Promise<Sta
  */
 export async function modificaSondaggio(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
-  if (!puoFareSondaggi(me)) {
-    return { errore: 'Solo l’admin e chi schiera la squadra possono modificare un sondaggio.' };
-  }
-
   const id = str(fd, 'id');
-  const s = await prisma.sondaggio.findUnique({
-    where: { id, chatId: null },
+  const s = await prisma.sondaggio.findFirst({
+    where: suo(id, me),
     include: { opzioni: { select: { id: true } }, voti: { select: { userId: true } } },
   });
   if (!s) return { errore: 'Sondaggio non trovato.' };
-  if (!puoGovernare(me, s)) return { errore: SOLO_AUTORE };
+  if (!s.chatId && !puoFareSondaggi(me)) {
+    return { errore: 'Solo l’admin e chi schiera la squadra possono modificare un sondaggio.' };
+  }
+  if (!(await puoGovernare(me, s))) return { errore: SOLO_AUTORE };
   // chiuso è chiuso: il risultato non si ritocca a cose fatte. Chi deve
   // correggere qualcosa lo riapre, e si vede che l'ha riaperto
   if (!eAperto(s)) return { errore: 'Il sondaggio è chiuso: riaprilo per modificarlo.' };
@@ -304,6 +345,7 @@ export async function modificaSondaggio(_prev: StatoForm, fd: FormData): Promise
   ]);
 
   if (vecchiaCopertina) await cancellaDalDisco(vecchiaCopertina);
+  await dilloDelSondaggio(id);
 
   aggiorna(id);
   return { ok: 'Sondaggio aggiornato.' };
@@ -405,8 +447,8 @@ export async function proponiRisposta(sondaggioId: string, testo: string): Promi
   const pulito = testo.trim().replace(/\s+/g, ' ').slice(0, 120);
   if (!pulito) return { errore: 'Scrivi la tua proposta.' };
 
-  const s = await prisma.sondaggio.findUnique({
-    where: { id: sondaggioId, chatId: null },
+  const s = await prisma.sondaggio.findFirst({
+    where: suo(sondaggioId, me),
     include: {
       opzioni: { select: { id: true, testo: true, ordine: true } },
       voti: { where: { userId: me.id }, select: { opzioneId: true } },
@@ -414,8 +456,11 @@ export async function proponiRisposta(sondaggioId: string, testo: string): Promi
   });
   if (!s) return { errore: 'Sondaggio non trovato.' };
   if (!s.proposteAperte) return { errore: 'Su questo sondaggio non si aggiungono risposte.' };
-  if (!loRiguarda(s.destinatari, me.stato)) return { errore: 'Questo sondaggio non è per te.' };
+  if (!s.chatId && !loRiguarda(s.destinatari, me.stato)) return { errore: 'Questo sondaggio non è per te.' };
   if (!eAperto(s)) return { errore: 'Il sondaggio è chiuso.' };
+  const chat = s.chatId ? await chatMia(s.chatId, me) : null;
+  const perche = chat && (await chiusa(chat, me));
+  if (perche) return { errore: perche };
 
   const uguale = s.opzioni.find((o) => o.testo.toLowerCase() === pulito.toLowerCase());
   const opzioneId =
@@ -444,9 +489,9 @@ export async function proponiRisposta(sondaggioId: string, testo: string): Promi
 export async function chiudiSondaggio(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
   const id = str(fd, 'id');
-  const s = await prisma.sondaggio.findUnique({ where: { id, chatId: null } });
+  const s = await prisma.sondaggio.findFirst({ where: suo(id, me) });
   if (!s) return { errore: 'Sondaggio non trovato.' };
-  if (!puoGovernare(me, s)) return { errore: SOLO_AUTORE };
+  if (!(await puoGovernare(me, s))) return { errore: SOLO_AUTORE };
   if (s.chiusoIl) return { errore: 'Era già chiuso.' };
 
   await prisma.sondaggio.update({ where: { id }, data: { chiusoIl: new Date() } });
@@ -461,9 +506,9 @@ export async function chiudiSondaggio(_prev: StatoForm, fd: FormData): Promise<S
 export async function riapriSondaggio(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
   const id = str(fd, 'id');
-  const s = await prisma.sondaggio.findUnique({ where: { id, chatId: null } });
+  const s = await prisma.sondaggio.findFirst({ where: suo(id, me) });
   if (!s) return { errore: 'Sondaggio non trovato.' };
-  if (!puoGovernare(me, s)) return { errore: SOLO_AUTORE };
+  if (!(await puoGovernare(me, s))) return { errore: SOLO_AUTORE };
   if (s.scadeIl && s.scadeIl <= new Date()) {
     return { errore: 'La scadenza è passata: per riaprirlo spostala più avanti.' };
   }
@@ -473,6 +518,7 @@ export async function riapriSondaggio(_prev: StatoForm, fd: FormData): Promise<S
     where: { id },
     data: { chiusoIl: null, chiusuraAvvisataIl: null },
   });
+  await dilloDelSondaggio(id);
   aggiorna(id);
   return { ok: 'Sondaggio riaperto.' };
 }
@@ -480,11 +526,13 @@ export async function riapriSondaggio(_prev: StatoForm, fd: FormData): Promise<S
 export async function eliminaSondaggio(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
   const id = str(fd, 'id');
-  const s = await prisma.sondaggio.findUnique({ where: { id, chatId: null } });
+  const s = await prisma.sondaggio.findFirst({ where: suo(id, me) });
   if (!s) return { errore: 'Sondaggio non trovato.' };
-  if (!puoGovernare(me, s)) return { errore: SOLO_AUTORE };
+  if (!(await puoGovernare(me, s))) return { errore: SOLO_AUTORE };
 
+  const messaggi = await prisma.messaggioChat.findMany({ where: { sondaggioId: id }, select: { id: true } });
   await prisma.sondaggio.delete({ where: { id } });
+  await dilloDeiMessaggi(messaggi.map((m) => m.id));
   if (s.copertinaPath) await cancellaDalDisco(s.copertinaPath);
   revalidatePath('/sondaggi');
   revalidatePath('/dashboard');
@@ -508,8 +556,8 @@ export async function creaEventoDaSondaggio(_prev: StatoForm, fd: FormData): Pro
   if (!puoFareSondaggi(me)) return { errore: 'Non puoi creare attività da un sondaggio.' };
 
   const id = str(fd, 'id');
-  const s = await prisma.sondaggio.findUnique({
-    where: { id, chatId: null },
+  const s = await prisma.sondaggio.findFirst({
+    where: suo(id, me),
     include: {
       opzioni: { include: { voti: { select: { userId: true } } }, orderBy: { ordine: 'asc' } },
     },

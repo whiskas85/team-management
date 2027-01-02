@@ -71,6 +71,7 @@ import { SchedeCondivise, SoloInScheda, TranneInScheda } from '@/components/Sche
 import { NESSUNA_QUOTA } from '@/lib/quote';
 import { genereAllegato } from '@/lib/allegati';
 import { chatDellAttivita, chatta } from '@/lib/chat';
+import { ChatVeloce } from '@/components/chat/ChatVeloce';
 import { linkEsternoAllegato } from '@/lib/allegati-link';
 import { ReferentiEvento } from '@/components/ReferentiEvento';
 import { ContaRisposte } from '@/components/ContaRisposte';
@@ -267,6 +268,11 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
   // un invito di un'altra squadra non ancora accettato si guarda come una
   // bozza: niente adesioni, niente ospiti, niente commenti
   const bozza = evento.status === 'CREATA' || evento.status === 'INVITATA';
+  // la fascia in fondo alla card c'è solo per chi può cambiare stato
+  const passiDiStato =
+    !bozza &&
+    (puo(me, 'calendario.stato') ||
+      (puoSu(me, 'calendario.stato', eOrganizzatore) && evento.status === 'RILASCIATA'));
   // chi amministra apre tutto: nell'elenco vede gia' ogni attivita', e trovare
   // un 404 aprendo una riga che il calendario gli mostra sarebbe assurdo.
   // Chi è fra i partecipanti la apre sempre: se lo si è aggiunto a mano — un
@@ -1801,12 +1807,21 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                 caselle grigie della griglia si leggevano come un dettaglio
                 anagrafico. A quelli di casa non c'era ragione di dirlo peggio
                 che a quelli di fuori. */}
-            <Quando
-              inizio={evento.inizio}
-              fine={evento.fine}
-              ritrovo={evento.oraRitrovo}
-              durataOre={evento.durataOre}
-            />
+            <div className="flex items-start justify-between gap-3">
+              <Quando
+                inizio={evento.inizio}
+                fine={evento.fine}
+                ritrovo={evento.oraRitrovo}
+                durataOre={evento.durataOre}
+                className="min-w-0"
+              />
+              {/* Una bozza non si condivide: chi riceve il link non vedrebbe
+                  niente. Da rilasciata in poi sì, anche a cose fatte — di una
+                  giocata finita si manda volentieri il racconto. */}
+              {!bozza && (
+                <CondividiEvento indirizzo={indirizzoPagina} etichetta="Condividi l’attività" />
+              )}
+            </div>
 
             {/* Se fa parte di una giornata più grande, si dice qui: altrimenti
                 il collegamento resta una spunta invisibile dentro al modulo, e
@@ -2141,16 +2156,6 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
               )}
             </div>
 
-            {/* Il link si manda in fondo ai dati, dove uno arriva dopo aver
-                letto quando e dove: è quello il momento in cui viene voglia di
-                mandarlo a qualcuno. Sul telefono si apre il foglio di
-                condivisione del sistema — dove va a finire lo decide chi
-                condivide, non il gestionale. */}
-            {/* Una bozza non si condivide: chi riceve il link non vedrebbe niente, e
-                mandare un indirizzo che si apre solo per chi gestisce il calendario
-                è un modo per farsi richiamare. Da rilasciata in poi sì, anche a
-                cose fatte — di una giocata finita si manda volentieri il racconto.
-                E il rilascio di una bozza sta nella fascia in cima. */}
             {/* ------------------------------------------------- allegati */}
             {/* Il book di missione sta nella card dell'attività, sotto il
                 quando e il dove: è la cosa che si apre prima di partire, ed
@@ -2163,20 +2168,14 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
               dentro
             />
 
-            {!bozza && (
-              <div className="piede mt-5 justify-between">
-                <p className="text-[11px] text-muted">
-                  {evento.status === 'RILASCIATA'
-                    ? 'Manda l’attività a qualcuno: il link apre questa pagina, sempre aggiornata.'
-                    : 'Il link apre questa pagina: quello che c’è scritto resta.'}
-                </p>
+            {passiDiStato && (
+              <div className="piede mt-5">
                 <div className="flex flex-wrap items-center justify-end gap-2">
-                  {/* I passi di stato stanno qui, in fondo, accanto al
-                      condividi: sono i gesti che si fanno sull'attività intera
+                  {/* I passi di stato stanno qui, in fondo: sono i gesti che si fanno sull'attività intera
                       — rilasciarla, concluderla, annullarla — e prima stavano
                       nelle card dell'elenco, dove si premevano di sfuggita
                       passando. Qui si arriva dopo averla letta. */}
-                  {puo(me, 'calendario.stato') && evento.status !== 'INVITATA' && (
+                  {puo(me, 'calendario.stato') && (
                     <AzioniEvento
                       id={evento.id}
                       titolo={evento.titolo}
@@ -2191,18 +2190,18 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
                     />
                   )}
                   {/* l'organizzatore senza il ruolo: da sé la può solo annullare */}
-                  {!puo(me, 'calendario.stato') &&
-                    puoSu(me, 'calendario.stato', eOrganizzatore) &&
-                    evento.status === 'RILASCIATA' && (
+                  {!puo(me, 'calendario.stato') && (
                       <AnnullaEvento id={evento.id} titolo={evento.titolo} compatto />
                     )}
-                  {!bozza && (
-                    <CondividiEvento indirizzo={indirizzoPagina} etichetta="Condividi l’attività" />
-                  )}
                 </div>
               </div>
             )}
           </div>
+
+          {/* ------------------------------------------------------- chat */}
+          {/* Gli ultimi messaggi e la casella per rispondere, senza uscire
+              dall'attività. Solo a chi è in quella chat. */}
+          {chatQui && <ChatVeloce key={chatQui} id={chatQui} />}
 
           {/* ------------------------------------------------ in macchina */}
           {/* Chi porta la macchina e chi sale con chi: subito dopo il dove,

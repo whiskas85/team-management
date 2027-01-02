@@ -31,15 +31,40 @@ accanto a ZERO DARK.
 - **Ogni attività ha la sua chat**, senza crearla: dentro c'è chi risponde «ci
   sono» o «forse», chi la organizza e i referenti. Chi passa a «non vengo» esce da
   solo. Un mese dopo l'attività la chat si archivia: si legge, non si scrive più.
+- **«Chat» sulla card di ogni attività**, con quanti messaggi ci sono da leggere, e
+  **la chat veloce dentro la sua scheda**: gli ultimi messaggi e la casella per
+  rispondere da lì. Le vede solo chi è in quella chat.
 - **I documenti della chat di un'attività sono quelli dell'attività**: ci si
   trovano gli allegati che c'erano già, e un documento mandato lì finisce fra gli
   allegati. Le squadre ospiti non lo vedono finché chi organizza non lo decide.
 - **La chat della rosa** della stagione e **la chat dei nuovi**, in cui il
   direttivo si aggiunge a mano. Chi entra in squadra passa da solo dall'una
   all'altra.
+- **I nuovi li vede solo chi ha il permesso di vederli**: gli altri non li trovano
+  scegliendo con chi scrivere o chi aggiungere, e nella loro chat non entrano. Un
+  nuovo in un gruppo lo mette chi lo amministra e può vedere i nuovi.
+  Dove ci si incontra lo stesso, come nella chat di un'attività, ne leggono il
+  nome con l'iniziale del cognome.
+- Operatori e nuovi stanno in due gruppi, scegliendo le persone e in «Chi c'è».
 - Risposte, reazioni, foto, documenti, vocali, GIF, sondaggi, messaggi in cima,
   spunte di lettura, «sta scrivendo» e chi è online. I messaggi si cambiano e si
   eliminano.
+- **Vocali**: si tiene premuto il microfono e si parla, lasciandolo parte; scorrendo
+  in su si blocca e si continua a mani libere, a sinistra si annulla.
+- Le emoticon dentro la casella, con le GIF; la fotocamera accanto alla graffetta.
+- **Posizione e attività in chat**: la posizione con la sua mappa, l'attività come card
+  piccola a cui si risponde da lì. La card la legge solo chi può vedere l'attività.
+- **Un messaggio si trascina**: a destra si cita, a sinistra si inoltra in un'altra chat.
+  E si condivide con le altre app del telefono, file compresi.
+- **I sondaggi in chat sono quelli del gestionale**: stesso modulo (data, chi viene,
+  decisione, scelta, con copertina e scadenza) e stesse risposte. Se ne apre uno nuovo
+  o se ne manda uno già creato. Quelli per la sola chat li trova in «Sondaggi» chi è lì.
+- **Toccando la faccia o il nome di chi scrive** si vede la persona: banner, foto,
+  frase, e il pulsante per il suo profilo.
+- Fra i documenti anche ZIP, KML, KMZ e GPX.
+- **Toccando la persona in alto** si apre la sua scheda: recapiti (fra compagni di
+  squadra), notifiche, foto e documenti, e le chat in comune. Accanto al nome, i tre
+  puntini con il menu della chat.
 - **Sondaggi**: uno nuovo lo fa chiunque nella chat e lo vede solo chi è lì; chi
   può fare i sondaggi della squadra pubblica in chat anche quelli.
 - Una notifica per ogni messaggio, raccolta per chat; ogni chat si silenzia.
@@ -48,7 +73,7 @@ accanto a ZERO DARK.
 - Permessi nuovi, sotto Comunicazione: scrivere in privato, creare gruppi, gestire
   le chat della rosa e dei nuovi, accendere le GIF. Un nuovo risponde a chi gli
   scrive, ma non comincia lui.
-- Le GIF si accendono dall'ingranaggio delle chat con una chiave di GIPHY.
+- Le GIF si accendono dai tre puntini accanto alla ricerca delle chat con una chiave di GIPHY.
 
 ### Cambiato
 
@@ -56,6 +81,21 @@ accanto a ZERO DARK.
   di testo, arrivati dalla chat: si scaricano.
 - **Test2 si apre come test**: dritto alla pagina di accesso, senza la password
   del server prima.
+
+## 3.144.2 — 2 gennaio 2027
+
+### Cambiato
+
+- **Sul telefono, in alto a destra, c'è solo la tua foto**: il nick compare
+  aprendo il riquadro. Sul computer resta com'era.
+
+## 3.144.1 — 2 gennaio 2027
+
+### Cambiato
+
+- **Attività: il pulsante per condividere sta in alto a destra nella scheda**,
+  accanto al quando. La fascia in fondo con la frase non c'è più: resta, con i
+  soli pulsanti di stato, a chi può concludere, annullare o riaprire.
 
 ## 3.144.0 — 2 gennaio 2027
 

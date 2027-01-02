@@ -1,11 +1,13 @@
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
+import { rispondiEvento } from '@/actions/eventi';
 import { prisma } from '@/lib/db';
 import { entra, errore, rispondi } from '@/lib/chat-rotte';
-import { amministra, chiusa, dilloAllaChat, eliminaMessaggio, inBreve } from '@/lib/chat';
-import { EMOJI_CHAT, MAX_TESTO_CHAT } from '@/lib/chat-tipi';
+import { amministra, chatMia, chiusa, dilloAllaChat, eliminaMessaggio, inBreve, inoltra } from '@/lib/chat';
+import { EMOJI_CHAT, MAX_INOLTRI, MAX_TESTO_CHAT } from '@/lib/chat-tipi';
 import { comeChiamare } from '@/lib/format';
 import { registraVoto } from '@/lib/sondaggi';
+import { avvisaChiusuraSondaggio } from '@/lib/sondaggi-chiusura';
 
 /** Quello che si fa su un messaggio: reagire, votare, cambiarlo, toglierlo, segnalarlo. */
 export async function POST(req: Request, ctx: { params: Promise<{ mid: string }> }) {
@@ -60,6 +62,42 @@ export async function POST(req: Request, ctx: { params: Promise<{ mid: string }>
     return rispondi({ ok: true });
   }
 
+  // da una chat che si legge soltanto si inoltra lo stesso: conta dove va
+  if (d?.azione === 'inoltra') {
+    if (m.tipo === 'SONDAGGIO') return errore('I sondaggi restano nella loro chat.');
+    const verso = [
+      ...new Set((Array.isArray(d.chat) ? d.chat : []).filter((x): x is string => typeof x === 'string')),
+    ];
+    if (verso.length === 0) return errore('Scegli dove inoltrarlo.');
+    if (verso.length > MAX_INOLTRI) return errore(`Al massimo ${MAX_INOLTRI} chat per volta.`);
+    const mete = [];
+    // prima si guardano tutte, poi si manda: o arriva dappertutto, o da nessuna parte
+    for (const id of verso) {
+      const meta = await chatMia(id, me);
+      if (!meta) return errore('Una di queste chat non c’è più.', 404);
+      const perche = await chiusa(meta, me);
+      if (perche) return errore(perche, 403);
+      mete.push(meta);
+    }
+    for (const meta of mete)
+      if (!(await inoltra(m.id, meta, me))) return errore('Questo messaggio non si può inoltrare.');
+    return rispondi({ ok: mete.length === 1 ? 'Inoltrato.' : `Inoltrato in ${mete.length} chat.` });
+  }
+
+  // anche la risposta a un'attività vale in una chat ferma: è dell'attività
+  if (d?.azione === 'disponibilita') {
+    if (!m.eventoId) return errore('Questa attività non c’è più.');
+    if (!['PRESENTE', 'FORSE', 'ASSENTE', 'NESSUNA'].includes(String(d.stato))) return errore('Risposta non valida.');
+    const fd = new FormData();
+    fd.set('eventId', m.eventoId);
+    fd.set('status', String(d.stato));
+    // le regole sono quelle della scheda: certificato, iscrizione, adesioni chiuse
+    const esito = await rispondiEvento({}, fd);
+    if (esito.errore) return errore(esito.errore);
+    await cambiato();
+    return rispondi({ ok: esito.ok ?? true });
+  }
+
   const no = await chiusa(chat, me);
   if (no) return errore(no, 403);
 
@@ -106,15 +144,17 @@ export async function POST(req: Request, ctx: { params: Promise<{ mid: string }>
     case 'vota': {
       if (!m.sondaggio) return errore('Questo sondaggio non c’è più.');
       const scelte = Array.isArray(d.scelte) ? d.scelte.filter((x): x is string => typeof x === 'string') : [];
-      const esito = await registraVoto({ id: me.id, stato: me.stato }, m.sondaggio.id, scelte, true);
+      const esito = await registraVoto(me, m.sondaggio.id, scelte, true);
       if (!esito.ok) return errore(esito.errore);
-      break;
+      return rispondi({ ok: true });
     }
     case 'chiudi': {
       if (!m.sondaggio?.chatId) return errore('Questo si chiude dalla pagina dei sondaggi.');
       if (m.sondaggio.creatoDaId !== me.id && !comando) return errore('Lo chiude chi l’ha fatto.', 403);
       await prisma.sondaggio.update({ where: { id: m.sondaggio.id }, data: { chiusoIl: new Date() } });
-      break;
+      await avvisaChiusuraSondaggio(m.sondaggio.id);
+      revalidatePath('/sondaggi');
+      return rispondi({ ok: true });
     }
     default:
       return errore('Non so cosa farne.');

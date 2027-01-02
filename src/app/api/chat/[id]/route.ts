@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
-import path from 'path';
-import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { entra, errore, rispondi } from '@/lib/chat-rotte';
 import {
+  cartellaDocumenti,
   chiusa,
   intestaChat,
   leggiMessaggi,
+  mandaDocumento,
   mandaMessaggio,
   REGOLE_DOCUMENTO_CHAT,
   REGOLE_FOTO_CHAT,
@@ -14,7 +14,9 @@ import {
 } from '@/lib/chat';
 import { MAX_TESTO_CHAT } from '@/lib/chat-tipi';
 import { gifAmmessa } from '@/lib/gif';
-import { puoFareSondaggi } from '@/lib/sondaggi';
+import { puo } from '@/lib/permessi';
+import { filtroVisibilita } from '@/lib/query';
+import { loRiguarda, puoFareSondaggi } from '@/lib/sondaggi';
 import { percorsoAssoluto, salvaAllegato } from '@/lib/storage';
 
 export const dynamic = 'force-dynamic';
@@ -97,42 +99,8 @@ export async function POST(req: Request, ctx: Ctx) {
         });
       }
       if (tipo === 'DOCUMENTO') {
-        if (!chat.eventoId) {
-          const f = await salvaAllegato(file, 'chat', REGOLE_DOCUMENTO_CHAT);
-          return rispondi({
-            messaggio: await mandaMessaggio(chat, me, { ...base, ...f, tipo: 'DOCUMENTO', testo }),
-          });
-        }
-        // nella chat di un'attività il documento è dell'attività: sta fra i
-        // suoi allegati, e il messaggio lo indica. Alle squadre ospiti non si
-        // vede finché chi la tiene in mano non mette la spunta
-        const f = await salvaAllegato(file, 'allegati', REGOLE_DOCUMENTO_CHAT);
-        const ultimi = await prisma.allegatoEvento.aggregate({
-          where: { eventId: chat.eventoId },
-          _max: { ordine: true },
-        });
-        const allegato = await prisma.allegatoEvento.create({
-          data: {
-            eventId: chat.eventoId,
-            titolo: path.parse(f.fileName).name.slice(0, 120) || 'Documento',
-            pubblico: false,
-            ordine: (ultimi._max.ordine ?? -1) + 1,
-            caricatoDaId: me.id,
-            ...f,
-          },
-        });
-        revalidatePath(`/calendario/${chat.eventoId}`);
-        return rispondi({
-          messaggio: await mandaMessaggio(chat, me, {
-            ...base,
-            tipo: 'DOCUMENTO',
-            testo,
-            fileName: f.fileName,
-            fileSize: f.fileSize,
-            mimeType: f.mimeType,
-            allegatoId: allegato.id,
-          }),
-        });
+        const f = await salvaAllegato(file, cartellaDocumenti(chat), REGOLE_DOCUMENTO_CHAT);
+        return rispondi({ messaggio: await mandaDocumento(chat, me, f, { ...base, testo }) });
       }
     } catch (x) {
       return errore(x instanceof Error ? x.message : 'Il file non è arrivato.');
@@ -165,41 +133,39 @@ export async function POST(req: Request, ctx: Ctx) {
     });
   }
 
-  if (d.tipo === 'SONDAGGIO') {
-    if (typeof d.sondaggioId === 'string') {
-      // uno della squadra, che esiste già: lo pubblica chi i sondaggi li fa
-      if (!puoFareSondaggi(me)) return errore('I sondaggi della squadra li pubblica chi li fa.', 403);
-      const s = await prisma.sondaggio.findFirst({
-        where: { id: d.sondaggioId, chatId: null, segnalazioneId: null },
-        select: { id: true },
-      });
-      if (!s) return errore('Sondaggio non trovato.', 404);
-      return rispondi({
-        messaggio: await mandaMessaggio(chat, me, { ...base, tipo: 'SONDAGGIO', sondaggioId: s.id }),
-      });
-    }
-    const domanda = typeof d.domanda === 'string' ? d.domanda.trim().slice(0, 300) : '';
-    const opzioni = [
-      ...new Set(
-        (Array.isArray(d.opzioni) ? d.opzioni : [])
-          .filter((x): x is string => typeof x === 'string')
-          .map((x) => x.trim().slice(0, 120))
-          .filter(Boolean),
-      ),
-    ];
-    if (!domanda) return errore('Scrivi la domanda.');
-    if (opzioni.length < 2) return errore('Servono almeno due risposte diverse.');
-    if (opzioni.length > 12) return errore('Al massimo dodici risposte.');
-    const s = await prisma.sondaggio.create({
-      data: {
-        domanda,
-        chatId: chat.id,
-        creatoDaId: me.id,
-        sceltaMultipla: d.multipla === true,
-        segreto: d.segreto === true,
-        opzioni: { create: opzioni.map((testo, ordine) => ({ testo, ordine })) },
+  if (d.tipo === 'POSIZIONE') {
+    const { lat, lng } = d;
+    if (typeof lat !== 'number' || typeof lng !== 'number' || !(Math.abs(lat) <= 90 && Math.abs(lng) <= 180))
+      return errore('La posizione non si legge.');
+    return rispondi({ messaggio: await mandaMessaggio(chat, me, { ...base, tipo: 'POSIZIONE', lat, lng }) });
+  }
+
+  if (d.tipo === 'EVENTO') {
+    const evento = await prisma.event.findFirst({
+      where: {
+        AND: [
+          { id: String(d.eventoId) },
+          filtroVisibilita(me.stato, puo(me, 'calendario.bozze'), me.id),
+          { status: { notIn: ['CREATA', 'INVITATA'] } },
+        ],
       },
+      select: { id: true },
     });
+    if (!evento) return errore('Attività non trovata.', 404);
+    return rispondi({
+      messaggio: await mandaMessaggio(chat, me, { ...base, tipo: 'EVENTO', eventoId: evento.id }),
+    });
+  }
+
+  if (d.tipo === 'SONDAGGIO') {
+    // uno che c'è già: lo manda chi lo vede nella pagina Sondaggi. Quelli nuovi
+    // passano da creaSondaggio, come dappertutto
+    const s = await prisma.sondaggio.findFirst({
+      where: { id: String(d.sondaggioId), chatId: null },
+      select: { id: true, destinatari: true, creatoDaId: true },
+    });
+    if (!s || !(loRiguarda(s.destinatari, me.stato) || s.creatoDaId === me.id || puoFareSondaggi(me)))
+      return errore('Sondaggio non trovato.', 404);
     return rispondi({
       messaggio: await mandaMessaggio(chat, me, { ...base, tipo: 'SONDAGGIO', sondaggioId: s.id }),
     });

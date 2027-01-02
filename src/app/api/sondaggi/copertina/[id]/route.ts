@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { getCurrentUser } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { percorsoAssoluto } from '@/lib/storage';
+import { filtroSondaggi } from '@/lib/chat';
 import { loRiguarda, puoFareSondaggi } from '@/lib/sondaggi';
 
 /**
@@ -17,14 +18,14 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   if (!me) return new NextResponse('Non autenticato', { status: 401 });
 
   const { id } = await ctx.params;
-  const s = await prisma.sondaggio.findUnique({
-    where: { id },
-    select: { copertinaPath: true, copertinaTipo: true, destinatari: true, creatoDaId: true },
+  const s = await prisma.sondaggio.findFirst({
+    where: { AND: [{ id }, filtroSondaggi(me)] },
+    select: { copertinaPath: true, copertinaTipo: true, destinatari: true, creatoDaId: true, chatId: true },
   });
   if (!s?.copertinaPath) return new NextResponse('Non trovato', { status: 404 });
 
   const vede =
-    loRiguarda(s.destinatari, me.stato) || puoFareSondaggi(me) || s.creatoDaId === me.id;
+    !!s.chatId || loRiguarda(s.destinatari, me.stato) || puoFareSondaggi(me) || s.creatoDaId === me.id;
   if (!vede) return new NextResponse('Non trovato', { status: 404 });
 
   let buffer;
