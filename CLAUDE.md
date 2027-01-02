@@ -79,3 +79,8 @@ Indicazioni fisse di chi gestisce il gestionale: valgono per ogni modifica.
   sulla riga (apre già il modulo, o risponde da sola): `lib/notifiche-azioni.ts`.
 - **Una riga che si evidenzia al passaggio lo fa per intero**, da bordo a bordo
   della card e con il suo margine dentro: niente contenuto a filo del grigio.
+- **Finché il repository è pubblico, le modifiche pronte si rilasciano subito,
+  produzione compresa:** provate e con la build a posto, vanno in produzione e
+  poi su test2, test e demo, senza risparmiare sulle build. Se torna privato, i
+  minuti di compilazione si contano: si raggruppano le modifiche e si chiede
+  prima di rilasciare. Lo stato si controlla, non si dà per scontato.
