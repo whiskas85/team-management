@@ -37,7 +37,7 @@ export function FlussoChat({ iniziale }: { iniziale: number }) {
       title="Chat"
       className={`relative block rounded-md p-1.5 hover:text-ink ${qui ? 'text-nvg' : 'text-muted'}`}
     >
-      <Icona nome="commento" size={22} />
+      <Icona nome="chat" size={22} />
       {n > 0 && (
         <span className="num absolute -right-1 top-0 min-w-[15px] rounded-full bg-nvg px-1 text-center text-[9px] font-semibold leading-[15px] text-bg">
           {n > 99 ? '99+' : n}

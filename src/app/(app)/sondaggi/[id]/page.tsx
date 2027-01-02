@@ -115,7 +115,7 @@ export default async function SondaggioPage({ params }: { params: Promise<{ id: 
             {s.segreto && <BadgeSegreto />}
             {chat && (
               <Link href={`/chat/${chat.id}`} className="btn-ghost btn-sm">
-                <Icona nome="commento" size={16} /> Chat
+                <Icona nome="chat" size={16} /> Chat
               </Link>
             )}
           </>

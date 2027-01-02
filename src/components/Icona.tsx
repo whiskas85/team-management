@@ -63,6 +63,7 @@ export type NomeIcona =
   | 'email'
   | 'miPiace'
   | 'commento'
+  | 'chat'
   // le chat
   | 'microfono'
   | 'faccina'
@@ -204,6 +205,8 @@ const PATHS: Record<NomeIcona, string> = {
     'M12 6.5C10.5 5 8.5 4.4 6 4.4H4v13h2c2.5 0 4.5.6 6 2m0-13c1.5-1.5 3.5-2.1 6-2.1h2v13h-2c-2.5 0-4.5.6-6 2m0-13v13',
   miPiace:
     'M7 10.5v9.5H4.5a1 1 0 0 1-1-1v-7.5a1 1 0 0 1 1-1H7Zm0 0 4.3-6.8a1 1 0 0 1 1.8.5V9.5h5a2 2 0 0 1 2 2.4l-1.3 6.1a2 2 0 0 1-2 1.5H7',
+  // mdi:comment-outline (è un profilo pieno, vedi PIENE): le chat
+  chat: 'M9,22A1,1 0 0,1 8,21V18H4A2,2 0 0,1 2,16V4C2,2.89 2.9,2 4,2H20A2,2 0 0,1 22,4V16A2,2 0 0,1 20,18H13.9L10.2,21.71C10,21.9 9.75,22 9.5,22V22H9M10,16V19.08L13.08,16H20V4H4V16H10Z',
   commento: 'M4 5h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H9l-4 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z',
   scudo:
     'M12 3l7.5 2.7v5.6c0 4.3-3.1 8.3-7.5 9.7-4.4-1.4-7.5-5.4-7.5-9.7V5.7L12 3Zm-3 8.8 2.2 2.2L15.5 10',
@@ -231,7 +234,7 @@ export const eIcona = (nome: string): nome is NomeIcona => Object.hasOwn(PATHS, 
  * Le icone disegnate piene (prese da Material Design Icons) invece che di
  * contorno: la matita di «Modifica» è mdi:pencil.
  */
-const PIENE = new Set<NomeIcona>(['play', 'pausa', 'tutto', 'modifica', 'puntini']);
+const PIENE = new Set<NomeIcona>(['play', 'pausa', 'tutto', 'modifica', 'puntini', 'chat']);
 
 export function Icona({
   nome,

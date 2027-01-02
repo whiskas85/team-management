@@ -120,7 +120,7 @@ export function SchedaPersona({
                     router.push(`/chat/${e.id}`);
                   }}
                 >
-                  {dentro('commento', 'Scrivi')}
+                  {dentro('chat', 'Scrivi')}
                 </button>
               )}
               {tel && (

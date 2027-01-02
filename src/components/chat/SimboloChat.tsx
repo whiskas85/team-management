@@ -22,7 +22,7 @@ export function SimboloChat({
         chat.id ? 'text-nvg' : 'text-muted'
       }`}
     >
-      <Icona nome="commento" size={19} />
+      <Icona nome="chat" size={19} />
       {chat.nonLetti > 0 && (
         <span className="num absolute -right-2 -top-2 min-w-5 rounded-full bg-nvg px-1 text-center text-[11px] font-semibold leading-5 text-nvgink">
           {chat.nonLetti > 99 ? '99+' : chat.nonLetti}

@@ -322,7 +322,7 @@ export const vociMenu = cache(async (): Promise<VoceMenu[]> => {
           {
             href: '/chat',
             label: 'Chat',
-            icona: 'commento' as const,
+            icona: 'chat' as const,
             gruppo: 'principale' as const,
             badge: await chatDaLeggere(utente),
           },
