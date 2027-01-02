@@ -3,13 +3,14 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { esciDalGruppo } from '@/actions/chat';
 import { EMOJI_CHAT, type Intesta, type MessaggioVisto, type PaginaMessaggi } from '@/lib/chat-tipi';
 import { Icona } from '../Icona';
-import { BottoneModale } from '../Modale';
 import { mostraToast } from '../Toast';
 import { Bolla } from './Bolla';
 import { Finestra } from './Finestra';
 import { InfoChat } from './InfoChat';
+import { MenuChat } from './MenuChat';
 import { Scrivi, breve } from './Scrivi';
 import { Faccia, FacciaChat, giorno, ora, quando } from './pezzi';
 import { chiedi, messaggioErrore, useVivo } from './vivo';
@@ -49,6 +50,7 @@ export function Conversazione({
   const [aperto, setAperto] = useState<MessaggioVisto | null>(null);
   const [foto, setFoto] = useState<MessaggioVisto | null>(null);
   const [acceso, setAcceso] = useState<string | null>(null);
+  const [info, setInfo] = useState(false);
   const [inFondo, setInFondo] = useState(true);
   const [nuovi, setNuovi] = useState(0);
   const [scrivono, setScrivono] = useState<Record<string, { nome: string; cosa: string; fino: number }>>({});
@@ -249,6 +251,20 @@ export function Conversazione({
     }
   }, [altri, id, messaggi]);
 
+  const silenzia = async () => {
+    if (!chat) return;
+    const nuova = !chat.silenziata;
+    const metti = (silenziata: boolean) => setChat((c) => c && { ...c, silenziata });
+    metti(nuova);
+    try {
+      await chiedi(`/api/chat/${chat.id}/stato`, { silenziata: nuova });
+      onCambiata();
+    } catch (e) {
+      metti(!nuova);
+      male(e);
+    }
+  };
+
   const giu = () => {
     scorre.current?.scrollTo({ top: 0, behavior: 'smooth' });
     setNuovi(0);
@@ -379,42 +395,38 @@ export function Conversazione({
             </span>
           </button>
           {chat ? (
-            <BottoneModale
-              etichetta={`Informazioni su ${chat.nome}`}
-              titolo={chat.nome}
-              className="flex min-w-0 flex-1 items-center gap-3 rounded-md px-1 py-0.5 text-left"
-              faccia={
-                <>
-                  <FacciaChat tipo={chat.tipo} persona={chat.persona} />
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1.5">
-                      <span className="truncate font-semibold">{chat.nome}</span>
-                      {chat.silenziata && (
-                        <span className="text-muted">
-                          <Icona nome="silenzio" size={14} />
-                        </span>
-                      )}
-                    </span>
-                    <span className="block truncate text-xs text-muted">{sotto()}</span>
+            <>
+              <button
+                type="button"
+                onClick={() => setInfo(true)}
+                aria-label={`Informazioni su ${chat.nome}`}
+                className="flex min-w-0 flex-1 items-center gap-3 rounded-md px-1 py-0.5 text-left"
+              >
+                <FacciaChat tipo={chat.tipo} persona={chat.persona} />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-1.5">
+                    <span className="truncate font-semibold">{chat.nome}</span>
+                    {chat.silenziata && (
+                      <span className="text-muted">
+                        <Icona nome="silenzio" size={14} />
+                      </span>
+                    )}
                   </span>
-                </>
-              }
-            >
-              {(chiudi) => (
-                <InfoChat
-                  chat={chat}
-                  onCambiata={() => {
-                    intesta();
-                    onCambiata();
-                  }}
-                  onVia={() => {
-                    chiudi();
-                    onCambiata();
-                    onIndietro();
-                  }}
-                />
-              )}
-            </BottoneModale>
+                  <span className="block truncate text-xs text-muted">{sotto()}</span>
+                </span>
+              </button>
+              <MenuChat
+                chat={chat}
+                onInfo={() => setInfo(true)}
+                onSilenzia={silenzia}
+                onEsci={async () => {
+                  const e = await esciDalGruppo(chat.id).catch(() => ({ errore: 'Niente rete: riprova fra poco.' }));
+                  if (e.errore) return mostraToast(e.errore, 'errore');
+                  onCambiata();
+                  onIndietro();
+                }}
+              />
+            </>
           ) : (
             <div className="h-12" />
           )}
@@ -592,6 +604,34 @@ export function Conversazione({
           }}
           onFai={(corpo) => fai(aperto, corpo)}
         />
+      )}
+
+      {info && chat && (
+        <Finestra
+          titolo={chat.tipo === 'PRIVATA' ? 'Informazioni sulla persona' : 'Informazioni sulla chat'}
+          onChiuso={() => setInfo(false)}
+        >
+          {(chiudi) => (
+            <InfoChat
+              chat={chat}
+              onSilenzia={silenzia}
+              onSalta={(mid) => {
+                chiudi();
+                // prima si chiude la finestra, che ferma lo scorrimento sotto
+                setTimeout(() => void salta(mid).catch(male), 350);
+              }}
+              onCambiata={() => {
+                intesta();
+                onCambiata();
+              }}
+              onVia={() => {
+                chiudi();
+                onCambiata();
+                onIndietro();
+              }}
+            />
+          )}
+        </Finestra>
       )}
 
       {foto?.file && (

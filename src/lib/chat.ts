@@ -11,7 +11,7 @@ import { collegato, dillo, haDavanti, type Novita } from './chat-vivo';
 import { avvisaChat } from './push';
 import { linkVedi } from './vedi';
 import { eliminaAllegato, type RegoleFile } from './storage';
-import type { Intesta, MessaggioVisto, PersonaChat, RigaChat } from './chat-tipi';
+import type { Intesta, MessaggioVisto, PersonaChat, RigaChat, SchedaChat } from './chat-tipi';
 import type { EventoLista } from '@/components/CardEvento';
 
 /**
@@ -457,6 +457,46 @@ export async function elencoChat(me: Io): Promise<RigaChat[]> {
       archiviata: archiviata(c),
     };
   });
+}
+
+/**
+ * La scheda di una persona dentro le chat. Si apre di chi si potrebbe scegliere
+ * e di chi si incontra in una chat; di chiunque altro non si dice nemmeno che
+ * esiste. Le chat in comune sono le mie in cui c'è anche lei, mai le sue.
+ */
+export async function schedaChat(id: string, me: Io): Promise<SchedaChat | null> {
+  const u = await prisma.user.findUnique({
+    where: { id },
+    select: { ...PERSONA, telefono: true, email: true, frase: true, ruoli: RUOLI_PER_PERMESSI },
+  });
+  if (!u) return null;
+  const [insieme, sceglibile] = await Promise.all([
+    prisma.chat.findMany({
+      where: { AND: [daMostrare(me), filtroChat(conPermessi(u))] },
+      orderBy: { ultimoIl: 'desc' },
+      include: conRegole,
+    }),
+    prisma.user.count({ where: { AND: [{ id }, sceglibili(me)] } }),
+  ]);
+  if (id !== me.id && insieme.length === 0 && (!sceglibile || !vedeAttivitaSquadra(me.stato))) return null;
+  const persona = personaChat(u, me);
+  const compagni = vedeAttivitaSquadra(me.stato) && vedeAttivitaSquadra(u.stato);
+  const cognomi = compagni || (isContatto(u.stato) && puo(me, 'nuovi.vedi'));
+  const intero = `${u.nome} ${u.cognome}`.trim();
+  return {
+    ...persona,
+    intero: cognomi && intero !== persona.nome ? intero : null,
+    collegato: collegato(u.id),
+    nuovo: isNuovo(u.stato),
+    io: u.id === me.id,
+    telefono: compagni ? u.telefono : null,
+    email: compagni ? u.email : null,
+    frase: compagni ? u.frase : null,
+    scheda: compagni ? `/operatori/${u.id}` : null,
+    comuni: insieme
+      .filter((c) => c.tipo !== 'PRIVATA')
+      .map((c) => ({ id: c.id, tipo: c.tipo, nome: titolo(c, null), sotto: sottotitolo(c) })),
+  };
 }
 
 /** In quante chat c'è qualcosa da leggere: il numero del menu. Le silenziate non contano. */

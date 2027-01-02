@@ -11,32 +11,52 @@ import {
   togliPersona,
   type EsitoChat,
 } from '@/actions/chat';
-import type { DocumentoChat, Intesta, MembroVisto } from '@/lib/chat-tipi';
+import type { DocumentoChat, FotoChat, Intesta, MembroVisto } from '@/lib/chat-tipi';
 import { mega } from '@/lib/allegati';
 import { Icona } from '../Icona';
 import { BottoneModale, useModale } from '../Modale';
 import { PiedeFinestra } from '../PiedeFinestra';
 import { mostraToast } from '../Toast';
-import { ElencoPersone, Faccia, InGruppi, quando } from './pezzi';
+import { ElencoPersone, Faccia, FacciaChat, InGruppi, quando } from './pezzi';
+import { Cima, SchedaPersona } from './SchedaPersona';
 import { chiedi, messaggioErrore } from './vivo';
+
+/** Quante foto si vedono subito. */
+const POCHE = 8;
+const COSA = {
+  PRIVATA: 'Chat',
+  GRUPPO: 'Gruppo',
+  EVENTO: 'Attività',
+  ROSA: 'Chat della rosa',
+  NUOVI: 'Chat dei nuovi',
+} as const;
 
 /** Chi c'è, i documenti, le notifiche: quello che si apre toccando il nome della chat. */
 export function InfoChat({
   chat,
   onCambiata,
+  onSilenzia,
+  onSalta,
   onVia,
 }: {
   chat: Intesta;
   onCambiata: () => void;
+  onSilenzia: () => void;
+  /** Va a quel messaggio. */
+  onSalta: (id: string) => void;
   /** La chat non c'è più, per me o per tutti. */
   onVia: () => void;
 }) {
   const [documenti, setDocumenti] = useState<DocumentoChat[] | null>(null);
-  const [zitta, setZitta] = useState(chat.silenziata);
+  const [foto, setFoto] = useState<FotoChat[] | null>(null);
+  const [tutte, setTutte] = useState(false);
 
   useEffect(() => {
-    chiedi<{ documenti: DocumentoChat[] }>(`/api/chat/${chat.id}/documenti`)
-      .then((d) => setDocumenti(d.documenti))
+    chiedi<{ documenti: DocumentoChat[]; foto: FotoChat[] }>(`/api/chat/${chat.id}/documenti`)
+      .then((d) => {
+        setDocumenti(d.documenti);
+        setFoto(d.foto);
+      })
       .catch((e) => mostraToast(messaggioErrore(e), 'errore'));
   }, [chat.id]);
 
@@ -46,31 +66,23 @@ export function InfoChat({
     else poi();
   };
 
-  return (
-    <div className="min-h-[65dvh] space-y-6">
+  const impostazioni = (
+    <>
       <div className="-mx-5">
         <button
           type="button"
           role="switch"
-          aria-checked={!zitta}
+          aria-checked={!chat.silenziata}
           className="flex w-full items-center gap-3 px-5 py-2.5 text-left text-sm hover:bg-surface2"
-          onClick={async () => {
-            const nuova = !zitta;
-            setZitta(nuova);
-            try {
-              await chiedi(`/api/chat/${chat.id}/stato`, { silenziata: nuova });
-              onCambiata();
-            } catch (e) {
-              setZitta(!nuova);
-              mostraToast(messaggioErrore(e), 'errore');
-            }
-          }}
+          onClick={onSilenzia}
         >
-          <Icona nome={zitta ? 'silenzio' : 'avvisi'} size={18} />
+          <Icona nome={chat.silenziata ? 'silenzio' : 'avvisi'} size={18} />
           <span className="flex-1">Notifiche di questa chat</span>
-          <span className={`relative h-6 w-10 shrink-0 rounded-full ${zitta ? 'bg-line' : 'bg-nvg'}`}>
+          <span className={`relative h-6 w-10 shrink-0 rounded-full ${chat.silenziata ? 'bg-line' : 'bg-nvg'}`}>
             <span
-              className={`absolute top-1 h-4 w-4 rounded-full bg-white transition-all ${zitta ? 'left-1' : 'left-5'}`}
+              className={`absolute top-1 h-4 w-4 rounded-full bg-white transition-all ${
+                chat.silenziata ? 'left-1' : 'left-5'
+              }`}
             />
           </span>
         </button>
@@ -84,17 +96,33 @@ export function InfoChat({
         )}
       </div>
 
-      {chat.tipo === 'GRUPPO' && chat.amministro && (
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="titolo-sezione">Nome del gruppo</p>
-            <p className="truncate text-sm">{chat.nome}</p>
-          </div>
-          <BottoneModale etichetta="Modifica il nome" className="btn-ghost btn-sm">
-            <Nome chat={chat} onFatto={onCambiata} />
-          </BottoneModale>
+      <section>
+        <p className="titolo-sezione">Foto</p>
+        <p className="mb-2 text-sm text-muted">
+          {foto === null ? 'Un momento…' : foto.length === 0 ? 'Ancora nessuna' : 'Toccandone una si va al messaggio'}
+        </p>
+        <div className="grid grid-cols-4 gap-1">
+          {foto?.slice(0, tutte ? undefined : POCHE).map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => onSalta(f.id)}
+              aria-label="Vai alla foto"
+              className="aspect-square overflow-hidden rounded-md bg-surface2"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={f.url} alt="" loading="lazy" className="h-full w-full object-cover" />
+            </button>
+          ))}
         </div>
-      )}
+        {!tutte && foto && foto.length > POCHE && (
+          <div className="mt-2 flex justify-end">
+            <button type="button" className="btn-ghost btn-sm" onClick={() => setTutte(true)}>
+              Altre {foto.length - POCHE}
+            </button>
+          </div>
+        )}
+      </section>
 
       <section>
         <p className="titolo-sezione">Documenti</p>
@@ -138,6 +166,35 @@ export function InfoChat({
           })}
         </ul>
       </section>
+
+    </>
+  );
+
+  // in una privata la scheda è quella della persona
+  if (chat.tipo === 'PRIVATA' && chat.persona)
+    return (
+      <SchedaPersona id={chat.persona.id} inPrivata>
+        {impostazioni}
+      </SchedaPersona>
+    );
+
+  return (
+    <div className="min-h-[70dvh] space-y-6">
+      <Cima
+        faccia={<FacciaChat tipo={chat.tipo} persona={chat.persona} size="xl" />}
+        nome={
+          <>
+            <span className="min-w-0 break-words">{chat.nome}</span>
+            {chat.tipo === 'GRUPPO' && chat.amministro && (
+              <BottoneModale etichetta="Modifica il nome" className="shrink-0 p-1.5 text-muted hover:text-ink">
+                <Nome chat={chat} onFatto={onCambiata} />
+              </BottoneModale>
+            )}
+          </>
+        }
+        sotto={`${COSA[chat.tipo]}${chat.sotto ? ` · ${chat.sotto}` : ''}`}
+      />
+      {impostazioni}
 
       {chat.tipo !== 'PRIVATA' && (
         <Membri
@@ -230,20 +287,31 @@ export function Membri({
           persone={membri}
           riga={(m) => (
             <li key={m.id} className="flex items-center gap-3 px-5 py-2 hover:bg-surface2">
-              <span className="relative">
-                <Faccia p={m} size="md" />
-                {m.collegato && (
-                  <span
-                    title="Online"
-                    className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-surface bg-nvg"
-                  />
-                )}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm">{m.io ? `${m.nome} (tu)` : m.nome}</span>
-                {m.admin && gruppo && <span className="block text-xs text-muted">Amministra</span>}
-                {!gruppo && m.aMano && <span className="block text-xs text-muted">Aggiunto a mano</span>}
-              </span>
+              <BottoneModale
+                etichetta={`Scheda di ${m.nome}`}
+                titolo={m.nome}
+                className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                faccia={
+                  <>
+                    <span className="relative">
+                      <Faccia p={m} size="md" />
+                      {m.collegato && (
+                        <span
+                          title="Online"
+                          className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-surface bg-nvg"
+                        />
+                      )}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm">{m.io ? `${m.nome} (tu)` : m.nome}</span>
+                      {m.admin && gruppo && <span className="block text-xs text-muted">Amministra</span>}
+                      {!gruppo && m.aMano && <span className="block text-xs text-muted">Aggiunto a mano</span>}
+                    </span>
+                  </>
+                }
+              >
+                <SchedaPersona id={m.id} />
+              </BottoneModale>
               {comando && gruppo && !m.io && (
                 <button
                   type="button"

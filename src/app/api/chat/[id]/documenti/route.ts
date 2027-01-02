@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { entra, rispondi } from '@/lib/chat-rotte';
 import { linkDocumento, personaChat } from '@/lib/chat';
-import type { DocumentoChat } from '@/lib/chat-tipi';
+import type { DocumentoChat, FotoChat } from '@/lib/chat-tipi';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,7 +16,7 @@ const CHI = {
 } as const;
 
 /**
- * I documenti della chat. In quella di un'attività sono gli allegati
+ * Le foto e i documenti della chat. In quella di un'attività sono gli allegati
  * dell'attività: quelli che c'erano già e quelli mandati da qui, che sono gli
  * stessi.
  */
@@ -25,6 +25,15 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   if (e instanceof NextResponse) return e;
   const { me, chat } = e;
 
+  const foto: FotoChat[] = (
+    await prisma.messaggioChat.findMany({
+      where: { chatId: chat.id, tipo: 'FOTO', eliminatoIl: null, filePath: { not: null } },
+      orderBy: { creatoIl: 'desc' },
+      take: 60,
+      select: { id: true },
+    })
+  ).map((m) => ({ id: m.id, url: `/api/chat/file/${m.id}` }));
+
   if (chat.eventoId) {
     const allegati = await prisma.allegatoEvento.findMany({
       where: { eventId: chat.eventoId },
@@ -32,6 +41,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
       include: { caricatoDa: { select: CHI } },
     });
     return rispondi({
+      foto,
       documenti: allegati.map(
         (a): DocumentoChat => ({
           id: a.id,
@@ -52,6 +62,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
     include: { autore: { select: CHI } },
   });
   return rispondi({
+    foto,
     documenti: messaggi.map(
       (m): DocumentoChat => ({
         id: m.id,

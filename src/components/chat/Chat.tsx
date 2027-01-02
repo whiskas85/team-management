@@ -147,11 +147,32 @@ export function Chat({
     </li>
   );
 
+  // nella barra sul computer; sul telefono è il tondo sopra l'elenco, a portata di pollice
+  const nuova = (className: string, faccia?: React.ReactNode) =>
+    (privata || gruppi) && (
+      <BottoneModale
+        etichetta="Nuova chat"
+        icona="aggiungi"
+        soloIcona
+        faccia={faccia}
+        className={className}
+      >
+        <NuovaChat
+          privata={privata}
+          gruppi={gruppi}
+          onAperta={(id) => {
+            aggiorna();
+            apri(id);
+          }}
+        />
+      </BottoneModale>
+    );
+
   return (
-    <div className="card -mx-4 overflow-hidden rounded-none border-x-0 !p-0 md:mx-0 md:grid md:h-[calc(100dvh-11.5rem)] md:min-h-[26rem] md:grid-cols-[20rem_1fr] md:rounded-lg md:border-x">
+    <div className="card -mx-4 overflow-hidden rounded-none !p-0 max-md:-mt-4 max-md:border-0 max-md:bg-transparent md:mx-0 md:grid md:h-[calc(100dvh-11.5rem)] md:min-h-[26rem] md:grid-cols-[20rem_1fr] md:rounded-lg">
       <div className="flex min-h-0 flex-col md:border-r md:border-line">
         {/* alta come la testata della chat accanto (Conversazione): la riga sotto è una sola */}
-        <div className="flex shrink-0 items-center gap-2 border-b border-line p-3 md:h-16 md:py-0">
+        <div className="flex shrink-0 items-center gap-2 px-4 py-2 md:h-16 md:border-b md:border-line md:px-3 md:py-0">
           <input
             className="input min-w-0 flex-1"
             type="search"
@@ -163,30 +184,14 @@ export function Chat({
           {impostazioni && (
             <BottoneModale
               etichetta="Impostazioni delle chat"
-              icona="impostazioni"
+              icona="puntini"
               soloIcona
-              className="btn-ghost !px-2.5"
+              className="btn-ghost !px-2.5 max-md:-mr-2 max-md:border-transparent max-md:bg-transparent"
             >
               <ImpostazioniChat onCambiata={aggiorna} />
             </BottoneModale>
           )}
-          {(privata || gruppi) && (
-            <BottoneModale
-              etichetta="Nuova chat"
-              icona="aggiungi"
-              soloIcona
-              className="btn-primary !px-2.5"
-            >
-              <NuovaChat
-                privata={privata}
-                gruppi={gruppi}
-                onAperta={(id) => {
-                  aggiorna();
-                  apri(id);
-                }}
-              />
-            </BottoneModale>
-          )}
+          {nuova('btn-primary !px-2.5 max-md:hidden')}
         </div>
         <div className="min-h-0 flex-1 md:overflow-y-auto">
           {trovate.length === 0 && (
@@ -211,6 +216,12 @@ export function Chat({
           )}
         </div>
       </div>
+
+      {!aperta &&
+        nuova(
+          'fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-20 grid h-14 w-14 place-items-center rounded-full bg-nvg text-bg shadow-lg md:hidden',
+          <Icona nome="aggiungi" size={24} />,
+        )}
 
       {aperta ? (
         <div

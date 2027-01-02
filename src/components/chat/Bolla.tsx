@@ -84,7 +84,9 @@ export const Bolla = memo(function Bolla({
   return (
     <div
       id={`m-${m.id}`}
-      className={`group flex items-end gap-2 rounded-lg transition-colors duration-700 ${
+      // col dito il testo non si seleziona: tenendo premuto si apre il menu, e
+      // Android ci metterebbe sopra le maniglie e la ricerca di Google
+      className={`group flex items-end gap-2 rounded-lg transition-colors duration-700 [@media(pointer:coarse)]:select-none [@media(pointer:coarse)]:[-webkit-touch-callout:none] ${
         m.mio ? 'justify-end' : ''
       } ${acceso ? 'bg-nvg/15' : ''}`}
       onTouchStart={(e) => {

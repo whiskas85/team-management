@@ -105,6 +105,24 @@ export type DocumentoChat = {
   evento: boolean;
 };
 
+export type FotoChat = { id: string; url: string };
+
+/** La persona, toccandone il nome: quello che chi guarda può saperne. */
+export type SchedaChat = PersonaChat & {
+  /** Nome e cognome, se sopra c'è il callsign e chi guarda li può leggere. */
+  intero: string | null;
+  collegato: boolean;
+  nuovo: boolean;
+  io: boolean;
+  /** I recapiti, il motto e la scheda: solo fra compagni di squadra. */
+  telefono: string | null;
+  email: string | null;
+  frase: string | null;
+  scheda: string | null;
+  /** Le chat in cui siamo tutti e due. Delle altre non si dice niente. */
+  comuni: { id: string; tipo: TipoChat; nome: string; sotto: string | null }[];
+};
+
 export type GifTrovata = { id: string; url: string; anteprima: string; larghezza: number; altezza: number };
 
 export const EMOJI_CHAT = ['👍', '❤️', '😂', '😮', '😢', '🙏', '🔥', '👏'] as const;

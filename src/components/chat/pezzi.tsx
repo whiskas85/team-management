@@ -15,7 +15,7 @@ const SIMBOLO: Record<TipoChat, NomeIcona> = {
   NUOVI: 'nuovi',
 };
 
-export function Faccia({ p, size = 'base' }: { p: PersonaChat; size?: 'sm' | 'md' | 'base' | 'lg' }) {
+export function Faccia({ p, size = 'base' }: { p: PersonaChat; size?: 'sm' | 'md' | 'base' | 'lg' | 'xl' }) {
   return (
     <AvatarPersona
       size={size}
@@ -32,16 +32,16 @@ export function FacciaChat({
 }: {
   tipo: TipoChat;
   persona: PersonaChat | null;
-  size?: 'md' | 'base';
+  size?: 'md' | 'base' | 'xl';
 }) {
   if (persona) return <Faccia p={persona} size={size} />;
   return (
     <span
       className={`inline-flex shrink-0 items-center justify-center rounded-full border border-nvg/30 bg-nvg/10 text-nvg ${
-        size === 'md' ? 'h-8 w-8' : 'h-11 w-11'
+        size === 'xl' ? 'h-24 w-24' : size === 'md' ? 'h-8 w-8' : 'h-11 w-11'
       }`}
     >
-      <Icona nome={SIMBOLO[tipo]} size={size === 'md' ? 16 : 20} />
+      <Icona nome={SIMBOLO[tipo]} size={size === 'xl' ? 40 : size === 'md' ? 16 : 20} />
     </span>
   );
 }

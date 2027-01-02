@@ -33,6 +33,12 @@ accanto a ZERO DARK.
 - Risposte, reazioni, foto, documenti, vocali, GIF, sondaggi, messaggi in cima,
   spunte di lettura, «sta scrivendo» e chi è online. I messaggi si cambiano e si
   eliminano.
+- **Vocali**: si tiene premuto il microfono e si parla, lasciandolo parte; scorrendo
+  in su si blocca e si continua a mani libere, a sinistra si annulla.
+- Le emoticon dentro la casella, con le GIF; la fotocamera accanto alla graffetta.
+- **Toccando la persona in alto** si apre la sua scheda: recapiti (fra compagni di
+  squadra), notifiche, foto e documenti, e le chat in comune. Accanto al nome, i tre
+  puntini con il menu della chat.
 - **Sondaggi**: uno nuovo lo fa chiunque nella chat e lo vede solo chi è lì; chi
   può fare i sondaggi della squadra pubblica in chat anche quelli.
 - Una notifica per ogni messaggio, raccolta per chat; ogni chat si silenzia.
@@ -41,7 +47,7 @@ accanto a ZERO DARK.
 - Permessi nuovi, sotto Comunicazione: scrivere in privato, creare gruppi, gestire
   le chat della rosa e dei nuovi, accendere le GIF. Un nuovo risponde a chi gli
   scrive, ma non comincia lui.
-- Le GIF si accendono dall'ingranaggio delle chat con una chiave di GIPHY.
+- Le GIF si accendono dai tre puntini accanto alla ricerca delle chat con una chiave di GIPHY.
 
 ### Cambiato
 
