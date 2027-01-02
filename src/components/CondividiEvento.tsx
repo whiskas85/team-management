@@ -79,7 +79,7 @@ export function CondividiEvento({
     <button
       type="button"
       onClick={condividi}
-      className="btn-ghost btn-sm px-2"
+      className="btn-ghost btn-sm h-9 w-9 !p-0"
       aria-label={etichetta}
       title={etichetta}
     >

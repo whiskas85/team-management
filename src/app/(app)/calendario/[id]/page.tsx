@@ -1434,10 +1434,6 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
               faAppello && iniziata && <Badge tono="warn">Appello da fare</Badge>
             )}
 
-            {(chatQui || chatDaEntrare) && (
-              <SimboloChat eventoId={evento.id} chat={chatQui ?? { id: null, nonLetti: 0 }} />
-            )}
-
             {/* quanto manca per decidere: una data costringe a fare il conto a
                 mente, un conto alla rovescia no */}
             {/* chiuse, lo dice il badge al posto dei pulsanti: qui sarebbe doppio */}
@@ -1818,9 +1814,16 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
               {/* Una bozza non si condivide: chi riceve il link non vedrebbe
                   niente. Da rilasciata in poi sì, anche a cose fatte — di una
                   giocata finita si manda volentieri il racconto. */}
-              {!bozza && (
-                <CondividiEvento indirizzo={indirizzoPagina} etichetta="Condividi l’attività" />
-              )}
+              {/* la chat sotto al condividi; di fianco, se c'è spazio, con il
+                  condividi che resta nell'angolo */}
+              <div className="flex shrink-0 flex-col items-center gap-2 sm:flex-row-reverse">
+                {!bozza && (
+                  <CondividiEvento indirizzo={indirizzoPagina} etichetta="Condividi l’attività" />
+                )}
+                {(chatQui || chatDaEntrare) && (
+                  <SimboloChat eventoId={evento.id} chat={chatQui ?? { id: null, nonLetti: 0 }} />
+                )}
+              </div>
             </div>
 
             {/* Se fa parte di una giornata più grande, si dice qui: altrimenti
