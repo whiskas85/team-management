@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
-import path from 'path';
-import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { entra, errore, rispondi } from '@/lib/chat-rotte';
 import {
+  cartellaDocumenti,
   chiusa,
   intestaChat,
   leggiMessaggi,
+  mandaDocumento,
   mandaMessaggio,
   REGOLE_DOCUMENTO_CHAT,
   REGOLE_FOTO_CHAT,
@@ -14,6 +14,8 @@ import {
 } from '@/lib/chat';
 import { MAX_TESTO_CHAT } from '@/lib/chat-tipi';
 import { gifAmmessa } from '@/lib/gif';
+import { puo } from '@/lib/permessi';
+import { filtroVisibilita } from '@/lib/query';
 import { puoFareSondaggi } from '@/lib/sondaggi';
 import { percorsoAssoluto, salvaAllegato } from '@/lib/storage';
 
@@ -97,42 +99,8 @@ export async function POST(req: Request, ctx: Ctx) {
         });
       }
       if (tipo === 'DOCUMENTO') {
-        if (!chat.eventoId) {
-          const f = await salvaAllegato(file, 'chat', REGOLE_DOCUMENTO_CHAT);
-          return rispondi({
-            messaggio: await mandaMessaggio(chat, me, { ...base, ...f, tipo: 'DOCUMENTO', testo }),
-          });
-        }
-        // nella chat di un'attività il documento è dell'attività: sta fra i
-        // suoi allegati, e il messaggio lo indica. Alle squadre ospiti non si
-        // vede finché chi la tiene in mano non mette la spunta
-        const f = await salvaAllegato(file, 'allegati', REGOLE_DOCUMENTO_CHAT);
-        const ultimi = await prisma.allegatoEvento.aggregate({
-          where: { eventId: chat.eventoId },
-          _max: { ordine: true },
-        });
-        const allegato = await prisma.allegatoEvento.create({
-          data: {
-            eventId: chat.eventoId,
-            titolo: path.parse(f.fileName).name.slice(0, 120) || 'Documento',
-            pubblico: false,
-            ordine: (ultimi._max.ordine ?? -1) + 1,
-            caricatoDaId: me.id,
-            ...f,
-          },
-        });
-        revalidatePath(`/calendario/${chat.eventoId}`);
-        return rispondi({
-          messaggio: await mandaMessaggio(chat, me, {
-            ...base,
-            tipo: 'DOCUMENTO',
-            testo,
-            fileName: f.fileName,
-            fileSize: f.fileSize,
-            mimeType: f.mimeType,
-            allegatoId: allegato.id,
-          }),
-        });
+        const f = await salvaAllegato(file, cartellaDocumenti(chat), REGOLE_DOCUMENTO_CHAT);
+        return rispondi({ messaggio: await mandaDocumento(chat, me, f, { ...base, testo }) });
       }
     } catch (x) {
       return errore(x instanceof Error ? x.message : 'Il file non è arrivato.');
@@ -162,6 +130,30 @@ export async function POST(req: Request, ctx: Ctx) {
         larghezza: Math.min(2000, Math.max(1, Math.round(Number(d.larghezza)) || 200)),
         altezza: Math.min(2000, Math.max(1, Math.round(Number(d.altezza)) || 200)),
       }),
+    });
+  }
+
+  if (d.tipo === 'POSIZIONE') {
+    const { lat, lng } = d;
+    if (typeof lat !== 'number' || typeof lng !== 'number' || !(Math.abs(lat) <= 90 && Math.abs(lng) <= 180))
+      return errore('La posizione non si legge.');
+    return rispondi({ messaggio: await mandaMessaggio(chat, me, { ...base, tipo: 'POSIZIONE', lat, lng }) });
+  }
+
+  if (d.tipo === 'EVENTO') {
+    const evento = await prisma.event.findFirst({
+      where: {
+        AND: [
+          { id: String(d.eventoId) },
+          filtroVisibilita(me.stato, puo(me, 'calendario.bozze'), me.id),
+          { status: { notIn: ['CREATA', 'INVITATA'] } },
+        ],
+      },
+      select: { id: true },
+    });
+    if (!evento) return errore('Attività non trovata.', 404);
+    return rispondi({
+      messaggio: await mandaMessaggio(chat, me, { ...base, tipo: 'EVENTO', eventoId: evento.id }),
     });
   }
 

@@ -7,8 +7,10 @@ import { esciDalGruppo } from '@/actions/chat';
 import { EMOJI_CHAT, type Intesta, type MessaggioVisto, type PaginaMessaggi } from '@/lib/chat-tipi';
 import { Icona } from '../Icona';
 import { mostraToast } from '../Toast';
-import { Bolla } from './Bolla';
+import { Bolla, siInoltra } from './Bolla';
 import { Finestra } from './Finestra';
+import { condividi, siCondivide } from './fuori';
+import { Inoltra } from './Inoltra';
 import { InfoChat } from './InfoChat';
 import { MenuChat } from './MenuChat';
 import { Scrivi, breve } from './Scrivi';
@@ -50,6 +52,7 @@ export function Conversazione({
   const [aperto, setAperto] = useState<MessaggioVisto | null>(null);
   const [foto, setFoto] = useState<MessaggioVisto | null>(null);
   const [acceso, setAcceso] = useState<string | null>(null);
+  const [inoltro, setInoltro] = useState<MessaggioVisto | null>(null);
   const [info, setInfo] = useState(false);
   const [inFondo, setInFondo] = useState(true);
   const [nuovi, setNuovi] = useState(0);
@@ -304,6 +307,13 @@ export function Conversazione({
     (m: MessaggioVisto, scelte: string[]) => void fai(m, { azione: 'vota', scelte }).catch(male),
     [fai],
   );
+  const disponibilita = useCallback(
+    (m: MessaggioVisto, stato: string) =>
+      void fai(m, { azione: 'disponibilita', stato })
+        .then((d) => typeof d.ok === 'string' && mostraToast(d.ok, 'ok'))
+        .catch(male),
+    [fai],
+  );
   const rispondi = useCallback((m: MessaggioVisto) => {
     setCambio(null);
     setRispondo(m);
@@ -532,6 +542,8 @@ export function Conversazione({
                     onApri={setAperto}
                     onRispondi={rispondi}
                     onSalta={salta}
+                    onInoltra={setInoltro}
+                    onEvento={disponibilita}
                     onFoto={setFoto}
                     onReagisci={reagisci}
                     onVota={vota}
@@ -598,12 +610,27 @@ export function Conversazione({
           chat={chat}
           onChiuso={() => setAperto(null)}
           onRispondi={() => rispondi(aperto)}
+          onInoltra={() => setInoltro(aperto)}
           onCambia={() => {
             setRispondo(null);
             setCambio(aperto);
           }}
           onFai={(corpo) => fai(aperto, corpo)}
         />
+      )}
+
+      {inoltro && (
+        <Finestra titolo="Inoltra" onChiuso={() => setInoltro(null)}>
+          {(chiudi) => (
+            <Inoltra
+              m={inoltro}
+              onFatto={() => {
+                chiudi();
+                onCambiata();
+              }}
+            />
+          )}
+        </Finestra>
       )}
 
       {info && chat && (
@@ -675,6 +702,7 @@ function MenuMessaggio({
   chat,
   onChiuso,
   onRispondi,
+  onInoltra,
   onCambia,
   onFai,
 }: {
@@ -682,11 +710,15 @@ function MenuMessaggio({
   chat: Intesta;
   onChiuso: () => void;
   onRispondi: () => void;
+  onInoltra: () => void;
   onCambia: () => void;
   onFai: (corpo: Record<string, unknown>) => Promise<{ ok: unknown }>;
 }) {
   const [segnalo, setSegnalo] = useState(false);
   const [motivo, setMotivo] = useState('');
+  /** Il file già arrivato, se per condividerlo serve un altro tocco. */
+  const [pronto, setPronto] = useState<File | null>(null);
+  const [prendo, setPrendo] = useState(false);
   const [errore, setErrore] = useState<string | null>(null);
   const aperta = !chat.chiusa;
   const miaReazione = m.reazioni.find((r) => r.mia)?.emoji;
@@ -830,6 +862,44 @@ function MenuMessaggio({
                 }}
               >
                 <Icona nome="rispondi" size={18} /> Rispondi
+              </button>
+            )}
+            {siInoltra(m) && (
+              <button
+                type="button"
+                className={voce}
+                onClick={() => {
+                  chiudi();
+                  onInoltra();
+                }}
+              >
+                <Icona nome="inoltra" size={18} /> Inoltra
+              </button>
+            )}
+            {siCondivide(m) && (
+              <button
+                type="button"
+                className={voce}
+                disabled={prendo}
+                onClick={async () => {
+                  setPrendo(true);
+                  setErrore(null);
+                  try {
+                    const e = await condividi(m, pronto ?? undefined);
+                    if (typeof e === 'object') return setPronto(e.riprova);
+                    if (e === 'copiato') mostraToast('Copiato: incollalo dove vuoi.', 'ok');
+                    if (e === 'scaricato')
+                      mostraToast('Questo tipo di file il telefono non lo passa da solo: è fra i download, aprilo da lì con l’app che vuoi.', 'ok');
+                    if (e !== 'annullato') chiudi();
+                  } catch (x) {
+                    setErrore(messaggioErrore(x));
+                  } finally {
+                    setPrendo(false);
+                  }
+                }}
+              >
+                <Icona nome="condividi" size={18} />
+                {prendo ? 'Un momento…' : pronto ? 'Pronto: tocca per scegliere l’app' : 'Condividi con un’altra app'}
               </button>
             )}
             {m.testo && (

@@ -36,6 +36,11 @@ accanto a ZERO DARK.
 - **Vocali**: si tiene premuto il microfono e si parla, lasciandolo parte; scorrendo
   in su si blocca e si continua a mani libere, a sinistra si annulla.
 - Le emoticon dentro la casella, con le GIF; la fotocamera accanto alla graffetta.
+- **Posizione e attività in chat**: la posizione con la sua mappa, l'attività come card
+  piccola a cui si risponde da lì. La card la legge solo chi può vedere l'attività.
+- **Un messaggio si trascina**: a destra si cita, a sinistra si inoltra in un'altra chat.
+  E si condivide con le altre app del telefono, file compresi.
+- Fra i documenti anche ZIP, KML, KMZ e GPX.
 - **Toccando la persona in alto** si apre la sua scheda: recapiti (fra compagni di
   squadra), notifiche, foto e documenti, e le chat in comune. Accanto al nome, i tre
   puntini con il menu della chat.

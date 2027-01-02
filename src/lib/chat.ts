@@ -4,14 +4,14 @@ import { prisma } from './db';
 import { puo } from './permessi';
 import { chiPuo, RUOLI_PER_PERMESSI, conPermessi } from './ruoli';
 import { inSquadra, isContatto, isNuovo, STATI_SQUADRA, vedeAttivitaSquadra } from './domain';
-import { comeChiamare, fmtDate } from './format';
+import { comeChiamare, fmtDate, fmtDateTime } from './format';
 import { stagioneAttiva } from './stagioni';
 import { loRiguarda, eAperto, puoFareSondaggi } from './sondaggi';
 import { collegato, dillo, haDavanti, type Novita } from './chat-vivo';
 import { avvisaChat } from './push';
 import { linkVedi } from './vedi';
-import { eliminaAllegato, type RegoleFile } from './storage';
-import type { Intesta, MessaggioVisto, PersonaChat, RigaChat, SchedaChat } from './chat-tipi';
+import { copiaAllegato, eliminaAllegato, type FileSalvato, type RegoleFile } from './storage';
+import type { EventoVisto, Intesta, MessaggioVisto, PersonaChat, RigaChat, SchedaChat } from './chat-tipi';
 import type { EventoLista } from '@/components/CardEvento';
 
 /**
@@ -350,6 +350,11 @@ export function inBreve(m: {
       return `📎 ${m.fileName ?? 'Documento'}`;
     case 'SONDAGGIO':
       return `📊 ${m.sondaggio?.domanda ?? 'Sondaggio'}`;
+    case 'POSIZIONE':
+      return '📍 Posizione';
+    // il titolo no: fra chi legge c'è chi l'attività non la può vedere
+    case 'EVENTO':
+      return '📅 Attività';
     default:
       return t;
   }
@@ -573,6 +578,19 @@ const includiMessaggio = {
   rispostaA: { select: RIGA_BREVE },
   allegato: { select: { id: true, titolo: true, fileName: true, fileSize: true, mimeType: true } },
   reazioni: { include: { utente: { select: PERSONA } } },
+  evento: {
+    select: {
+      id: true,
+      titolo: true,
+      inizio: true,
+      fine: true,
+      status: true,
+      visibilita: true,
+      luogo: true,
+      field: { select: { nome: true } },
+      rsvps: { select: { userId: true, status: true, sospesa: true } },
+    },
+  },
   sondaggio: {
     include: {
       opzioni: {
@@ -603,6 +621,26 @@ function vistoSondaggio(s: NonNullable<MessaggioIntero['sondaggio']>, me: Io) {
       voti: o.voti.length,
       chi: s.segreto ? null : o.voti.map((v) => personaChat(v.utente, me).nome),
     })),
+  };
+}
+
+/** La stessa regola di `filtroVisibilita`: mandarla in chat non apre l'attività a chi non la vede. */
+function vistoEvento(e: NonNullable<MessaggioIntero['evento']>, me: Io): EventoVisto | null {
+  const mia = e.rsvps.find((r) => r.userId === me.id);
+  const aperta = e.visibilita === 'TUTTI' || (e.visibilita === 'TEAM' && vedeAttivitaSquadra(me.stato));
+  const bozza = e.status === 'CREATA' || e.status === 'INVITATA';
+  if (!puo(me, 'calendario.bozze') && (bozza || !(aperta || mia))) return null;
+  const conta = (s: string) => e.rsvps.filter((r) => r.status === s && !r.sospesa).length;
+  return {
+    id: e.id,
+    titolo: e.titolo,
+    quando: fmtDateTime(e.inizio),
+    dove: e.field?.nome ?? e.luogo,
+    mio: mia && !mia.sospesa ? mia.status : null,
+    presenti: conta('PRESENTE'),
+    forse: conta('FORSE'),
+    aperto: !bozza && !['ANNULLATA', 'CONCLUSA'].includes(e.status) && (e.fine ?? e.inizio) > new Date(),
+    annullato: e.status === 'ANNULLATA',
   };
 }
 
@@ -639,6 +677,7 @@ export function vistoMessaggio(m: MessaggioIntero, me: Io): MessaggioVisto {
       ? {
           // i documenti nel visore, dentro l'app: una pagina nuova sul telefono la chiude
           url: m.tipo === 'DOCUMENTO' ? linkDocumento(url, nome) : url,
+          grezzo: `${url}?scarica=1`,
           nome,
           peso: m.allegato?.fileSize ?? m.fileSize ?? 0,
           tipo: m.allegato?.mimeType ?? m.mimeType ?? '',
@@ -649,6 +688,9 @@ export function vistoMessaggio(m: MessaggioIntero, me: Io): MessaggioVisto {
     durata: m.durata,
     gif: via ? null : m.gifUrl,
     sondaggio: !via && m.sondaggio ? vistoSondaggio(m.sondaggio, me) : null,
+    posizione: !via && m.lat !== null && m.lng !== null ? { lat: m.lat, lng: m.lng } : null,
+    evento: !via && m.evento ? vistoEvento(m.evento, me) : null,
+    inoltrato: m.inoltrato && !via,
     reazioni: via ? [] : [...reazioni.values()],
   };
 }
@@ -775,6 +817,73 @@ export async function mandaMessaggio(
 }
 
 /**
+ * Un documento. Nella chat di un'attività è dell'attività: sta fra i suoi
+ * allegati, e il messaggio lo indica. Alle squadre ospiti non si vede finché
+ * chi la tiene in mano non mette la spunta.
+ */
+export async function mandaDocumento(
+  c: ChatConRegole,
+  me: Io,
+  f: FileSalvato,
+  base: Pick<Prisma.MessaggioChatUncheckedCreateInput, 'rispostaAId' | 'testo' | 'inoltrato'>,
+) {
+  if (!c.eventoId) return mandaMessaggio(c, me, { ...base, ...f, tipo: 'DOCUMENTO' });
+  const ultimi = await prisma.allegatoEvento.aggregate({
+    where: { eventId: c.eventoId },
+    _max: { ordine: true },
+  });
+  const allegato = await prisma.allegatoEvento.create({
+    data: {
+      eventId: c.eventoId,
+      titolo: f.fileName.replace(/\.[^.]+$/, '').slice(0, 120) || 'Documento',
+      pubblico: false,
+      ordine: (ultimi._max.ordine ?? -1) + 1,
+      caricatoDaId: me.id,
+      ...f,
+    },
+  });
+  revalidatePath(`/calendario/${c.eventoId}`);
+  const { fileName, fileSize, mimeType } = f;
+  return mandaMessaggio(c, me, {
+    ...base,
+    tipo: 'DOCUMENTO',
+    fileName,
+    fileSize,
+    mimeType,
+    allegatoId: allegato.id,
+  });
+}
+
+/** Dove stanno i documenti di una chat. */
+export const cartellaDocumenti = (c: { eventoId: string | null }) => (c.eventoId ? 'allegati' : 'chat');
+
+/**
+ * Lo stesso messaggio in un'altra chat. I file si copiano: togliendolo da una,
+ * nell'altra resta. I sondaggi no: votano quelli della chat in cui sono nati.
+ */
+export async function inoltra(id: string, c: ChatConRegole, me: Io) {
+  const m = await prisma.messaggioChat.findUnique({ where: { id }, include: { allegato: true } });
+  if (!m || m.eliminatoIl || m.tipo === 'SONDAGGIO' || m.tipo === 'SISTEMA') return null;
+  const base = { testo: m.testo, inoltrato: true };
+  if (m.tipo === 'DOCUMENTO' || m.tipo === 'FOTO' || m.tipo === 'VOCALE') {
+    const da = m.allegato ?? m;
+    if (!da.filePath) return null;
+    const documento = m.tipo === 'DOCUMENTO';
+    const f = {
+      filePath: await copiaAllegato(da.filePath, documento ? cartellaDocumenti(c) : 'chat'),
+      fileName: da.fileName ?? 'file',
+      mimeType: da.mimeType ?? 'application/octet-stream',
+      fileSize: da.fileSize ?? 0,
+    };
+    if (documento) return mandaDocumento(c, me, f, base);
+    const { larghezza, altezza, durata } = m;
+    return mandaMessaggio(c, me, { ...base, ...f, tipo: m.tipo, larghezza, altezza, durata });
+  }
+  const { tipo, gifUrl, larghezza, altezza, lat, lng, eventoId } = m;
+  return mandaMessaggio(c, me, { ...base, tipo, gifUrl, larghezza, altezza, lat, lng, eventoId });
+}
+
+/**
  * Toglie un messaggio: resta il posto, «Messaggio eliminato», ma quello che
  * c'era dentro se ne va davvero — testo, file, reazioni, e il sondaggio se era
  * nato qui. Un documento mandato nella chat di un'attività esce anche dai suoi
@@ -805,6 +914,9 @@ export async function eliminaMessaggio(id: string) {
         durata: null,
         allegatoId: null,
         sondaggioId: null,
+        eventoId: null,
+        lat: null,
+        lng: null,
       },
     }),
     ...(m.allegato ? [prisma.allegatoEvento.delete({ where: { id: m.allegato.id } })] : []),
@@ -863,7 +975,14 @@ export const REGOLE_DOCUMENTO_CHAT = regole(
     '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    '.zip': 'application/zip',
+    // mappe e tracce (ATAK, Google Earth, GPS): sono XML o archivi, e si danno
+    // solo da scaricare, mai da aprire nel browser
+    '.dpk': 'application/octet-stream',
+    '.kml': 'application/octet-stream',
+    '.kmz': 'application/octet-stream',
+    '.gpx': 'application/octet-stream',
   },
   20,
-  'Si allegano PDF, Markdown, testo, Word, Excel e PowerPoint. Le foto si mandano come foto.',
+  'Si allegano PDF, testo, Word, Excel, PowerPoint, ZIP e mappe (KML, KMZ, GPX). Le foto si mandano come foto.',
 );

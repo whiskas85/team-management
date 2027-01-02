@@ -73,6 +73,20 @@ export type SondaggioVisto = {
   opzioni: { id: string; testo: string; voti: number; chi: string[] | null }[];
 };
 
+/** La card piccola di un'attività, per chi la può vedere. */
+export type EventoVisto = {
+  id: string;
+  titolo: string;
+  quando: string;
+  dove: string | null;
+  mio: 'PRESENTE' | 'FORSE' | 'ASSENTE' | null;
+  presenti: number;
+  forse: number;
+  /** Ancora da venire, e non annullata: si può rispondere. */
+  aperto: boolean;
+  annullato: boolean;
+};
+
 export type MessaggioVisto = {
   id: string;
   tipo: TipoMessaggioChat;
@@ -83,12 +97,17 @@ export type MessaggioVisto = {
   modificato: boolean;
   eliminato: boolean;
   risposta: { id: string; chi: string | null; testo: string } | null;
-  file: { url: string; nome: string; peso: number; tipo: string } | null;
+  /** `grezzo`: il file e basta, da scaricare o passare a un'altra app. */
+  file: { url: string; grezzo: string; nome: string; peso: number; tipo: string } | null;
   larghezza: number | null;
   altezza: number | null;
   durata: number | null;
   gif: string | null;
   sondaggio: SondaggioVisto | null;
+  posizione: { lat: number; lng: number } | null;
+  /** Nulla anche se c'è, per chi non la può vedere. */
+  evento: EventoVisto | null;
+  inoltrato: boolean;
   reazioni: { emoji: string; chi: string[]; mia: boolean }[];
 };
 
@@ -126,4 +145,6 @@ export type SchedaChat = PersonaChat & {
 export type GifTrovata = { id: string; url: string; anteprima: string; larghezza: number; altezza: number };
 
 export const EMOJI_CHAT = ['👍', '❤️', '😂', '😮', '😢', '🙏', '🔥', '👏'] as const;
+/** A quante chat si inoltra in un colpo. */
+export const MAX_INOLTRI = 5;
 export const MAX_TESTO_CHAT = 4000;

@@ -6,6 +6,9 @@ import type { MessaggioVisto } from '@/lib/chat-tipi';
 import { mega } from '@/lib/allegati';
 import { Icona } from '../Icona';
 import { Faccia, ora, TestoChat } from './pezzi';
+import { Mappina } from './Allega';
+import { EventoInChat } from './EventoInChat';
+import { linkPunto } from './fuori';
 import { SondaggioInChat } from './Sondaggio';
 import { Vocale } from './Vocale';
 
@@ -13,7 +16,7 @@ const conMouse = () => typeof window !== 'undefined' && window.matchMedia('(hove
 
 /**
  * Un messaggio. Toccandolo (sul computer: tasto destro, o la freccia) si apre
- * cosa farci; trascinandolo verso sinistra si risponde, come su Telegram.
+ * cosa farci; trascinandolo verso destra si risponde, verso sinistra si inoltra.
  */
 export const Bolla = memo(function Bolla({
   m,
@@ -25,6 +28,8 @@ export const Bolla = memo(function Bolla({
   fermo,
   onApri,
   onRispondi,
+  onInoltra,
+  onEvento,
   onSalta,
   onFoto,
   onReagisci,
@@ -43,6 +48,9 @@ export const Bolla = memo(function Bolla({
   fermo: boolean;
   onApri: (m: MessaggioVisto) => void;
   onRispondi: (m: MessaggioVisto) => void;
+  onInoltra: (m: MessaggioVisto) => void;
+  /** La risposta a un'attività mandata qui. */
+  onEvento: (m: MessaggioVisto, stato: string) => void;
   onSalta: (id: string) => void;
   onFoto: (m: MessaggioVisto) => void;
   onReagisci: (m: MessaggioVisto, emoji: string) => void;
@@ -86,7 +94,7 @@ export const Bolla = memo(function Bolla({
       id={`m-${m.id}`}
       // col dito il testo non si seleziona: tenendo premuto si apre il menu, e
       // Android ci metterebbe sopra le maniglie e la ricerca di Google
-      className={`group flex items-end gap-2 rounded-lg transition-colors duration-700 [@media(pointer:coarse)]:select-none [@media(pointer:coarse)]:[-webkit-touch-callout:none] ${
+      className={`group relative flex items-end gap-2 rounded-lg transition-colors duration-700 [@media(pointer:coarse)]:select-none [@media(pointer:coarse)]:[-webkit-touch-callout:none] ${
         m.mio ? 'justify-end' : ''
       } ${acceso ? 'bg-nvg/15' : ''}`}
       onTouchStart={(e) => {
@@ -95,23 +103,34 @@ export const Bolla = memo(function Bolla({
       }}
       onTouchMove={(e) => {
         const p = presa.current;
-        if (!p || m.eliminato || fermo) return;
+        if (!p || m.eliminato) return;
         const dx = e.touches[0].clientX - p.x;
         const dy = Math.abs(e.touches[0].clientY - p.y);
         if (Math.abs(dx) > 8 || dy > 8) mosso.current = true;
         if (!p.lato) {
           if (dy > 10) presa.current = null;
-          else if (dx < -12) p.lato = true;
+          // in una chat ferma non si risponde; i sondaggi restano dove sono
+          else if ((dx > 12 && !fermo) || (dx < -12 && siInoltra(m))) p.lato = true;
         }
-        if (p.lato) setTirato(Math.max(-70, Math.min(0, dx)));
+        if (p.lato) setTirato(Math.max(siInoltra(m) ? -70 : 0, Math.min(fermo ? 0 : 70, dx)));
       }}
       onTouchEnd={() => {
-        if (tirato < -45) onRispondi(m);
+        if (tirato > 45) onRispondi(m);
+        if (tirato < -45) onInoltra(m);
         presa.current = null;
         setTirato(0);
       }}
       style={{ touchAction: 'pan-y' }}
     >
+      {tirato !== 0 && (
+        <span
+          aria-hidden
+          className={`absolute top-1/2 -translate-y-1/2 text-nvg ${tirato > 0 ? 'left-1' : 'right-1'}`}
+          style={{ opacity: Math.min(1, Math.abs(tirato) / 45) }}
+        >
+          <Icona nome={tirato > 0 ? 'rispondi' : 'inoltra'} size={20} />
+        </span>
+      )}
       {spazioFaccia && !m.mio && (
         <span className="w-8 shrink-0">{conFaccia && m.autore && <Faccia p={m.autore} size="md" />}</span>
       )}
@@ -146,6 +165,11 @@ export const Bolla = memo(function Bolla({
             <span className="italic text-muted">Messaggio eliminato</span>
           ) : (
             <>
+              {m.inoltrato && (
+                <p className={`flex items-center gap-1 text-xs italic text-muted ${soloImmagine ? 'px-3 py-1' : ''}`}>
+                  <Icona nome="inoltra" size={13} /> Inoltrato
+                </p>
+              )}
               {m.risposta && (
                 <button
                   type="button"
@@ -195,6 +219,25 @@ export const Bolla = memo(function Bolla({
                 ) : (
                   <p className="italic text-muted">Sondaggio tolto</p>
                 ))}
+              {m.posizione && (
+                <a
+                  href={linkPunto(m.posizione)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block w-60 max-w-full"
+                >
+                  <span className="block overflow-hidden rounded-lg">
+                    <Mappina {...m.posizione} altezza={130} />
+                  </span>
+                  <span className="mt-1.5 flex items-center gap-1.5 text-sm font-medium text-nvg">
+                    <Icona nome="campi" size={16} /> Apri nella mappa
+                  </span>
+                  <span className="num block text-xs text-muted">
+                    {m.posizione.lat.toFixed(5)}, {m.posizione.lng.toFixed(5)}
+                  </span>
+                </a>
+              )}
+              {m.tipo === 'EVENTO' && <EventoInChat e={m.evento} onRispondi={(s) => onEvento(m, s)} />}
               {m.testo && (
                 <span className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                   <TestoChat testo={m.testo} />
@@ -242,6 +285,8 @@ export const Bolla = memo(function Bolla({
     </div>
   );
 });
+
+export const siInoltra = (m: MessaggioVisto) => !m.eliminato && m.tipo !== 'SONDAGGIO' && m.tipo !== 'SISTEMA';
 
 /** Quanto è larga una foto: al massimo 280, e mai più alta di 340. */
 function misura(l: number | null, a: number | null) {

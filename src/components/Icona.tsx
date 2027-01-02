@@ -67,6 +67,8 @@ export type NomeIcona =
   | 'microfono'
   | 'faccina'
   | 'lucchetto'
+  | 'inoltra'
+  | 'immagine'
   | 'cancella'
   | 'rispondi'
   | 'puntina'
@@ -89,6 +91,9 @@ export type NomeIcona =
 const PATHS: Record<NomeIcona, string> = {
   // ---------------------------------------------------------------- navigazione
   faccina: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM8.5 14a4.2 4.2 0 0 0 7 0M9 9.5h.01M15 9.5h.01',
+  // la freccia di «rispondi», girata: va via da qui
+  inoltra: 'M14 6l6 6-6 6M20 12H10a6 6 0 0 0-6 6v1',
+  immagine: 'M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1ZM4 16l4.5-4.5L16 19M13.5 16l2.5-2.5 4 4M15 9h.01',
   lucchetto: 'M6.5 11h11a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1ZM8.5 11V7.5a3.5 3.5 0 0 1 7 0V11',
   // il tasto che cancella all'indietro, come sulla tastiera
   cancella: 'M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6-7 6-7ZM11.5 9.5l5 5M16.5 9.5l-5 5',

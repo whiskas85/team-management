@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { MAX_TESTO_CHAT, type GifTrovata, type Intesta, type MessaggioVisto } from '@/lib/chat-tipi';
 import { Icona } from '../Icona';
 import { BottoneModale } from '../Modale';
+import { Allega, MandaPosizione, ScegliEvento } from './Allega';
 import { CercaGif } from './CercaGif';
 import { Emoticon } from './Emoticon';
 import { Finestra } from './Finestra';
@@ -20,7 +21,6 @@ const BLOCCA = 70;
 const BUTTA = 110;
 const COME = 'Tieni premuto il microfono mentre parli: lasciandolo, parte.';
 const FORMATI_VOCE = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'];
-const DOCUMENTI = '.pdf,.md,.txt,.docx,.xlsx,.pptx';
 const FOTO = 'image/jpeg,image/png,image/webp,image/gif';
 
 /** In fondo alla chat: scrivere, allegare, registrare. */
@@ -48,7 +48,7 @@ export function Scrivi({
   const [testo, setTesto] = useState(() => bozze.get(chat.id) ?? '');
   const [file, setFile] = useState<{ tipo: 'FOTO' | 'DOCUMENTO'; files: File[]; urls: string[] } | null>(null);
   const [allega, setAllega] = useState(false);
-  const [sondaggio, setSondaggio] = useState(false);
+  const [finestra, setFinestra] = useState<'posizione' | 'sondaggio' | 'evento' | null>(null);
   const [attende, setAttende] = useState(false);
   const [errore, setErrore] = useState<string | null>(null);
   const [registra, setRegistra] = useState<number | null>(null);
@@ -281,7 +281,6 @@ export function Scrivi({
   const pieno = !!testo.trim() || !!file || !!cambio;
   const tondo = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-nvg text-nvgink';
   const dentro = 'flex h-[42px] w-10 shrink-0 items-center justify-center rounded-full text-muted hover:text-ink';
-  const voce = 'flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm hover:bg-surface2';
 
   return (
     <div
@@ -387,7 +386,11 @@ export function Scrivi({
               maxLength={MAX_TESTO_CHAT}
               placeholder={file ? 'Aggiungi due parole' : 'Messaggio'}
               aria-label="Messaggio"
-              onFocus={() => !conMouse() && setEmoticon(false)}
+              onFocus={() => {
+                if (conMouse()) return;
+                setEmoticon(false);
+                setAllega(false);
+              }}
               onBlur={(e) => {
                 cursore.current = [e.currentTarget.selectionStart, e.currentTarget.selectionEnd];
               }}
@@ -421,6 +424,7 @@ export function Scrivi({
                 type="button"
                 onClick={() => {
                   setEmoticon(false);
+                  if (!conMouse()) area.current?.blur();
                   setAllega((x) => !x);
                 }}
                 className={dentro}
@@ -564,58 +568,49 @@ export function Scrivi({
         />
       )}
 
-      {allega && (
-        <button
-          type="button"
-          aria-label="Chiudi"
-          className="fixed inset-0 z-10 cursor-default"
-          onClick={() => setAllega(false)}
+      {allega && !registrando && (
+        <Allega
+          onFile={scegli}
+          onPosizione={() => {
+            setAllega(false);
+            setFinestra('posizione');
+          }}
+          onSondaggio={() => {
+            setAllega(false);
+            setFinestra('sondaggio');
+          }}
+          onEvento={() => {
+            setAllega(false);
+            setFinestra('evento');
+          }}
         />
       )}
-      <div
-        className={`absolute bottom-full right-14 z-20 mb-1 w-56 overflow-hidden rounded-xl border border-line bg-surface py-1 shadow-2xl ${
-          allega ? '' : 'hidden'
-        }`}
-      >
-        <label className={`${voce} cursor-pointer`}>
-          <Icona nome="fotocamera" size={18} /> Foto
-          <input
-            type="file"
-            accept={FOTO}
-            multiple
-            className="sr-only"
-            onChange={(e) => {
-              scegli('FOTO', [...(e.target.files ?? [])]);
-              e.target.value = '';
-            }}
-          />
-        </label>
-        <label className={`${voce} cursor-pointer`}>
-          <Icona nome="certificato" size={18} /> Documento
-          <input
-            type="file"
-            accept={DOCUMENTI}
-            multiple
-            className="sr-only"
-            onChange={(e) => {
-              scegli('DOCUMENTO', [...(e.target.files ?? [])]);
-              e.target.value = '';
-            }}
-          />
-        </label>
-        <button
-          type="button"
-          className={voce}
-          onClick={() => {
-            setAllega(false);
-            setSondaggio(true);
-          }}
-        >
-          <Icona nome="sondaggio" size={18} /> Sondaggio
-        </button>
-      </div>
-      {sondaggio && (
-        <Finestra titolo="Sondaggio" onChiuso={() => setSondaggio(false)}>
+      {finestra === 'posizione' && (
+        <Finestra titolo="Posizione" onChiuso={() => setFinestra(null)}>
+          {() => (
+            <MandaPosizione
+              onManda={async (lat, lng) => {
+                await onManda(conRisposta({ tipo: 'POSIZIONE', lat, lng }));
+                onLascia();
+              }}
+            />
+          )}
+        </Finestra>
+      )}
+      {finestra === 'evento' && (
+        <Finestra titolo="Manda un’attività" onChiuso={() => setFinestra(null)}>
+          {() => (
+            <ScegliEvento
+              onScegli={async (eventoId) => {
+                await onManda(conRisposta({ tipo: 'EVENTO', eventoId }));
+                onLascia();
+              }}
+            />
+          )}
+        </Finestra>
+      )}
+      {finestra === 'sondaggio' && (
+        <Finestra titolo="Sondaggio" onChiuso={() => setFinestra(null)}>
           {() => (
             <NuovoSondaggio
               diSquadra={chat.sondaggiSquadra}
@@ -646,6 +641,10 @@ export function breve(m: MessaggioVisto) {
       return `📎 ${m.file?.nome ?? 'Documento'}`;
     case 'SONDAGGIO':
       return `📊 ${m.sondaggio?.domanda ?? 'Sondaggio'}`;
+    case 'POSIZIONE':
+      return '📍 Posizione';
+    case 'EVENTO':
+      return `📅 ${m.evento?.titolo ?? 'Attività'}`;
     default:
       return m.testo ?? '';
   }

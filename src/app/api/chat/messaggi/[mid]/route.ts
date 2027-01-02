@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
+import { rispondiEvento } from '@/actions/eventi';
 import { prisma } from '@/lib/db';
 import { entra, errore, rispondi } from '@/lib/chat-rotte';
-import { amministra, chiusa, dilloAllaChat, eliminaMessaggio, inBreve } from '@/lib/chat';
-import { EMOJI_CHAT, MAX_TESTO_CHAT } from '@/lib/chat-tipi';
+import { amministra, chatMia, chiusa, dilloAllaChat, eliminaMessaggio, inBreve, inoltra } from '@/lib/chat';
+import { EMOJI_CHAT, MAX_INOLTRI, MAX_TESTO_CHAT } from '@/lib/chat-tipi';
 import { comeChiamare } from '@/lib/format';
 import { registraVoto } from '@/lib/sondaggi';
 
@@ -58,6 +59,42 @@ export async function POST(req: Request, ctx: { params: Promise<{ mid: string }>
     await cambiato();
     if (chat.fissatoId === m.id) await dilloAllaChat(chat, { tipo: 'chat', chatId: chat.id });
     return rispondi({ ok: true });
+  }
+
+  // da una chat che si legge soltanto si inoltra lo stesso: conta dove va
+  if (d?.azione === 'inoltra') {
+    if (m.tipo === 'SONDAGGIO') return errore('I sondaggi restano nella loro chat.');
+    const verso = [
+      ...new Set((Array.isArray(d.chat) ? d.chat : []).filter((x): x is string => typeof x === 'string')),
+    ];
+    if (verso.length === 0) return errore('Scegli dove inoltrarlo.');
+    if (verso.length > MAX_INOLTRI) return errore(`Al massimo ${MAX_INOLTRI} chat per volta.`);
+    const mete = [];
+    // prima si guardano tutte, poi si manda: o arriva dappertutto, o da nessuna parte
+    for (const id of verso) {
+      const meta = await chatMia(id, me);
+      if (!meta) return errore('Una di queste chat non c’è più.', 404);
+      const perche = await chiusa(meta, me);
+      if (perche) return errore(perche, 403);
+      mete.push(meta);
+    }
+    for (const meta of mete)
+      if (!(await inoltra(m.id, meta, me))) return errore('Questo messaggio non si può inoltrare.');
+    return rispondi({ ok: mete.length === 1 ? 'Inoltrato.' : `Inoltrato in ${mete.length} chat.` });
+  }
+
+  // anche la risposta a un'attività vale in una chat ferma: è dell'attività
+  if (d?.azione === 'disponibilita') {
+    if (!m.eventoId) return errore('Questa attività non c’è più.');
+    if (!['PRESENTE', 'FORSE', 'ASSENTE', 'NESSUNA'].includes(String(d.stato))) return errore('Risposta non valida.');
+    const fd = new FormData();
+    fd.set('eventId', m.eventoId);
+    fd.set('status', String(d.stato));
+    // le regole sono quelle della scheda: certificato, iscrizione, adesioni chiuse
+    const esito = await rispondiEvento({}, fd);
+    if (esito.errore) return errore(esito.errore);
+    await cambiato();
+    return rispondi({ ok: esito.ok ?? true });
   }
 
   const no = await chiusa(chat, me);
