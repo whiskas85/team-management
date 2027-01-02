@@ -130,10 +130,11 @@ export async function registraVoto(
   if (!s) return { ok: false, errore: 'Sondaggio non trovato.' };
   if (s.chatId) {
     // nato in una chat: lo vota chi è in quella chat, e per gli altri non c'è
-    const { chatMia } = await import('./chat');
-    if (!(await chatMia(s.chatId, persona))) {
-      return { ok: false, errore: 'Sondaggio non trovato.' };
-    }
+    const { chatMia, chiusa } = await import('./chat');
+    const chat = await chatMia(s.chatId, persona);
+    if (!chat) return { ok: false, errore: 'Sondaggio non trovato.' };
+    const perche = await chiusa(chat, persona);
+    if (perche) return { ok: false, errore: perche };
   } else if (!loRiguarda(s.destinatari, persona.stato)) {
     return { ok: false, errore: 'Questo sondaggio non è per te.' };
   }
@@ -149,6 +150,7 @@ export async function registraVoto(
   if (valide.length === 0) {
     if (!ritiroAmmesso) return { ok: false, errore: 'Scegli almeno una risposta.' };
     await prisma.votoSondaggio.deleteMany({ where: { sondaggioId, userId: persona.id } });
+    await (await import('./chat')).dilloDelSondaggio(sondaggioId);
     return { ok: true };
   }
   if (!s.sceltaMultipla && valide.length > 1) {
@@ -161,6 +163,8 @@ export async function registraVoto(
       data: valide.map((opzioneId) => ({ sondaggioId, opzioneId, userId: persona.id })),
     }),
   ]);
+  // da qualunque porta arrivi il voto, chi lo guarda in chat vede i conti nuovi
+  await (await import('./chat')).dilloDelSondaggio(sondaggioId);
 
   return { ok: true };
 }

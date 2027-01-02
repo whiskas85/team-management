@@ -4,13 +4,14 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { esciDalGruppo } from '@/actions/chat';
-import { EMOJI_CHAT, type Intesta, type MessaggioVisto, type PaginaMessaggi } from '@/lib/chat-tipi';
+import { EMOJI_CHAT, type Intesta, type MessaggioVisto, type PaginaMessaggi, type PersonaChat } from '@/lib/chat-tipi';
 import { Icona } from '../Icona';
 import { mostraToast } from '../Toast';
 import { Bolla, siInoltra } from './Bolla';
 import { Finestra } from './Finestra';
 import { condividi, siCondivide } from './fuori';
 import { Inoltra } from './Inoltra';
+import { SchedaPersona } from './SchedaPersona';
 import { InfoChat } from './InfoChat';
 import { MenuChat } from './MenuChat';
 import { Scrivi, breve } from './Scrivi';
@@ -52,6 +53,7 @@ export function Conversazione({
   const [aperto, setAperto] = useState<MessaggioVisto | null>(null);
   const [foto, setFoto] = useState<MessaggioVisto | null>(null);
   const [acceso, setAcceso] = useState<string | null>(null);
+  const [persona, setPersona] = useState<PersonaChat | null>(null);
   const [inoltro, setInoltro] = useState<MessaggioVisto | null>(null);
   const [info, setInfo] = useState(false);
   const [inFondo, setInFondo] = useState(true);
@@ -304,7 +306,7 @@ export function Conversazione({
     [fai],
   );
   const vota = useCallback(
-    (m: MessaggioVisto, scelte: string[]) => void fai(m, { azione: 'vota', scelte }).catch(male),
+    (m: MessaggioVisto, scelte: string[]) => fai(m, { azione: 'vota', scelte }),
     [fai],
   );
   const disponibilita = useCallback(
@@ -547,6 +549,7 @@ export function Conversazione({
                     onFoto={setFoto}
                     onReagisci={reagisci}
                     onVota={vota}
+                    onPersona={setPersona}
                   />
                 </div>
               );
@@ -617,6 +620,12 @@ export function Conversazione({
           }}
           onFai={(corpo) => fai(aperto, corpo)}
         />
+      )}
+
+      {persona && (
+        <Finestra titolo={persona.nome} onChiuso={() => setPersona(null)}>
+          {() => <SchedaPersona id={persona.id} />}
+        </Finestra>
       )}
 
       {inoltro && (
@@ -923,7 +932,7 @@ function MenuMessaggio({
                 {chat.fissato?.id === m.id ? 'Togli da in cima' : 'Tieni in cima'}
               </button>
             )}
-            {m.sondaggio && !m.sondaggio.href && m.sondaggio.aperto && aperta && (m.mio || chat.amministro) && (
+            {m.sondaggio?.diChat && m.sondaggio.aperto && aperta && (m.mio || chat.amministro) && (
               <button
                 type="button"
                 className={voce}

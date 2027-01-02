@@ -288,7 +288,7 @@ export function Membri({
           riga={(m) => (
             <li key={m.id} className="flex items-center gap-3 px-5 py-2 hover:bg-surface2">
               <BottoneModale
-                etichetta={`Scheda di ${m.nome}`}
+                etichetta={`Profilo di ${m.nome}`}
                 titolo={m.nome}
                 className="flex min-w-0 flex-1 items-center gap-3 text-left"
                 faccia={

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { memo, useRef, useState } from 'react';
-import type { MessaggioVisto } from '@/lib/chat-tipi';
+import type { MessaggioVisto, PersonaChat } from '@/lib/chat-tipi';
 import { mega } from '@/lib/allegati';
 import { Icona } from '../Icona';
 import { Faccia, ora, TestoChat } from './pezzi';
@@ -34,6 +34,7 @@ export const Bolla = memo(function Bolla({
   onFoto,
   onReagisci,
   onVota,
+  onPersona,
 }: {
   m: MessaggioVisto;
   /** L'ultimo di una fila della stessa persona: lì sta la faccia. */
@@ -54,7 +55,9 @@ export const Bolla = memo(function Bolla({
   onSalta: (id: string) => void;
   onFoto: (m: MessaggioVisto) => void;
   onReagisci: (m: MessaggioVisto, emoji: string) => void;
-  onVota: (m: MessaggioVisto, scelte: string[]) => void;
+  onVota: (m: MessaggioVisto, scelte: string[]) => Promise<unknown>;
+  /** Toccata la faccia o il nome di chi scrive. */
+  onPersona: (p: PersonaChat) => void;
 }) {
   const presa = useRef<{ x: number; y: number; lato: boolean } | null>(null);
   const [tirato, setTirato] = useState(0);
@@ -132,7 +135,18 @@ export const Bolla = memo(function Bolla({
         </span>
       )}
       {spazioFaccia && !m.mio && (
-        <span className="w-8 shrink-0">{conFaccia && m.autore && <Faccia p={m.autore} size="md" />}</span>
+        <span className="w-8 shrink-0">
+          {conFaccia && m.autore && (
+            <button
+              type="button"
+              className="block rounded-full"
+              aria-label={`Profilo di ${m.autore.nome}`}
+              onClick={() => onPersona(m.autore!)}
+            >
+              <Faccia p={m.autore} size="md" />
+            </button>
+          )}
+        </span>
       )}
       <div className={`min-w-0 max-w-[82%] sm:max-w-[70%] ${m.mio ? 'text-right' : ''}`}>
         <div
@@ -152,13 +166,19 @@ export const Bolla = memo(function Bolla({
           onClick={(e) => {
             // col mouse il clic serve a selezionare il testo: lì c'è la freccia
             if (conMouse() || mosso.current) return;
-            if ((e.target as Element).closest('a, button, input, audio')) return;
+            if ((e.target as Element).closest('a, button, input, label, audio')) return;
             apri();
           }}
         >
           {conNome && !m.mio && !m.eliminato && (
             <p className={`text-[13px] font-semibold text-nvg ${soloImmagine ? 'px-3 pb-1 pt-1.5' : ''}`}>
-              {m.autore?.nome ?? 'Account eliminato'}
+              {m.autore ? (
+                <button type="button" className="text-left font-semibold" onClick={() => onPersona(m.autore!)}>
+                  {m.autore.nome}
+                </button>
+              ) : (
+                'Account eliminato'
+              )}
             </p>
           )}
           {m.eliminato ? (
@@ -217,7 +237,7 @@ export const Bolla = memo(function Bolla({
                 (m.sondaggio ? (
                   <SondaggioInChat s={m.sondaggio} fermo={fermo} onVota={(x) => onVota(m, x)} />
                 ) : (
-                  <p className="italic text-muted">Sondaggio tolto</p>
+                  <p className="italic text-muted">Un sondaggio che non puoi vedere, o tolto.</p>
                 ))}
               {m.posizione && (
                 <a

@@ -40,6 +40,11 @@ accanto a ZERO DARK.
   piccola a cui si risponde da lì. La card la legge solo chi può vedere l'attività.
 - **Un messaggio si trascina**: a destra si cita, a sinistra si inoltra in un'altra chat.
   E si condivide con le altre app del telefono, file compresi.
+- **I sondaggi in chat sono quelli del gestionale**: stesso modulo (data, chi viene,
+  decisione, scelta, con copertina e scadenza) e stesse risposte. Se ne apre uno nuovo
+  o se ne manda uno già creato. Quelli per la sola chat li trova in «Sondaggi» chi è lì.
+- **Toccando la faccia o il nome di chi scrive** si vede la persona: banner, foto,
+  frase, e il pulsante per il suo profilo.
 - Fra i documenti anche ZIP, KML, KMZ e GPX.
 - **Toccando la persona in alto** si apre la sua scheda: recapiti (fra compagni di
   squadra), notifiche, foto e documenti, e le chat in comune. Accanto al nome, i tre

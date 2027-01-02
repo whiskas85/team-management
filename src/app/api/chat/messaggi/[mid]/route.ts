@@ -7,6 +7,7 @@ import { amministra, chatMia, chiusa, dilloAllaChat, eliminaMessaggio, inBreve, 
 import { EMOJI_CHAT, MAX_INOLTRI, MAX_TESTO_CHAT } from '@/lib/chat-tipi';
 import { comeChiamare } from '@/lib/format';
 import { registraVoto } from '@/lib/sondaggi';
+import { avvisaChiusuraSondaggio } from '@/lib/sondaggi-chiusura';
 
 /** Quello che si fa su un messaggio: reagire, votare, cambiarlo, toglierlo, segnalarlo. */
 export async function POST(req: Request, ctx: { params: Promise<{ mid: string }> }) {
@@ -145,13 +146,15 @@ export async function POST(req: Request, ctx: { params: Promise<{ mid: string }>
       const scelte = Array.isArray(d.scelte) ? d.scelte.filter((x): x is string => typeof x === 'string') : [];
       const esito = await registraVoto(me, m.sondaggio.id, scelte, true);
       if (!esito.ok) return errore(esito.errore);
-      break;
+      return rispondi({ ok: true });
     }
     case 'chiudi': {
       if (!m.sondaggio?.chatId) return errore('Questo si chiude dalla pagina dei sondaggi.');
       if (m.sondaggio.creatoDaId !== me.id && !comando) return errore('Lo chiude chi l’ha fatto.', 403);
       await prisma.sondaggio.update({ where: { id: m.sondaggio.id }, data: { chiusoIl: new Date() } });
-      break;
+      await avvisaChiusuraSondaggio(m.sondaggio.id);
+      revalidatePath('/sondaggi');
+      return rispondi({ ok: true });
     }
     default:
       return errore('Non so cosa farne.');

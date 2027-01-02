@@ -16,7 +16,7 @@ import { MAX_TESTO_CHAT } from '@/lib/chat-tipi';
 import { gifAmmessa } from '@/lib/gif';
 import { puo } from '@/lib/permessi';
 import { filtroVisibilita } from '@/lib/query';
-import { puoFareSondaggi } from '@/lib/sondaggi';
+import { loRiguarda, puoFareSondaggi } from '@/lib/sondaggi';
 import { percorsoAssoluto, salvaAllegato } from '@/lib/storage';
 
 export const dynamic = 'force-dynamic';
@@ -158,40 +158,14 @@ export async function POST(req: Request, ctx: Ctx) {
   }
 
   if (d.tipo === 'SONDAGGIO') {
-    if (typeof d.sondaggioId === 'string') {
-      // uno della squadra, che esiste già: lo pubblica chi i sondaggi li fa
-      if (!puoFareSondaggi(me)) return errore('I sondaggi della squadra li pubblica chi li fa.', 403);
-      const s = await prisma.sondaggio.findFirst({
-        where: { id: d.sondaggioId, chatId: null, segnalazioneId: null },
-        select: { id: true },
-      });
-      if (!s) return errore('Sondaggio non trovato.', 404);
-      return rispondi({
-        messaggio: await mandaMessaggio(chat, me, { ...base, tipo: 'SONDAGGIO', sondaggioId: s.id }),
-      });
-    }
-    const domanda = typeof d.domanda === 'string' ? d.domanda.trim().slice(0, 300) : '';
-    const opzioni = [
-      ...new Set(
-        (Array.isArray(d.opzioni) ? d.opzioni : [])
-          .filter((x): x is string => typeof x === 'string')
-          .map((x) => x.trim().slice(0, 120))
-          .filter(Boolean),
-      ),
-    ];
-    if (!domanda) return errore('Scrivi la domanda.');
-    if (opzioni.length < 2) return errore('Servono almeno due risposte diverse.');
-    if (opzioni.length > 12) return errore('Al massimo dodici risposte.');
-    const s = await prisma.sondaggio.create({
-      data: {
-        domanda,
-        chatId: chat.id,
-        creatoDaId: me.id,
-        sceltaMultipla: d.multipla === true,
-        segreto: d.segreto === true,
-        opzioni: { create: opzioni.map((testo, ordine) => ({ testo, ordine })) },
-      },
+    // uno che c'è già: lo manda chi lo vede nella pagina Sondaggi. Quelli nuovi
+    // passano da creaSondaggio, come dappertutto
+    const s = await prisma.sondaggio.findFirst({
+      where: { id: String(d.sondaggioId), chatId: null },
+      select: { id: true, destinatari: true, creatoDaId: true },
     });
+    if (!s || !(loRiguarda(s.destinatari, me.stato) || s.creatoDaId === me.id || puoFareSondaggi(me)))
+      return errore('Sondaggio non trovato.', 404);
     return rispondi({
       messaggio: await mandaMessaggio(chat, me, { ...base, tipo: 'SONDAGGIO', sondaggioId: s.id }),
     });

@@ -2,7 +2,9 @@ import { Persona } from '@/components/Persona';
 import { puo } from '@/lib/permessi';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { Icona } from '@/components/Icona';
 import { requireUser } from '@/lib/auth';
+import { amministra, chatMia, chiusa, filtroSondaggi, PERSONA, personaChat } from '@/lib/chat';
 import { prisma } from '@/lib/db';
 import { fmtDateTime, inputDateTime, nomeCompleto, perAvatar } from '@/lib/format';
 import {
@@ -45,20 +47,20 @@ export default async function SondaggioPage({ params }: { params: Promise<{ id: 
   const { id } = await params;
   const me = await requireUser();
 
-  const s = await prisma.sondaggio.findUnique({
-    // quelli nati in una chat stanno solo lì
-    where: { id, chatId: null },
+  const s = await prisma.sondaggio.findFirst({
+    // quelli nati in una chat li apre chi è in quella chat
+    where: { AND: [{ id }, filtroSondaggi(me)] },
     include: {
-      creatoDa: { select: { id: true, nome: true, cognome: true, callsign: true } },
+      creatoDa: { select: PERSONA },
       evento: { select: { id: true, titolo: true, status: true, origineCollegamentoId: true } },
       opzioni: {
         orderBy: { ordine: 'asc' },
         include: {
-          propostaDa: { select: { nome: true, cognome: true, callsign: true } },
+          propostaDa: { select: PERSONA },
           voti: {
             select: {
               userId: true,
-              utente: { select: { nome: true, cognome: true, callsign: true } },
+              utente: { select: PERSONA },
             },
           },
         },
@@ -72,10 +74,16 @@ export default async function SondaggioPage({ params }: { params: Promise<{ id: 
   // modificarlo, chiuderlo, riaprirlo ed eliminarlo tocca a chi l'ha aperto,
   // e all'admin anche su quelli degli altri
   const autore = s.creatoDaId === me.id;
-  const governa = autore || puo(me, 'sondaggi.gestisci');
+  const chat = s.chatId ? await chatMia(s.chatId, me) : null;
+  const governa = autore || (chat ? amministra(chat, me) : puo(me, 'sondaggi.gestisci'));
+  const riguarda = !!chat || loRiguarda(s.destinatari, me.stato);
+  const ferma = chat ? await chiusa(chat, me) : null;
+  // in una chat un nuovo lo si legge col nome ridotto: qui lo stesso
+  const nome = (u: (typeof s)['creatoDa']) =>
+    chat ? personaChat(u, me).nome : (u.callsign ?? `${u.nome} ${u.cognome}`);
   // chi non è fra i destinatari non deve nemmeno sapere che esiste — tranne
   // chi governa i sondaggi, che li deve poter rileggere tutti
-  if (!loRiguarda(s.destinatari, me.stato) && !gestisce && s.creatoDaId !== me.id) notFound();
+  if (!riguarda && !gestisce && s.creatoDaId !== me.id) notFound();
 
   const aperto = eAperto(s);
   const esito = risultato(s.opzioni);
@@ -93,7 +101,7 @@ export default async function SondaggioPage({ params }: { params: Promise<{ id: 
         // la descrizione sta in testata, con la domanda: è la seconda metà di
         // quello che si chiede, e staccata sotto si perdeva
         descrizione={s.dettaglio}
-        sottotitolo={etichettaDestinatari[s.destinatari]}
+        sottotitolo={chat ? 'Chi è nella chat' : etichettaDestinatari[s.destinatari]}
         azioni={
           <>
             {aperto && s.scadeIl && (
@@ -105,6 +113,11 @@ export default async function SondaggioPage({ params }: { params: Promise<{ id: 
             )}
             {!aperto && <Badge tono="neutro">{comeEFinito(s)}</Badge>}
             {s.segreto && <BadgeSegreto />}
+            {chat && (
+              <Link href={`/chat/${chat.id}`} className="btn-ghost btn-sm">
+                <Icona nome="commento" size={16} /> Chat
+              </Link>
+            )}
           </>
         }
       />
@@ -144,8 +157,8 @@ export default async function SondaggioPage({ params }: { params: Promise<{ id: 
             sondaggioId={s.id}
             aperto={aperto}
             sceltaMultipla={s.sceltaMultipla}
-            puoProporre={s.proposteAperte && loRiguarda(s.destinatari, me.stato)}
-            soloOsservo={!loRiguarda(s.destinatari, me.stato)}
+            puoProporre={s.proposteAperte && riguarda && !ferma}
+            soloOsservo={!riguarda || !!ferma}
             miei={miei}
             totale={votanti}
             opzioni={s.opzioni.map((o) => ({
@@ -158,24 +171,24 @@ export default async function SondaggioPage({ params }: { params: Promise<{ id: 
               // lo guardi — a cose fatte «chi ha risposto cosa» è la
               // decisione stessa. Sul voto segreto mai, per nessuno.
               chi:
-                (gestisce || !aperto) && !s.segreto
-                  ? o.voti.map((v) => v.utente.callsign ?? `${v.utente.nome} ${v.utente.cognome}`)
+                (gestisce || chat || !aperto) && !s.segreto
+                  ? o.voti.map((v) => nome(v.utente))
                   : null,
               // chi l'ha proposta si vede, tranne sul voto segreto: la proposta
               // vale anche come voto, e il nome direbbe per cosa ha votato
               proposta:
                 o.propostaDa && !s.segreto
-                  ? (o.propostaDa.callsign ?? `${o.propostaDa.nome} ${o.propostaDa.cognome}`)
+                  ? nome(o.propostaDa)
                   : null,
             }))}
           />
 
           {/* ------------------------------------------------ cosa se ne fa */}
-          {gestisce && (
+          {(chat ? governa : gestisce) && (
             <div className="card mt-6">
               <p className="titolo-sezione mb-3">Cosa se ne fa</p>
 
-              {esito.pari && (
+              {gestisce && esito.pari && (
                 <p className="mb-3 text-sm text-warn">
                   Due risposte sono a pari merito: l’attività non nasce da sola, scegli tu quale vale.
                 </p>
@@ -197,7 +210,7 @@ export default async function SondaggioPage({ params }: { params: Promise<{ id: 
                         tipo: s.tipo,
                         domanda: s.domanda,
                         dettaglio: s.dettaglio,
-                        destinatari: s.destinatari,
+                        destinatari: chat ? 'CHAT' : s.destinatari,
                         sceltaMultipla: s.sceltaMultipla,
                         segreto: s.segreto,
                         proposteAperte: s.proposteAperte,
@@ -215,7 +228,7 @@ export default async function SondaggioPage({ params }: { params: Promise<{ id: 
                   </BottoneModale>
                 )}
 
-                {!s.evento && (s.tipo === 'DATA' || s.tipo === 'PRESENZE') && (
+                {gestisce && !s.evento && (s.tipo === 'DATA' || s.tipo === 'PRESENZE') && (
                   <AzioneBottone
                     azione={creaEventoDaSondaggio}
                     valori={{ id: s.id }}
@@ -266,7 +279,7 @@ export default async function SondaggioPage({ params }: { params: Promise<{ id: 
                 )}
               </div>
 
-              <p className="mt-3 text-xs text-muted">
+              <p className={`mt-3 text-xs text-muted ${gestisce ? '' : 'hidden'}`}>
                 L’attività nasce <strong className="text-ink">in bozza</strong>: le manca il campo, la
                 quota, chi ne risponde. La rilasci tu quando è completa.
               </p>
@@ -279,6 +292,8 @@ export default async function SondaggioPage({ params }: { params: Promise<{ id: 
             Aperto da{' '}
             {autore ? (
               'te'
+            ) : chat ? (
+              nome(s.creatoDa)
             ) : (
               <Persona persona={perAvatar(s.creatoDa)} size="xs">
                 {nomeCompleto(s.creatoDa)}

@@ -6,12 +6,12 @@ import { chiPuo, RUOLI_PER_PERMESSI, conPermessi } from './ruoli';
 import { inSquadra, isContatto, isNuovo, STATI_SQUADRA, vedeAttivitaSquadra } from './domain';
 import { comeChiamare, fmtDate, fmtDateTime } from './format';
 import { stagioneAttiva } from './stagioni';
-import { loRiguarda, eAperto, puoFareSondaggi } from './sondaggi';
+import { loRiguarda, eAperto, puoFareSondaggi, risultato } from './sondaggi';
 import { collegato, dillo, haDavanti, type Novita } from './chat-vivo';
 import { avvisaChat } from './push';
 import { linkVedi } from './vedi';
 import { copiaAllegato, eliminaAllegato, type FileSalvato, type RegoleFile } from './storage';
-import type { EventoVisto, Intesta, MessaggioVisto, PersonaChat, RigaChat, SchedaChat } from './chat-tipi';
+import type { EventoVisto, Intesta, MessaggioVisto, PersonaChat, RigaChat, SchedaChat, SondaggioVisto } from './chat-tipi';
 import type { EventoLista } from '@/components/CardEvento';
 
 /**
@@ -103,7 +103,7 @@ export function filtroChat(me: Io): Prisma.ChatWhereInput {
   };
 }
 
-const PERSONA = {
+export const PERSONA = {
   id: true,
   nome: true,
   cognome: true,
@@ -335,7 +335,7 @@ export function inBreve(m: {
   testo: string | null;
   eliminatoIl: Date | null;
   fileName?: string | null;
-  sondaggio?: { domanda: string } | null;
+  sondaggio?: { domanda: string; chatId: string | null } | null;
 }): string {
   if (m.eliminatoIl) return 'Messaggio eliminato';
   const t = m.testo?.replace(/\s+/g, ' ').slice(0, 140) ?? '';
@@ -349,7 +349,8 @@ export function inBreve(m: {
     case 'DOCUMENTO':
       return `📎 ${m.fileName ?? 'Documento'}`;
     case 'SONDAGGIO':
-      return `📊 ${m.sondaggio?.domanda ?? 'Sondaggio'}`;
+      // di uno della squadra la domanda no: in chat c'è chi non lo può vedere
+      return `📊 ${m.sondaggio?.chatId ? m.sondaggio.domanda : 'Sondaggio'}`;
     case 'POSIZIONE':
       return '📍 Posizione';
     // il titolo no: fra chi legge c'è chi l'attività non la può vedere
@@ -369,7 +370,7 @@ const RIGA_BREVE = {
   creatoIl: true,
   autoreId: true,
   autore: { select: PERSONA },
-  sondaggio: { select: { domanda: true } },
+  sondaggio: { select: { domanda: true, chatId: true } },
 } as const;
 
 /** Quanti messaggi non letti ho, chat per chat. */
@@ -472,7 +473,7 @@ export async function elencoChat(me: Io): Promise<RigaChat[]> {
 export async function schedaChat(id: string, me: Io): Promise<SchedaChat | null> {
   const u = await prisma.user.findUnique({
     where: { id },
-    select: { ...PERSONA, telefono: true, email: true, frase: true, ruoli: RUOLI_PER_PERMESSI },
+    select: { ...PERSONA, telefono: true, email: true, frase: true, copertinaPath: true, ruoli: RUOLI_PER_PERMESSI },
   });
   if (!u) return null;
   const [insieme, sceglibile] = await Promise.all([
@@ -497,7 +498,11 @@ export async function schedaChat(id: string, me: Io): Promise<SchedaChat | null>
     telefono: compagni ? u.telefono : null,
     email: compagni ? u.email : null,
     frase: compagni ? u.frase : null,
-    scheda: compagni ? `/operatori/${u.id}` : null,
+    profilo: compagni ? `/operatori/${u.id}` : null,
+    copertina:
+      compagni && u.copertinaPath
+        ? `/api/foto/${u.id}?copertina=${u.copertinaPath.replace(/^.*\//, '').slice(0, 8)}`
+        : null,
     comuni: insieme
       .filter((c) => c.tipo !== 'PRIVATA')
       .map((c) => ({ id: c.id, tipo: c.tipo, nome: titolo(c, null), sotto: sottotitolo(c) })),
@@ -595,7 +600,10 @@ const includiMessaggio = {
     include: {
       opzioni: {
         orderBy: { ordine: 'asc' as const },
-        include: { voti: { select: { userId: true, utente: { select: PERSONA } } } },
+        include: {
+          propostaDa: { select: PERSONA },
+          voti: { select: { userId: true, utente: { select: PERSONA } } },
+        },
       },
     },
   },
@@ -603,23 +611,35 @@ const includiMessaggio = {
 
 type MessaggioIntero = Prisma.MessaggioChatGetPayload<{ include: typeof includiMessaggio }>;
 
-function vistoSondaggio(s: NonNullable<MessaggioIntero['sondaggio']>, me: Io) {
+/** Uno della squadra mandato qui non si apre a chi non lo vedrebbe nella pagina Sondaggi. */
+function vistoSondaggio(s: NonNullable<MessaggioIntero['sondaggio']>, me: Io): SondaggioVisto | null {
   const perMe = !!s.chatId || loRiguarda(s.destinatari, me.stato);
+  if (!perMe && !puoFareSondaggi(me) && s.creatoDaId !== me.id) return null;
+  const aperto = eAperto(s);
+  const { vincitrice } = risultato(s.opzioni);
+  // i nomi, come nella sua pagina: in una chat a tutti, altrove a chi li fa o a cose finite
+  const nomi = !s.segreto && (!!s.chatId || !aperto || puoFareSondaggi(me));
   return {
     id: s.id,
     domanda: s.domanda,
-    href: s.chatId ? null : `/sondaggi/${s.id}`,
+    dettaglio: s.dettaglio,
+    copertina: s.copertinaPath ? `/api/sondaggi/copertina/${s.id}` : null,
+    diChat: !!s.chatId,
+    scadeIl: s.scadeIl?.toISOString() ?? null,
+    proposte: s.proposteAperte && perMe,
     multipla: s.sceltaMultipla,
     segreto: s.segreto,
-    aperto: eAperto(s),
+    aperto,
     votanti: new Set(s.opzioni.flatMap((o) => o.voti.map((v) => v.userId))).size,
     soloOsservo: !perMe,
     miei: s.opzioni.filter((o) => o.voti.some((v) => v.userId === me.id)).map((o) => o.id),
     opzioni: s.opzioni.map((o) => ({
       id: o.id,
-      testo: o.testo,
+      testo: o.quando ? fmtDateTime(o.quando) : o.testo,
       voti: o.voti.length,
-      chi: s.segreto ? null : o.voti.map((v) => personaChat(v.utente, me).nome),
+      vince: vincitrice === o.id,
+      chi: nomi ? o.voti.map((v) => personaChat(v.utente, me).nome) : null,
+      proposta: o.propostaDa && !s.segreto ? personaChat(o.propostaDa, me).nome : null,
     })),
   };
 }
@@ -751,6 +771,24 @@ export async function leggiMessaggi(
       .map((m) => vistoMessaggio(m, me)),
     altri: righe.length > quanti,
   };
+}
+
+/** I sondaggi a cui si può arrivare: quelli della squadra, e quelli nati nelle mie chat. */
+export const filtroSondaggi = (me: Io & { vistoDa?: unknown }): Prisma.SondaggioWhereInput =>
+  chatta(me) ? { OR: [{ chatId: null }, { chat: filtroChat(me) }] } : { chatId: null };
+
+/** Un sondaggio è cambiato: lo si dice alle chat che lo mostrano. */
+export async function dilloDelSondaggio(id: string) {
+  const m = await prisma.messaggioChat.findMany({ where: { sondaggioId: id }, select: { id: true } });
+  await dilloDeiMessaggi(m.map((x) => x.id));
+}
+
+export async function dilloDeiMessaggi(ids: string[]) {
+  const righe = await prisma.messaggioChat.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, chat: { include: conRegole } },
+  });
+  for (const m of righe) await dilloAllaChat(m.chat, { tipo: 'messaggio', chatId: m.chat.id, id: m.id });
 }
 
 /** Dice a chi è nella chat che è successo qualcosa. */
@@ -894,7 +932,7 @@ export async function eliminaMessaggio(id: string) {
     where: { id },
     include: {
       allegato: { select: { id: true, filePath: true, eventId: true } },
-      sondaggio: { select: { id: true, chatId: true } },
+      sondaggio: { select: { id: true, chatId: true, copertinaPath: true } },
     },
   });
   if (!m || m.eliminatoIl) return;
@@ -923,6 +961,7 @@ export async function eliminaMessaggio(id: string) {
     ...(m.sondaggio?.chatId ? [prisma.sondaggio.delete({ where: { id: m.sondaggio.id } })] : []),
   ]);
   if (m.filePath) await eliminaAllegato(m.filePath);
+  if (m.sondaggio?.chatId && m.sondaggio.copertinaPath) await eliminaAllegato(m.sondaggio.copertinaPath);
   if (m.allegato) {
     await eliminaAllegato(m.allegato.filePath);
     revalidatePath(`/calendario/${m.allegato.eventId}`);
@@ -936,6 +975,11 @@ export async function togliFileChat(where: Prisma.MessaggioChatWhereInput) {
     select: { filePath: true },
   });
   for (const r of righe) if (r.filePath) await eliminaAllegato(r.filePath);
+  const copertine = await prisma.sondaggio.findMany({
+    where: { chatId: { not: null }, copertinaPath: { not: null }, messaggiChat: { some: where } },
+    select: { copertinaPath: true },
+  });
+  for (const s of copertine) if (s.copertinaPath) await eliminaAllegato(s.copertinaPath);
 }
 
 // --------------------------------------------------------------------- file

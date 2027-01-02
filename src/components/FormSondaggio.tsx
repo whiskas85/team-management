@@ -7,6 +7,7 @@ import { CampoFile } from './CampoFile';
 import { Icona, type NomeIcona } from './Icona';
 import { FormAzione } from './Form';
 import { Invia } from './Bottone';
+import { PiedeFinestra } from './PiedeFinestra';
 import { creaSondaggio, modificaSondaggio } from '@/actions/sondaggi';
 
 /**
@@ -100,7 +101,13 @@ type Riga = { id: string; valore: string };
 export function FormSondaggio({
   sondaggio,
   daSegnalazione,
-}: { sondaggio?: SondaggioDaModificare; daSegnalazione?: DaSegnalazione } = {}) {
+  chat,
+}: {
+  sondaggio?: SondaggioDaModificare;
+  daSegnalazione?: DaSegnalazione;
+  /** Aperto da una chat: il sondaggio ci arriva come messaggio. */
+  chat?: { id: string; rispostaA?: string | null; ancheSquadra: boolean; onFatto: () => void };
+} = {}) {
   const modifica = !!sondaggio;
   const [forma, setForma] = useState<Forma | null>(sondaggio?.tipo ?? null);
   const [righe, setRighe] = useState<Riga[]>(
@@ -165,7 +172,19 @@ export function FormSondaggio({
   const base = PRECABLATO[forma];
 
   return (
-    <FormAzione azione={modifica ? modificaSondaggio : creaSondaggio}>
+    <FormAzione
+      azione={
+        modifica
+          ? modificaSondaggio
+          : async (prima, fd) => {
+              const esito = await creaSondaggio(prima, fd);
+              if (esito?.ok) chat?.onFatto();
+              return esito;
+            }
+      }
+    >
+      {chat && <input type="hidden" name="chatId" value={chat.id} />}
+      {chat?.rispostaA && <input type="hidden" name="rispostaA" value={chat.rispostaA} />}
       <input type="hidden" name="tipo" value={forma} />
       {sondaggio && <input type="hidden" name="id" value={sondaggio.id} />}
       {daSegnalazione && (
@@ -374,12 +393,16 @@ export function FormSondaggio({
         )}
       </div>
 
+      {sondaggio?.destinatari === 'CHAT' || (chat && !chat.ancheSquadra) ? (
+        <p className="text-sm text-muted">Risponde chi è nella chat.</p>
+      ) : (
       <Campo label="Chi risponde" span>
         <select
           name="destinatari"
           className="input"
-          defaultValue={sondaggio?.destinatari ?? 'SQUADRA'}
+          defaultValue={sondaggio?.destinatari ?? (chat ? 'CHAT' : 'SQUADRA')}
         >
+          {chat && <option value="CHAT">Chi è in questa chat</option>}
           <option value="SQUADRA">La squadra</option>
           <option value="NUOVI">I nuovi</option>
           <option value="TUTTI">Tutti, squadra e nuovi</option>
@@ -388,6 +411,7 @@ export function FormSondaggio({
           Chi non è fra i destinatari non lo vede nemmeno in elenco.
         </p>
       </Campo>
+      )}
 
       <Campo label="Entro quando" span>
         <GiornoOra name="scadeIl" valore={sondaggio?.scadeIl ?? ''} oraPredefinita="20:00" />
@@ -461,10 +485,14 @@ export function FormSondaggio({
             Correggere una risposta tiene i voti che ha; toglierla li cancella. Salvare non
             manda un nuovo avviso.
           </p>
-          <Invia icona="salva">Salva le modifiche</Invia>
+          <PiedeFinestra>
+            <Invia icona="salva">Salva le modifiche</Invia>
+          </PiedeFinestra>
         </>
       ) : (
-        <Invia icona="aggiungi">Apri il sondaggio e avvisa</Invia>
+        <PiedeFinestra>
+          <Invia icona="aggiungi">{chat ? 'Apri e manda' : 'Apri il sondaggio e avvisa'}</Invia>
+        </PiedeFinestra>
       )}
     </FormAzione>
   );

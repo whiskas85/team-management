@@ -54,15 +54,20 @@ export type Intesta = {
   fissato: { id: string; testo: string; chi: string | null } | null;
   /** C'è la chiave di GIPHY. */
   gif: boolean;
-  /** Può pubblicare i sondaggi della squadra che esistono già. */
+  /** Può fare un sondaggio per tutta la squadra, non solo per chi è qui. */
   sondaggiSquadra: boolean;
 };
 
 export type SondaggioVisto = {
   id: string;
   domanda: string;
-  /** Uno della squadra, pubblicato qui: ha la sua pagina. */
-  href: string | null;
+  dettaglio: string | null;
+  copertina: string | null;
+  /** Nato in questa chat: vota chi c'è dentro. */
+  diChat: boolean;
+  scadeIl: string | null;
+  /** Chi risponde può scrivere una risposta sua. */
+  proposte: boolean;
   multipla: boolean;
   segreto: boolean;
   aperto: boolean;
@@ -70,7 +75,14 @@ export type SondaggioVisto = {
   /** Non rivolto a chi guarda: lo vede ma non vota. */
   soloOsservo: boolean;
   miei: string[];
-  opzioni: { id: string; testo: string; voti: number; chi: string[] | null }[];
+  opzioni: {
+    id: string;
+    testo: string;
+    voti: number;
+    vince: boolean;
+    chi: string[] | null;
+    proposta: string | null;
+  }[];
 };
 
 /** La card piccola di un'attività, per chi la può vedere. */
@@ -133,11 +145,12 @@ export type SchedaChat = PersonaChat & {
   collegato: boolean;
   nuovo: boolean;
   io: boolean;
-  /** I recapiti, il motto e la scheda: solo fra compagni di squadra. */
+  /** I recapiti, la frase, il banner e il profilo: solo fra compagni di squadra. */
   telefono: string | null;
   email: string | null;
   frase: string | null;
-  scheda: string | null;
+  profilo: string | null;
+  copertina: string | null;
   /** Le chat in cui siamo tutti e due. Delle altre non si dice niente. */
   comuni: { id: string; tipo: TipoChat; nome: string; sotto: string | null }[];
 };

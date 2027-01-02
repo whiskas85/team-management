@@ -8,7 +8,7 @@ import { Allega, MandaPosizione, ScegliEvento } from './Allega';
 import { CercaGif } from './CercaGif';
 import { Emoticon } from './Emoticon';
 import { Finestra } from './Finestra';
-import { NuovoSondaggio } from './Sondaggio';
+import { MandaSondaggio } from './Sondaggio';
 import { minuti } from './pezzi';
 import { messaggioErrore } from './vivo';
 
@@ -612,12 +612,14 @@ export function Scrivi({
       {finestra === 'sondaggio' && (
         <Finestra titolo="Sondaggio" onChiuso={() => setFinestra(null)}>
           {() => (
-            <NuovoSondaggio
-              diSquadra={chat.sondaggiSquadra}
-              onManda={async (c) => {
-                await onManda(conRisposta(c));
+            <MandaSondaggio
+              chat={chat}
+              rispostaA={rispondo?.id ?? null}
+              onScelto={async (sondaggioId) => {
+                await onManda(conRisposta({ tipo: 'SONDAGGIO', sondaggioId }));
                 onLascia();
               }}
+              onFatto={onLascia}
             />
           )}
         </Finestra>

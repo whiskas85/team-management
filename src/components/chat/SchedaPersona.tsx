@@ -13,14 +13,15 @@ import { Faccia, FacciaChat } from './pezzi';
 import { chiedi, messaggioErrore } from './vivo';
 
 /** In cima a una scheda: la faccia grande, il nome, e sotto chi o che cos'è. */
-export function Cima({ faccia, nome, sotto, children }: {
+export function Cima({ faccia, nome, sotto, children, className = '' }: {
   faccia: ReactNode;
   nome: ReactNode;
   sotto?: ReactNode;
   children?: ReactNode;
+  className?: string;
 }) {
   return (
-    <div className="flex flex-col items-center text-center">
+    <div className={`flex flex-col items-center text-center ${className}`}>
       {faccia}
       <div className="mt-3 flex max-w-full items-center gap-2 text-xl font-semibold">{nome}</div>
       {sotto && <div className="mt-0.5 max-w-full text-sm text-muted">{sotto}</div>}
@@ -76,8 +77,22 @@ export function SchedaPersona({
       {!p && !errore && <p className="h-44 text-center text-sm text-muted">Un momento…</p>}
       {p && (
         <>
+          {/* il banner, come nel profilo: da bordo a bordo, con la foto a cavallo */}
+          <div className="-mx-5 -mt-5 aspect-[2/1] overflow-hidden bg-surface2">
+            {p.copertina ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={p.copertina} alt="" className="h-full w-full object-cover" />
+            ) : (
+              <div className="h-full w-full bg-[radial-gradient(ellipse_at_50%_110%,rgb(var(--c-nvg)/0.35),transparent_70%)]" />
+            )}
+          </div>
           <Cima
-            faccia={<Faccia p={p} size="xl" />}
+            className="!-mt-14"
+            faccia={
+              <span className="relative rounded-full bg-surface ring-4 ring-surface">
+                <Faccia p={p} size="xl" />
+              </span>
+            }
             nome={<span className="min-w-0 break-words">{p.nome}</span>}
             sotto={
               <>
@@ -87,7 +102,7 @@ export function SchedaPersona({
               </>
             }
           >
-            {p.frase && <p className="mt-2 max-w-full break-words text-sm italic">{p.frase}</p>}
+            {p.frase && <p className="mt-3 max-w-full break-words text-ink/85">{p.frase}</p>}
           </Cima>
           {!p.io && (
             <div className="flex gap-2">
@@ -105,7 +120,7 @@ export function SchedaPersona({
                     router.push(`/chat/${e.id}`);
                   }}
                 >
-                  {dentro('commento', 'Messaggio')}
+                  {dentro('commento', 'Scrivi')}
                 </button>
               )}
               {tel && (
@@ -118,9 +133,9 @@ export function SchedaPersona({
                   {dentro('email', 'Email')}
                 </a>
               )}
-              {p.scheda && (
-                <Link href={p.scheda} className={RAPIDA}>
-                  {dentro('profilo', 'Scheda')}
+              {p.profilo && (
+                <Link href={p.profilo} className={RAPIDA}>
+                  {dentro('profilo', 'Profilo')}
                 </Link>
               )}
             </div>
