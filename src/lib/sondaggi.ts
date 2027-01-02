@@ -128,7 +128,13 @@ export async function registraVoto(
     include: { opzioni: { select: { id: true } } },
   });
   if (!s) return { ok: false, errore: 'Sondaggio non trovato.' };
-  if (!loRiguarda(s.destinatari, persona.stato)) {
+  if (s.chatId) {
+    // nato in una chat: lo vota chi è in quella chat, e per gli altri non c'è
+    const { chatMia } = await import('./chat');
+    if (!(await chatMia(s.chatId, persona))) {
+      return { ok: false, errore: 'Sondaggio non trovato.' };
+    }
+  } else if (!loRiguarda(s.destinatari, persona.stato)) {
     return { ok: false, errore: 'Questo sondaggio non è per te.' };
   }
   if (!eAperto(s)) {

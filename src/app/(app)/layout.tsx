@@ -14,6 +14,7 @@ import { prisma } from '@/lib/db';
 import { inAttesaDiApprovazione } from '@/lib/domain';
 import { iniziali } from '@/lib/format';
 import { mancanze, qualcosaManca } from '@/lib/consensi';
+import { chatta } from '@/lib/chat';
 import { datiMancanti } from '@/lib/profilo-mancante';
 import { Nav } from '@/components/Nav';
 import { ContestoMenu } from '@/components/ContestoMenu';
@@ -72,6 +73,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // il menu con i suoi numeri, e le notifiche che ne vengono fuori
   const voci = await vociMenu();
   const notifiche = await notifichePresenti();
+  // le chat da leggere: lo stesso numero della voce del menu
+  const daLeggere = chatta(utente) ? (voci.find((v) => v.href === '/chat')?.badge ?? 0) : null;
 
   // Le casse che questa persona gestisce, se ne gestisce: la cassa del corso di
   // Mario è di Mario, e la voce nel menu la vede solo lui. Il pallino conta chi
@@ -124,6 +127,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         }
         preferiti={preferiti}
         notifiche={notifiche.length}
+        chat={daLeggere}
         utente={{
           id: utente.id,
           nome: utente.nome,
@@ -159,8 +163,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {/* Tiene fresco quello che si sta guardando: adesioni, incassi, polizze
           si muovono mentre la pagina è aperta, senza ricaricare a mano. */}
       <Aggiornamento />
-      {/* sull'icona dell'app lo stesso numero della campanella */}
-      <BadgeApp n={notifiche.length} />
+      {/* sull'icona dell'app il numero della campanella più quello delle chat */}
+      <BadgeApp n={notifiche.length + (daLeggere ?? 0)} />
       {/* aprendo la pagina di cui parla un avviso, l'avviso è letto */}
       {!guarda && (
         <SegnaNotifiche

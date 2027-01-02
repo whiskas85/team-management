@@ -443,6 +443,37 @@ export const CATALOGO: Area[] = [
         ],
       },
       {
+        chiave: 'comunicazione.chat',
+        titolo: 'Chat',
+        azioni: [
+          {
+            chiave: 'chat.privata',
+            titolo: 'Scrivere in privato a chiunque',
+            spiega:
+              'Vale solo per chi è in squadra. Un nuovo può rispondere a chi gli ha scritto, non cominciare.',
+            preset: [A, AM, SE, TL, MO, AT],
+          },
+          {
+            chiave: 'chat.gruppi',
+            titolo: 'Creare gruppi',
+            spiega: 'Chi crea un gruppo lo amministra. Vale solo per chi è in squadra.',
+            preset: [A, AM, SE, TL, MO, AT],
+          },
+          {
+            chiave: 'chat.squadra',
+            titolo: 'Decidere chi sta nelle chat della rosa e dei nuovi',
+            spiega:
+              'Aggiunge e toglie persone oltre a quelle che ci sono da sole. Non fa leggere le chat in cui non si è.',
+            preset: [A],
+          },
+          {
+            chiave: 'chat.gif',
+            titolo: 'Collegare la ricerca delle GIF',
+            preset: [A],
+          },
+        ],
+      },
+      {
         chiave: 'comunicazione.conversazioni',
         titolo: 'Conversazioni e annunci',
         azioni: [

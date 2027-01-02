@@ -11,7 +11,8 @@ import type { RegoleFile } from './storage';
  * e il book smetterebbe di essere la cosa che si trova aprendo l'attività.
  */
 
-export type GenereAllegato = 'pdf' | 'md' | 'html';
+/** `altro`: Word, Excel e simili, arrivati dalla chat dell'attività. Si scaricano. */
+export type GenereAllegato = 'pdf' | 'md' | 'html' | 'altro';
 
 const FORMATI: Record<string, { genere: GenereAllegato; tipo: string; etichetta: string }> = {
   '.pdf': { genere: 'pdf', tipo: 'application/pdf', etichetta: 'PDF' },
@@ -51,13 +52,14 @@ export const REGOLE_ALLEGATO: RegoleFile = {
 export function genereAllegato(mimeType: string): GenereAllegato {
   if (mimeType.startsWith('text/markdown')) return 'md';
   if (mimeType.startsWith('text/html')) return 'html';
-  return 'pdf';
+  return mimeType === 'application/pdf' ? 'pdf' : 'altro';
 }
 
 export const etichettaGenere: Record<GenereAllegato, string> = {
   pdf: 'PDF',
   md: 'Markdown',
   html: 'HTML',
+  altro: 'File',
 };
 
 /**

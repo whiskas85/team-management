@@ -5,6 +5,7 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Logo } from './Logo';
 import { TestoCheSta } from './TestoCheSta';
+import { FlussoChat } from './chat/FlussoChat';
 import { Icona, type NomeIcona } from './Icona';
 import { ElencoPreferiti } from './Preferiti';
 import { MenuUtente } from './MenuUtente';
@@ -60,6 +61,8 @@ type Props = {
   preferiti: string[];
   /** Quante notifiche aspettano: il numero della campanella. */
   notifiche: number;
+  /** Le chat da leggere; nulla per chi le chat non ce le ha. */
+  chat: number | null;
   utente: {
     id: string;
     nome: string;
@@ -130,6 +133,7 @@ export function Nav({
   marchio,
   preferiti,
   notifiche,
+  chat,
   utente,
   esci,
   test = false,
@@ -350,6 +354,8 @@ export function Nav({
               (fuori dal flusso gli finiva sotto). L'altezza fissa la tiene
               nella riga senza allungare la barra. */}
           <div className="ml-auto flex h-[30px] shrink-0 items-center gap-3 md:absolute md:right-8 md:top-1/2 md:ml-0 md:h-auto md:-translate-y-1/2">
+            {/* il fumetto c'è anche sul telefono: in basso i posti sono dei preferiti */}
+            {chat !== null && <FlussoChat iniziale={chat} />}
             {/* sul telefono la campanella sta nella barra in basso */}
             <Link
               href="/notifiche"

@@ -63,6 +63,18 @@ export type NomeIcona =
   | 'email'
   | 'miPiace'
   | 'commento'
+  // le chat
+  | 'microfono'
+  | 'rispondi'
+  | 'puntina'
+  | 'gif'
+  | 'letto'
+  | 'silenzio'
+  | 'sondaggio'
+  | 'play'
+  | 'pausa'
+  | 'copia'
+  | 'segnala'
   | 'regolamento'
   | 'mercatino'
   | 'maglietta'
@@ -72,6 +84,17 @@ export type NomeIcona =
 
 const PATHS: Record<NomeIcona, string> = {
   // ---------------------------------------------------------------- navigazione
+  microfono: 'M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3ZM6 11.5a6 6 0 0 0 12 0M12 17.5V21M9 21h6',
+  rispondi: 'M10 6 4 12l6 6M4 12h10a6 6 0 0 1 6 6v1',
+  puntina: 'M9 4h6l-.7 6 3.2 3.5h-11L9.7 10 9 4ZM12 13.5V21',
+  gif: 'M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM10 10.2a2 2 0 1 0 0 3.6V12H8.9M12.8 9.8v4.4M15.3 14.2V9.8h2.4M15.3 12h1.9',
+  letto: 'M2.5 12.8l4.2 4.2L15.2 7.5M11.5 16.4l.7.6L20.8 7.5',
+  silenzio: 'M6 16V11a6 6 0 0 1 9-5.2M18 11v5l1.5 2H6M10 20.5a2.2 2.2 0 0 0 4 0M4 4l16 16',
+  sondaggio: 'M5 20V11M12 20V4M19 20v-6',
+  play: 'M7 4.5v15l12.5-7.5L7 4.5Z',
+  pausa: 'M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z',
+  copia: 'M9 9h11v11H9zM15 9V4H4v11h5',
+  segnala: 'M5 21V4h13l-2.5 4.5L18 13H5',
   dashboard: 'M4 13h6V4H4v9Zm0 7h6v-5H4v5Zm10 0h6V11h-6v9Zm0-16v5h6V4h-6Z',
   calendario:
     'M7 3v2M17 3v2M4 8h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z',
@@ -193,7 +216,7 @@ export const eIcona = (nome: string): nome is NomeIcona => Object.hasOwn(PATHS, 
  * Le icone disegnate piene (prese da Material Design Icons) invece che di
  * contorno: la matita di «Modifica» è mdi:pencil.
  */
-const PIENE = new Set<NomeIcona>(['tutto', 'modifica']);
+const PIENE = new Set<NomeIcona>(['play', 'pausa', 'tutto', 'modifica']);
 
 export function Icona({
   nome,

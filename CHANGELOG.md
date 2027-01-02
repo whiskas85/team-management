@@ -5,6 +5,40 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.145.0 — 2 gennaio 2027
+
+### Aggiunto
+
+- **Le chat.** Si scrive a una persona, o a un gruppo creato da chiunque sia in
+  squadra. Il fumetto in alto dice quante chat hanno qualcosa da leggere, e si
+  aprono da «Chat» nel menu.
+- **Ogni attività ha la sua chat**, senza crearla: dentro c'è chi risponde «ci
+  sono» o «forse», chi la organizza e i referenti. Chi passa a «non vengo» esce da
+  solo. Un mese dopo l'attività la chat si archivia: si legge, non si scrive più.
+- **I documenti della chat di un'attività sono quelli dell'attività**: ci si
+  trovano gli allegati che c'erano già, e un documento mandato lì finisce fra gli
+  allegati. Le squadre ospiti non lo vedono finché chi organizza non lo decide.
+- **La chat della rosa** della stagione e **la chat dei nuovi**, in cui il
+  direttivo si aggiunge a mano. Chi entra in squadra passa da solo dall'una
+  all'altra.
+- Risposte, reazioni, foto, documenti, vocali, GIF, sondaggi, messaggi in cima,
+  spunte di lettura, «sta scrivendo» e chi è online. I messaggi si cambiano e si
+  eliminano.
+- **Sondaggi**: uno nuovo lo fa chiunque nella chat e lo vede solo chi è lì; chi
+  può fare i sondaggi della squadra pubblica in chat anche quelli.
+- Una notifica per ogni messaggio, raccolta per chat; ogni chat si silenzia.
+- **Le chat le legge solo chi è dentro**, nemmeno l'admin da fuori, e «Vedi come»
+  lì non funziona. Un messaggio si può segnalare: il moderatore vede solo quello.
+- Permessi nuovi, sotto Comunicazione: scrivere in privato, creare gruppi, gestire
+  le chat della rosa e dei nuovi, accendere le GIF. Un nuovo risponde a chi gli
+  scrive, ma non comincia lui.
+- Le GIF si accendono dall'ingranaggio delle chat con una chiave di GIPHY.
+
+### Cambiato
+
+- Fra gli allegati di un'attività possono comparire file Word, Excel, PowerPoint e
+  di testo, arrivati dalla chat: si scaricano.
+
 ## 3.144.0 — 2 gennaio 2027
 
 ### Cambiato

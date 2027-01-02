@@ -52,6 +52,8 @@ export default async function SondaggiPage({
   const arch = await vistaArchivio(archivio);
 
   const tutti = await prisma.sondaggio.findMany({
+    // quelli nati in una chat stanno solo lì
+    where: { chatId: null },
     orderBy: [{ scadeIl: 'asc' }, { creatoIl: 'desc' }],
     include: {
       creatoDa: { select: { id: true, nome: true, cognome: true, callsign: true } },

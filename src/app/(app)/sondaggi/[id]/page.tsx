@@ -46,7 +46,8 @@ export default async function SondaggioPage({ params }: { params: Promise<{ id: 
   const me = await requireUser();
 
   const s = await prisma.sondaggio.findUnique({
-    where: { id },
+    // quelli nati in una chat stanno solo lì
+    where: { id, chatId: null },
     include: {
       creatoDa: { select: { id: true, nome: true, cognome: true, callsign: true } },
       evento: { select: { id: true, titolo: true, status: true, origineCollegamentoId: true } },

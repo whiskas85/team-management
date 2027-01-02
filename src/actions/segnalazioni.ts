@@ -4,6 +4,7 @@ import { puo } from '@/lib/permessi';
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { requireUser } from '@/lib/auth';
+import { chatConRegole, dilloAllaChat, eliminaMessaggio } from '@/lib/chat';
 import { comeChiamare } from '@/lib/format';
 import { enumVal, str, strOpt, type StatoForm } from '@/lib/form';
 
@@ -88,6 +89,20 @@ export async function gestisciSegnalazione(_prev: StatoForm, fd: FormData): Prom
   if (!segnalazione) return { errore: 'Segnalazione non trovata.' };
 
   const accolta = str(fd, 'esito') === 'ACCOLTA';
+
+  // il messaggio di una chat lascia il posto vuoto, con il suo file e tutto:
+  // lo fa la stessa funzione di chi lo cancella da dentro
+  if (accolta && segnalazione.messaggioChatId) {
+    const m = await prisma.messaggioChat.findUnique({
+      where: { id: segnalazione.messaggioChatId },
+      select: { id: true, chatId: true },
+    });
+    if (m) {
+      await eliminaMessaggio(m.id);
+      const c = await chatConRegole(m.chatId);
+      if (c) await dilloAllaChat(c, { tipo: 'messaggio', chatId: c.id, id: m.id });
+    }
+  }
 
   await prisma.$transaction(async (tx) => {
     if (accolta) {

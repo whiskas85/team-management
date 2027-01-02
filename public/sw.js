@@ -21,7 +21,7 @@
  * quello vecchio le notifiche si comportano da vecchie anche se il resto del
  * gestionale e' nuovo. Chi amministra la vede in Operatori -> Avvisi.
  */
-const VERSIONE_SW = '3.103.3';
+const VERSIONE_SW = '3.145.0';
 
 const CACHE = `zero-dark-statici-${VERSIONE_SW}`;
 
@@ -121,6 +121,8 @@ self.addEventListener('push', (evento) => {
     icon: '/api/icona/192',
     badge: '/api/icona/192',
     tag: avviso.tag,
+    // in una chat il secondo messaggio prende il posto del primo, ma si sente
+    renotify: avviso.risuona === true && !!avviso.tag,
     actions: azioni.map((a) => ({ action: a.id, title: a.testo })),
     data: {
       url: avviso.url,

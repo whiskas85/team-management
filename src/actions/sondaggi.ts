@@ -198,7 +198,7 @@ export async function modificaSondaggio(_prev: StatoForm, fd: FormData): Promise
 
   const id = str(fd, 'id');
   const s = await prisma.sondaggio.findUnique({
-    where: { id },
+    where: { id, chatId: null },
     include: { opzioni: { select: { id: true } }, voti: { select: { userId: true } } },
   });
   if (!s) return { errore: 'Sondaggio non trovato.' };
@@ -327,7 +327,7 @@ export async function annunciaSondaggioNuovo(id: string) {
 
 async function annuncia(id: string) {
   const s = await prisma.sondaggio.findUnique({
-    where: { id },
+    where: { id, chatId: null },
     include: { opzioni: { orderBy: { ordine: 'asc' }, select: { id: true, testo: true } } },
   });
   if (!s) return;
@@ -406,7 +406,7 @@ export async function proponiRisposta(sondaggioId: string, testo: string): Promi
   if (!pulito) return { errore: 'Scrivi la tua proposta.' };
 
   const s = await prisma.sondaggio.findUnique({
-    where: { id: sondaggioId },
+    where: { id: sondaggioId, chatId: null },
     include: {
       opzioni: { select: { id: true, testo: true, ordine: true } },
       voti: { where: { userId: me.id }, select: { opzioneId: true } },
@@ -444,7 +444,7 @@ export async function proponiRisposta(sondaggioId: string, testo: string): Promi
 export async function chiudiSondaggio(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
   const id = str(fd, 'id');
-  const s = await prisma.sondaggio.findUnique({ where: { id } });
+  const s = await prisma.sondaggio.findUnique({ where: { id, chatId: null } });
   if (!s) return { errore: 'Sondaggio non trovato.' };
   if (!puoGovernare(me, s)) return { errore: SOLO_AUTORE };
   if (s.chiusoIl) return { errore: 'Era già chiuso.' };
@@ -461,7 +461,7 @@ export async function chiudiSondaggio(_prev: StatoForm, fd: FormData): Promise<S
 export async function riapriSondaggio(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
   const id = str(fd, 'id');
-  const s = await prisma.sondaggio.findUnique({ where: { id } });
+  const s = await prisma.sondaggio.findUnique({ where: { id, chatId: null } });
   if (!s) return { errore: 'Sondaggio non trovato.' };
   if (!puoGovernare(me, s)) return { errore: SOLO_AUTORE };
   if (s.scadeIl && s.scadeIl <= new Date()) {
@@ -480,7 +480,7 @@ export async function riapriSondaggio(_prev: StatoForm, fd: FormData): Promise<S
 export async function eliminaSondaggio(_prev: StatoForm, fd: FormData): Promise<StatoForm> {
   const me = await requireUser();
   const id = str(fd, 'id');
-  const s = await prisma.sondaggio.findUnique({ where: { id } });
+  const s = await prisma.sondaggio.findUnique({ where: { id, chatId: null } });
   if (!s) return { errore: 'Sondaggio non trovato.' };
   if (!puoGovernare(me, s)) return { errore: SOLO_AUTORE };
 
@@ -509,7 +509,7 @@ export async function creaEventoDaSondaggio(_prev: StatoForm, fd: FormData): Pro
 
   const id = str(fd, 'id');
   const s = await prisma.sondaggio.findUnique({
-    where: { id },
+    where: { id, chatId: null },
     include: {
       opzioni: { include: { voti: { select: { userId: true } } }, orderBy: { ordine: 'asc' } },
     },
@@ -627,7 +627,7 @@ export async function creaEventoDaSondaggio(_prev: StatoForm, fd: FormData): Pro
 export async function chiHaVotato(sondaggioId: string) {
   const me = await requireUser();
   if (!puoFareSondaggi(me)) return null;
-  const s = await prisma.sondaggio.findUnique({ where: { id: sondaggioId }, select: { segreto: true } });
+  const s = await prisma.sondaggio.findUnique({ where: { id: sondaggioId, chatId: null }, select: { segreto: true } });
   if (!s || s.segreto) return null;
 
   const voti = await prisma.votoSondaggio.findMany({

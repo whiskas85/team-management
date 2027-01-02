@@ -1,0 +1,771 @@
+'use client';
+
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { EMOJI_CHAT, type Intesta, type MessaggioVisto, type PaginaMessaggi } from '@/lib/chat-tipi';
+import { Icona } from '../Icona';
+import { BottoneModale } from '../Modale';
+import { mostraToast } from '../Toast';
+import { Bolla } from './Bolla';
+import { Finestra } from './Finestra';
+import { InfoChat } from './InfoChat';
+import { Scrivi, breve } from './Scrivi';
+import { Faccia, FacciaChat, giorno, ora, quando } from './pezzi';
+import { chiedi, messaggioErrore, useVivo } from './vivo';
+
+/** Come risponde il server a chi non è (più) in una chat: lib/chat-rotte. */
+const FUORI = 'Questa chat non c’è, o non ne fai più parte.';
+
+const male = (e: unknown) => mostraToast(messaggioErrore(e), 'errore');
+
+/** Una chat aperta: in cima chi c'è, in mezzo i messaggi, in fondo si scrive. */
+export function Conversazione({
+  id,
+  onIndietro,
+  onCambiata,
+}: {
+  id: string;
+  onIndietro: () => void;
+  /** È cambiato qualcosa che l'elenco fa vedere. */
+  onCambiata: () => void;
+}) {
+  const [chat, setChat] = useState<Intesta | null>(null);
+  const [messaggi, setMessaggi] = useState<MessaggioVisto[]>([]);
+  const [altri, setAltri] = useState(false);
+  const [errore, setErrore] = useState<string | null>(null);
+  const [rispondo, setRispondo] = useState<MessaggioVisto | null>(null);
+  const [cambio, setCambio] = useState<MessaggioVisto | null>(null);
+  const [aperto, setAperto] = useState<MessaggioVisto | null>(null);
+  const [foto, setFoto] = useState<MessaggioVisto | null>(null);
+  const [acceso, setAcceso] = useState<string | null>(null);
+  const [inFondo, setInFondo] = useState(true);
+  const [nuovi, setNuovi] = useState(0);
+  const [scrivono, setScrivono] = useState<Record<string, { nome: string; cosa: string; fino: number }>>({});
+  /** Fin dove avevo letto aprendola: lì sta la riga «Nuovi messaggi». */
+  const [soglia, setSoglia] = useState<string | null>(null);
+  const scorre = useRef<HTMLDivElement>(null);
+  const caricando = useRef(false);
+  const fondo = useRef(true);
+  const primo = useRef(true);
+
+  const io = chat?.membri.find((m) => m.io);
+
+  const apri = useCallback(
+    async (fino?: string) => {
+      try {
+        const d = await chiedi<PaginaMessaggi>(`/api/chat/${id}${fino ? `?fino=${fino}` : ''}`);
+        setChat(d.chat);
+        setMessaggi(d.messaggi);
+        setAltri(d.altri);
+        setErrore(null);
+        if (primo.current) {
+          primo.current = false;
+          const mio = d.chat.membri.find((m) => m.io)?.lettoIl ?? null;
+          setSoglia(mio);
+        }
+      } catch (e) {
+        setErrore(messaggioErrore(e));
+      }
+    },
+    [id],
+  );
+  useEffect(() => {
+    void apri();
+  }, [apri]);
+
+  /** Un messaggio nato o cambiato: si chiede solo lui. */
+  const prendi = useCallback(
+    async (mid: string) => {
+      const d = await chiedi<{ messaggi: MessaggioVisto[] }>(`/api/chat/${id}?solo=${mid}`).catch(() => null);
+      const m = d?.messaggi[0];
+      if (m) metti(m);
+    },
+    [id],
+  );
+  const metti = (m: MessaggioVisto) =>
+    setMessaggi((prima) => {
+      const i = prima.findIndex((x) => x.id === m.id);
+      if (i >= 0) return prima.map((x, j) => (j === i ? m : x));
+      const ultimo = prima[prima.length - 1];
+      // uno vecchio che non è caricato non si mette in fondo
+      if (ultimo && m.creatoIl < ultimo.creatoIl && m.creatoIl < prima[0].creatoIl) return prima;
+      return [...prima, m].sort((a, b) => a.creatoIl.localeCompare(b.creatoIl));
+    });
+
+  useVivo((e) => {
+    if (e.tipo === 'riparti') return void apri();
+    if (e.tipo === 'presenza') return void intesta();
+    if (e.chatId !== id) return;
+    if (e.tipo === 'messaggio') {
+      void prendi(e.id);
+      if (e.nuovo && !fondo.current) setNuovi((n) => n + 1);
+    } else if (e.tipo === 'chat') void intesta();
+    else if (e.tipo === 'letto')
+      setChat(
+        (c) =>
+          c && { ...c, membri: c.membri.map((m) => (m.id === e.userId ? { ...m, lettoIl: e.fino } : m)) },
+      );
+    else
+      setScrivono((s) => ({ ...s, [e.userId]: { nome: e.nome, cosa: e.cosa, fino: Date.now() + 5000 } }));
+  });
+
+  // chi entra e chi esce cambia solo la testata: i messaggi restano dove sono
+  const attesa = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const intesta = () => {
+    clearTimeout(attesa.current);
+    attesa.current = setTimeout(() => {
+      chiedi<PaginaMessaggi>(`/api/chat/${id}`)
+        .then((d) => setChat(d.chat))
+        .catch((e) => {
+          setErrore(messaggioErrore(e));
+          // non ci sono più dentro: quello che c'era a schermo se ne va
+          if (e instanceof Error && e.message === FUORI) {
+            setChat(null);
+            onCambiata();
+          }
+        });
+    }, 400);
+  };
+  useEffect(() => () => clearTimeout(attesa.current), []);
+
+  // «sta scrivendo» scade da solo; un messaggio arrivato lo toglie subito
+  const ultimo = messaggi[messaggi.length - 1];
+  useEffect(() => {
+    if (ultimo?.autore)
+      setScrivono((s) => {
+        const { [ultimo.autore!.id]: _, ...resto } = s;
+        return resto;
+      });
+  }, [ultimo?.id, ultimo?.autore]);
+  useEffect(() => {
+    if (Object.keys(scrivono).length === 0) return;
+    const t = setTimeout(
+      () => setScrivono((s) => Object.fromEntries(Object.entries(s).filter(([, x]) => x.fino > Date.now()))),
+      1500,
+    );
+    return () => clearTimeout(t);
+  }, [scrivono]);
+
+  // ---------------------------------------------------------- ce l'ho davanti
+  const dico = useCallback(
+    (corpo: Record<string, unknown>) =>
+      void fetch(`/api/chat/${id}/stato`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(corpo),
+        keepalive: true,
+      }).catch(() => null),
+    [id],
+  );
+  useEffect(() => {
+    const segna = () => dico({ davanti: document.visibilityState === 'visible' });
+    segna();
+    const t = setInterval(() => document.visibilityState === 'visible' && segna(), 25_000);
+    document.addEventListener('visibilitychange', segna);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', segna);
+      dico({ davanti: false });
+    };
+  }, [dico]);
+
+  // letto: quello che si vede in fondo, a schermo acceso
+  const mioLetto = io?.lettoIl ?? null;
+  useEffect(() => {
+    const segna = () => {
+      if (!ultimo || !inFondo || document.visibilityState !== 'visible') return;
+      if (mioLetto && mioLetto >= ultimo.creatoIl) return;
+      dico({ letto: ultimo.creatoIl });
+      setChat(
+        (c) =>
+          c && { ...c, membri: c.membri.map((m) => (m.io ? { ...m, lettoIl: ultimo.creatoIl } : m)) },
+      );
+    };
+    segna();
+    document.addEventListener('visibilitychange', segna);
+    return () => document.removeEventListener('visibilitychange', segna);
+  }, [ultimo, inFondo, mioLetto, dico]);
+
+  // ------------------------------------------------------------- scorrimento
+  // L'area è rovesciata (column-reverse): il fondo è lo zero, e aggiungendo i
+  // messaggi vecchi in cima non si muove niente. Aggiungendone uno in fondo
+  // mentre si rilegge più su, invece, si compensa qui.
+  const altezza = useRef(0);
+  useLayoutEffect(() => {
+    const s = scorre.current;
+    if (!s) return;
+    const cresciuta = s.scrollHeight - altezza.current;
+    if (altezza.current && !fondo.current && cresciuta > 0) s.scrollTop -= cresciuta;
+    altezza.current = s.scrollHeight;
+  }, [ultimo?.id]);
+  useLayoutEffect(() => {
+    if (scorre.current) altezza.current = scorre.current.scrollHeight;
+  });
+
+  const vecchi = useCallback(async () => {
+    const p = messaggi[0];
+    if (!p || !altri || caricando.current) return;
+    caricando.current = true;
+    try {
+      const d = await chiedi<PaginaMessaggi>(`/api/chat/${id}?prima=${p.id}`);
+      setMessaggi((m) => [...d.messaggi, ...m]);
+      setAltri(d.altri);
+    } catch (e) {
+      male(e);
+    } finally {
+      caricando.current = false;
+    }
+  }, [altri, id, messaggi]);
+
+  const giu = () => {
+    scorre.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    setNuovi(0);
+  };
+
+  const salta = useCallback(
+    async (mid: string) => {
+      if (!document.getElementById(`m-${mid}`)) await apri(mid);
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          document.getElementById(`m-${mid}`)?.scrollIntoView({ block: 'center' });
+          setAcceso(mid);
+          setTimeout(() => setAcceso(null), 1200);
+        }),
+      );
+    },
+    [apri],
+  );
+
+  // --------------------------------------------------------------------- fare
+  const fai = useCallback(
+    async (m: MessaggioVisto, corpo: Record<string, unknown>) => {
+      const d = await chiedi<{ ok: unknown }>(`/api/chat/messaggi/${m.id}`, corpo);
+      await prendi(m.id);
+      return d;
+    },
+    [prendi],
+  );
+  const reagisci = useCallback(
+    (m: MessaggioVisto, emoji: string) => void fai(m, { azione: 'reagisci', emoji }).catch(male),
+    [fai],
+  );
+  const vota = useCallback(
+    (m: MessaggioVisto, scelte: string[]) => void fai(m, { azione: 'vota', scelte }).catch(male),
+    [fai],
+  );
+  const rispondi = useCallback((m: MessaggioVisto) => {
+    setCambio(null);
+    setRispondo(m);
+  }, []);
+  const lascia = useCallback(() => {
+    setRispondo(null);
+    setCambio(null);
+  }, []);
+
+  const ultimoScrive = useRef(0);
+  const scrive = (cosa: 'scrive' | 'registra') => {
+    if (Date.now() - ultimoScrive.current < 2500) return;
+    ultimoScrive.current = Date.now();
+    dico({ scrive: cosa });
+  };
+
+  const gente = chat && chat.tipo !== 'PRIVATA';
+  /** L'ora fin dove qualcun altro ha letto: due spunte fin lì. */
+  const lettoDaAltri = useMemo(
+    () =>
+      (chat?.membri ?? []).reduce((max, m) => (!m.io && m.lettoIl && m.lettoIl > max ? m.lettoIl : max), ''),
+    [chat],
+  );
+
+  const sotto = () => {
+    const chi = Object.values(scrivono);
+    if (chi.length > 0) {
+      const cosa = chi[0].cosa === 'registra' ? 'registra un vocale' : 'scrive';
+      if (!gente) return <span className="text-nvg">sta {cosa === 'scrive' ? 'scrivendo' : 'registrando'}…</span>;
+      return (
+        <span className="text-nvg">
+          {chi.length > 1 ? `${chi.length} persone scrivono…` : `${chi[0].nome} ${cosa}…`}
+        </span>
+      );
+    }
+    if (!chat) return ' ';
+    if (!gente) return chat.membri.some((m) => !m.io && m.collegato) ? <span className="text-nvg">online</span> : ' ';
+    const online = chat.membri.filter((m) => m.collegato).length;
+    return `${chat.membri.length === 1 ? '1 persona' : `${chat.membri.length} persone`}${
+      online > 1 ? ` · ${online} online` : ''
+    }${chat.sotto ? ` · ${chat.sotto}` : ''}`;
+  };
+
+  if (errore && !chat)
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
+        <p className="text-sm text-muted">{errore}</p>
+        <button type="button" className="btn-ghost" onClick={onIndietro}>
+          Torna alle chat
+        </button>
+      </div>
+    );
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      {/* ---------------------------------------------------------- testata */}
+      <div className="flex items-center gap-1 border-b border-line bg-surface px-2 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] md:px-3 md:pt-2">
+        <button
+          type="button"
+          onClick={onIndietro}
+          className="rounded-md p-2 text-muted hover:text-ink md:hidden"
+          aria-label="Torna alle chat"
+        >
+          <span className="block rotate-180">
+            <Icona nome="freccia" size={20} />
+          </span>
+        </button>
+        {chat ? (
+          <BottoneModale
+            etichetta={`Informazioni su ${chat.nome}`}
+            titolo={chat.nome}
+            className="flex min-w-0 flex-1 items-center gap-3 rounded-md px-1 py-0.5 text-left"
+            faccia={
+              <>
+                <FacciaChat tipo={chat.tipo} persona={chat.persona} />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-1.5">
+                    <span className="truncate font-semibold">{chat.nome}</span>
+                    {chat.silenziata && (
+                      <span className="text-muted">
+                        <Icona nome="silenzio" size={14} />
+                      </span>
+                    )}
+                  </span>
+                  <span className="block truncate text-xs text-muted">{sotto()}</span>
+                </span>
+              </>
+            }
+          >
+            {(chiudi) => (
+              <InfoChat
+                chat={chat}
+                onCambiata={() => {
+                  intesta();
+                  onCambiata();
+                }}
+                onVia={() => {
+                  chiudi();
+                  onCambiata();
+                  onIndietro();
+                }}
+              />
+            )}
+          </BottoneModale>
+        ) : (
+          <div className="h-12" />
+        )}
+      </div>
+
+      {chat?.fissato && (
+        <div className="flex items-center gap-2 border-b border-line bg-surface px-3 py-1.5 text-[13px]">
+          <span className="text-nvg">
+            <Icona nome="puntina" size={16} />
+          </span>
+          <button
+            type="button"
+            className="min-w-0 flex-1 text-left"
+            onClick={() => void salta(chat.fissato!.id)}
+          >
+            <span className="block truncate font-semibold text-nvg">In cima</span>
+            <span className="block truncate text-muted">{chat.fissato.testo}</span>
+          </button>
+        </div>
+      )}
+
+      {/* --------------------------------------------------------- messaggi */}
+      <div className="relative min-h-0 flex-1">
+        <div
+          ref={scorre}
+          className="flex h-full flex-col-reverse overflow-y-auto overflow-x-hidden overscroll-contain px-2 py-3 [overflow-anchor:none] md:px-4"
+          onScroll={(e) => {
+            const s = e.currentTarget;
+            fondo.current = s.scrollTop > -60;
+            setInFondo(fondo.current);
+            if (fondo.current) setNuovi(0);
+            if (s.scrollHeight + s.scrollTop - s.clientHeight < 400) void vecchi();
+          }}
+        >
+          <div className="space-y-1">
+            {altri && <p className="py-2 text-center text-xs text-muted">Carico i messaggi prima…</p>}
+            {chat && messaggi.length === 0 && (
+              <p className="py-10 text-center text-sm text-muted">
+                {chat.tipo === 'EVENTO'
+                  ? 'Qui dentro c’è chi ha risposto «ci sono» o «forse». Scrivete pure.'
+                  : 'Ancora nessun messaggio.'}
+              </p>
+            )}
+            {messaggi.map((m, i) => {
+              const p = messaggi[i - 1];
+              const d = messaggi[i + 1];
+              const stesso = (a?: MessaggioVisto) =>
+                !!a &&
+                a.tipo !== 'SISTEMA' &&
+                a.autore?.id === m.autore?.id &&
+                giorno(a.creatoIl) === giorno(m.creatoIl);
+              const nuovoGiorno = !p || giorno(p.creatoIl) !== giorno(m.creatoIl);
+              const qui =
+                soglia !== null &&
+                !m.mio &&
+                m.tipo !== 'SISTEMA' &&
+                m.creatoIl > soglia &&
+                !messaggi.slice(0, i).some((x) => x.creatoIl > soglia && !x.mio && x.tipo !== 'SISTEMA');
+              return (
+                <div key={m.id} className={stesso(p) ? '' : 'pt-1.5'}>
+                  {nuovoGiorno && (
+                    <p className="my-2 text-center text-xs text-muted">
+                      <span className="rounded-full bg-surface2 px-3 py-1 first-letter:uppercase">
+                        {giorno(m.creatoIl)}
+                      </span>
+                    </p>
+                  )}
+                  {qui && (
+                    <p className="my-2 rounded bg-nvg/10 py-1 text-center text-xs font-medium text-nvg">
+                      Nuovi messaggi
+                    </p>
+                  )}
+                  <Bolla
+                    m={m}
+                    spazioFaccia={!!gente}
+                    conFaccia={!stesso(d)}
+                    conNome={!!gente && !stesso(p)}
+                    letto={m.mio && lettoDaAltri >= m.creatoIl}
+                    acceso={acceso === m.id}
+                    fermo={!!chat?.chiusa}
+                    onApri={setAperto}
+                    onRispondi={rispondi}
+                    onSalta={salta}
+                    onFoto={setFoto}
+                    onReagisci={reagisci}
+                    onVota={vota}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        </div>
+        {!inFondo && (
+          <button
+            type="button"
+            onClick={giu}
+            aria-label={nuovi ? `Vai in fondo: ${nuovi} nuovi` : 'Vai in fondo'}
+            className="absolute bottom-3 right-3 flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface text-muted shadow-lg hover:text-ink"
+          >
+            <span className="block rotate-90">
+              <Icona nome="freccia" size={18} />
+            </span>
+            {nuovi > 0 && (
+              <span className="num absolute -top-1.5 rounded-full bg-nvg px-1.5 text-[10px] font-semibold text-bg">
+                {nuovi}
+              </span>
+            )}
+          </button>
+        )}
+      </div>
+
+      {/* ------------------------------------------------------------ fondo */}
+      {chat &&
+        (chat.chiusa ? (
+          <p className="border-t border-line bg-surface px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 text-center text-sm text-muted">
+            {chat.chiusa}
+          </p>
+        ) : (
+          <Scrivi
+            chat={chat}
+            rispondo={rispondo}
+            cambio={cambio}
+            onLascia={lascia}
+            onScrive={scrive}
+            onManda={async (corpo) => {
+              const d = await chiedi<{ messaggio: MessaggioVisto }>(`/api/chat/${id}`, corpo);
+              setSoglia(null);
+              metti(d.messaggio);
+              onCambiata();
+              scorre.current?.scrollTo({ top: 0 });
+            }}
+            onCambia={async (testo) => {
+              if (cambio) await fai(cambio, { azione: 'modifica', testo });
+            }}
+          />
+        ))}
+
+      {aperto && chat && (
+        <MenuMessaggio
+          m={aperto}
+          chat={chat}
+          onChiuso={() => setAperto(null)}
+          onRispondi={() => rispondi(aperto)}
+          onCambia={() => {
+            setRispondo(null);
+            setCambio(aperto);
+          }}
+          onFai={(corpo) => fai(aperto, corpo)}
+        />
+      )}
+
+      {foto?.file && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Foto"
+          className="fixed inset-0 z-50 flex flex-col bg-black/95"
+          onClick={() => setFoto(null)}
+          onKeyDown={(e) => e.key === 'Escape' && setFoto(null)}
+        >
+          <div className="flex items-center gap-2 px-3 pb-2 pt-[calc(0.75rem+env(safe-area-inset-top))] text-white">
+            <p className="min-w-0 flex-1 truncate text-sm">
+              {foto.mio ? 'Tu' : foto.autore?.nome} · {quando(foto.creatoIl)}
+            </p>
+            <a
+              href={`${foto.file.url}?scarica=1`}
+              download
+              onClick={(e) => e.stopPropagation()}
+              className="p-2"
+              aria-label="Scarica"
+            >
+              <Icona nome="scarica" size={20} />
+            </a>
+            <button type="button" autoFocus className="p-2" aria-label="Chiudi">
+              <Icona nome="chiudi" size={20} />
+            </button>
+          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={foto.file.url} alt="Foto" className="min-h-0 flex-1 object-contain" />
+          {foto.testo && <p className="p-4 text-center text-sm text-white">{foto.testo}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Cosa si fa con un messaggio. */
+function MenuMessaggio({
+  m,
+  chat,
+  onChiuso,
+  onRispondi,
+  onCambia,
+  onFai,
+}: {
+  m: MessaggioVisto;
+  chat: Intesta;
+  onChiuso: () => void;
+  onRispondi: () => void;
+  onCambia: () => void;
+  onFai: (corpo: Record<string, unknown>) => Promise<{ ok: unknown }>;
+}) {
+  const [segnalo, setSegnalo] = useState(false);
+  const [motivo, setMotivo] = useState('');
+  const [errore, setErrore] = useState<string | null>(null);
+  const aperta = !chat.chiusa;
+  const miaReazione = m.reazioni.find((r) => r.mia)?.emoji;
+  const letto = chat.membri.filter((x) => !x.io && x.lettoIl && x.lettoIl >= m.creatoIl);
+  const voce = '-mx-5 flex w-[calc(100%+2.5rem)] items-center gap-3 px-5 py-2.5 text-left text-sm hover:bg-surface2';
+
+  return (
+    <Finestra
+      titolo={segnalo ? 'Segnala il messaggio' : 'Messaggio'}
+      onChiuso={onChiuso}
+      azioni={(chiudi) => {
+        const fai = async (corpo: Record<string, unknown>) => {
+          try {
+            await onFai(corpo);
+            chiudi();
+          } catch (e) {
+            setErrore(messaggioErrore(e));
+          }
+        };
+        return segnalo ? null : (
+          <>
+            {(m.mio || chat.amministro) && (
+              <button
+                type="button"
+                className="p-1.5 text-danger"
+                aria-label="Elimina"
+                title="Elimina"
+                onClick={() => {
+                  const inEvento = m.tipo === 'DOCUMENTO' && chat.eventoId;
+                  if (
+                    window.confirm(
+                      inEvento
+                        ? 'Elimino il messaggio? Il documento sparisce anche dagli allegati dell’attività.'
+                        : 'Elimino il messaggio per tutti?',
+                    )
+                  )
+                    void fai({ azione: 'elimina' });
+                }}
+              >
+                <Icona nome="elimina" size={18} />
+              </button>
+            )}
+            {m.mio && aperta && ['TESTO', 'FOTO', 'DOCUMENTO'].includes(m.tipo) && (
+              <button
+                type="button"
+                className="p-1.5 text-muted hover:text-ink"
+                aria-label="Modifica"
+                title="Modifica"
+                onClick={() => {
+                  chiudi();
+                  onCambia();
+                }}
+              >
+                <Icona nome="modifica" size={18} />
+              </button>
+            )}
+          </>
+        );
+      }}
+    >
+      {(chiudi) => {
+        const fai = async (corpo: Record<string, unknown>, toast = false) => {
+          try {
+            const d = await onFai(corpo);
+            if (toast && typeof d.ok === 'string') mostraToast(d.ok, 'ok');
+            chiudi();
+          } catch (e) {
+            setErrore(messaggioErrore(e));
+          }
+        };
+        if (segnalo)
+          return (
+            <div className="space-y-3">
+              <p className="text-sm text-muted">
+                Un moderatore riceve una copia di questo messaggio, e solo di questo: il resto della chat
+                non lo vede.
+              </p>
+              <label className="block">
+                <span className="label">Cosa non va (se vuoi dirlo)</span>
+                <input
+                  className="input"
+                  value={motivo}
+                  maxLength={500}
+                  onChange={(e) => setMotivo(e.target.value)}
+                />
+              </label>
+              {errore && (
+                <p role="alert" className="text-sm text-danger">
+                  {errore}
+                </p>
+              )}
+              <div className="flex justify-end gap-2">
+                <button type="button" className="btn-ghost" onClick={() => setSegnalo(false)}>
+                  Annulla
+                </button>
+                <button
+                  type="button"
+                  className="btn-danger"
+                  onClick={() => void fai({ azione: 'segnala', motivo }, true)}
+                >
+                  Segnala
+                </button>
+              </div>
+            </div>
+          );
+        return (
+          <div>
+            <p className="mb-3 line-clamp-3 rounded-lg bg-surface2 px-3 py-2 text-sm text-muted">
+              {breve(m)}
+            </p>
+            {errore && (
+              <p role="alert" className="mb-2 text-sm text-danger">
+                {errore}
+              </p>
+            )}
+            {aperta && (
+              <div className="mb-2 flex justify-between">
+                {EMOJI_CHAT.map((x) => (
+                  <button
+                    key={x}
+                    type="button"
+                    onClick={() => void fai({ azione: 'reagisci', emoji: x })}
+                    aria-label={`Reagisci con ${x}`}
+                    aria-pressed={miaReazione === x}
+                    className={`flex h-10 w-10 items-center justify-center rounded-full text-2xl ${
+                      miaReazione === x ? 'bg-nvg/20' : 'hover:bg-surface2'
+                    }`}
+                  >
+                    {x}
+                  </button>
+                ))}
+              </div>
+            )}
+            {aperta && (
+              <button
+                type="button"
+                className={voce}
+                onClick={() => {
+                  chiudi();
+                  onRispondi();
+                }}
+              >
+                <Icona nome="rispondi" size={18} /> Rispondi
+              </button>
+            )}
+            {m.testo && (
+              <button
+                type="button"
+                className={voce}
+                onClick={() => {
+                  navigator.clipboard
+                    ?.writeText(m.testo!)
+                    .then(() => mostraToast('Copiato.', 'ok'))
+                    .catch(() => mostraToast('Non si riesce a copiare.', 'errore'));
+                  chiudi();
+                }}
+              >
+                <Icona nome="copia" size={18} /> Copia il testo
+              </button>
+            )}
+            {aperta && (chat.tipo === 'PRIVATA' || chat.amministro) && (
+              <button type="button" className={voce} onClick={() => void fai({ azione: 'fissa' })}>
+                <Icona nome="puntina" size={18} />
+                {chat.fissato?.id === m.id ? 'Togli da in cima' : 'Tieni in cima'}
+              </button>
+            )}
+            {m.sondaggio && !m.sondaggio.href && m.sondaggio.aperto && aperta && (m.mio || chat.amministro) && (
+              <button
+                type="button"
+                className={voce}
+                onClick={() =>
+                  window.confirm('Chiudo il sondaggio? Nessuno potrà più votare.') &&
+                  void fai({ azione: 'chiudi' })
+                }
+              >
+                <Icona nome="sondaggio" size={18} /> Chiudi il sondaggio
+              </button>
+            )}
+            {!m.mio && (
+              <button type="button" className={voce} onClick={() => setSegnalo(true)}>
+                <Icona nome="segnala" size={18} /> Segnala
+              </button>
+            )}
+            {m.mio && (
+              <div className="mt-3 border-t border-line pt-3">
+                <p className="titolo-sezione mb-2">
+                  {letto.length === 0 ? 'Non ancora letto' : chat.tipo === 'PRIVATA' ? 'Letto' : 'Letto da'}
+                </p>
+                {chat.tipo !== 'PRIVATA' && (
+                  <ul className="space-y-2">
+                    {letto.map((x) => (
+                      <li key={x.id} className="flex items-center gap-2 text-sm">
+                        <Faccia p={x} size="sm" />
+                        <span className="min-w-0 truncate">{x.nome}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+            <p className="num mt-3 text-xs text-muted">
+              {giorno(m.creatoIl)} alle {ora(m.creatoIl)}
+            </p>
+          </div>
+        );
+      }}
+    </Finestra>
+  );
+}

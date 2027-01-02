@@ -1,5 +1,6 @@
 'use server';
 
+import { togliFileChat } from '@/lib/chat';
 import { rivediDisponibilita } from '@/actions/eventi';
 import { inDemo } from '@/lib/ambiente';
 import { NO_IN_DEMO } from '@/lib/demo';
@@ -621,6 +622,8 @@ export async function eliminaOperatore(_prev: StatoForm, fd: FormData): Promise<
   const { eliminaAllegato } = await import('@/lib/storage');
   for (const c of utente.certificates) await eliminaAllegato(c.filePath);
   for (const f of [utente.fotoPath, utente.copertinaPath]) if (f) await eliminaAllegato(f);
+
+  await togliFileChat({ autoreId: userId });
 
   await prisma.user.delete({ where: { id: userId } });
 

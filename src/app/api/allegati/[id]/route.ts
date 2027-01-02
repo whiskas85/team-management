@@ -7,6 +7,7 @@ import { prisma } from '@/lib/db';
 import { genereAllegato } from '@/lib/allegati';
 import { vedeAttivitaSquadra } from '@/lib/domain';
 import { percorsoAssoluto } from '@/lib/storage';
+import { filtroChat } from '@/lib/chat';
 import { chiDalLink } from '@/lib/allegati-link';
 
 /**
@@ -81,7 +82,13 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
       (await prisma.eventRsvp.count({ where: { eventId: e.id, userId: me.id } })) > 0;
     const aperta =
       e.visibilita === 'TUTTI' || (e.visibilita === 'TEAM' && vedeAttivitaSquadra(me.stato));
-    if (!admin && !partecipo && !aperta) return new NextResponse('Non trovato', { status: 404 });
+    // chi è stato aggiunto a mano alla chat dell'attività ne legge i documenti
+    const inChat =
+      !admin &&
+      !partecipo &&
+      !aperta &&
+      (await prisma.chat.count({ where: { AND: [{ eventoId: e.id }, filtroChat(me)] } })) > 0;
+    if (!admin && !partecipo && !aperta && !inChat) return new NextResponse('Non trovato', { status: 404 });
   }
 
   const scarica = url.searchParams.get('scarica') === '1';

@@ -122,6 +122,7 @@ export default async function SegnalazioniPage({
                   <div className="min-w-0">
                     <p className="text-sm text-muted">
                       Scritto da <strong className="text-ink">{s.autore}</strong>
+                      {s.messaggioChatId && ' · in una chat'}
                       {dove && (
                         <>
                           {' · '}

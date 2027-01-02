@@ -60,6 +60,10 @@ export function LettoreAllegato({
           )
         ) : genere === 'html' ? (
           <RiquadroHtml src={indirizzoFile} titolo={allegato.titolo} />
+        ) : genere === 'altro' ? (
+          <p className="text-sm text-muted">
+            «{allegato.fileName}» si apre con il suo programma: scaricalo con il pulsante qui sotto.
+          </p>
         ) : (
           <object
             data={indirizzoFile}

@@ -37,6 +37,20 @@ export async function GET() {
       caselle: {
         select: { leggere: true, firma: true, avvisi: true, casella: { select: { email: true } } },
       },
+      // i suoi messaggi nelle chat, non quelli degli altri. Con «Vedi come»
+      // niente: le chat di un altro non si leggono nemmeno da qui
+      messaggiChat: {
+        where: { eliminatoIl: null, ...(me.vistoDa ? { id: { in: [] } } : {}) },
+        orderBy: { creatoIl: 'asc' },
+        select: {
+          creatoIl: true,
+          tipo: true,
+          testo: true,
+          fileName: true,
+          gifUrl: true,
+          chat: { select: { tipo: true, nome: true, evento: { select: { titolo: true } } } },
+        },
+      },
     },
   });
   if (!u) return new NextResponse('Non trovato', { status: 404 });

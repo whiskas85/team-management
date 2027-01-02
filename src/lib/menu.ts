@@ -1,3 +1,4 @@
+import { chatDaLeggere, chatta } from './chat';
 import { cache } from 'react';
 import type { VoceMenu } from '@/components/Nav';
 import { puo, type ChiavePermesso, vedeIscrizioni } from './permessi';
@@ -203,6 +204,7 @@ export const vociMenu = cache(async (): Promise<VoceMenu[]> => {
   const sondaggiAperti = (
     await prisma.sondaggio.findMany({
       where: {
+        chatId: null,
         chiusoIl: null,
         OR: [{ scadeIl: null }, { scadeIl: { gt: new Date() } }],
       },
@@ -315,6 +317,17 @@ export const vociMenu = cache(async (): Promise<VoceMenu[]> => {
   const voci: VoceMenu[] = [
     { href: '/dashboard', label: 'Home', icona: 'dashboard', gruppo: 'principale' },
     { href: '/notifiche', label: 'Notifiche', icona: 'avvisi', gruppo: 'principale' },
+    ...(chatta(utente)
+      ? [
+          {
+            href: '/chat',
+            label: 'Chat',
+            icona: 'commento' as const,
+            gruppo: 'principale' as const,
+            badge: await chatDaLeggere(utente),
+          },
+        ]
+      : []),
     {
       href: '/calendario',
       label: 'Calendario',

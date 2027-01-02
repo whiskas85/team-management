@@ -1,5 +1,6 @@
 'use server';
 
+import { togliFileChat } from '@/lib/chat';
 import { RUOLI_PER_PERMESSI } from '@/lib/ruoli';
 import { puo } from '@/lib/permessi';
 import { revalidatePath } from 'next/cache';
@@ -93,6 +94,7 @@ export async function rifiutaInvitoEvento(_prev: StatoForm, fd: FormData): Promi
   const r = await invito(fd);
   if ('errore' in r) return { errore: r.errore };
   const motivo = strOpt(fd, 'motivo')?.slice(0, 500) ?? null;
+  await togliFileChat({ chat: { eventoId: r.e.id } });
   await prisma.event.delete({ where: { id: r.e.id } });
   if (r.c.stato === 'ATTIVO') {
     await accoda(r.c.id, 'evento-risposta', {

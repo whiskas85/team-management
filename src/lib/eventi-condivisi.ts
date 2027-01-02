@@ -1,3 +1,4 @@
+import { togliFileChat } from './chat';
 import { CAMPI_METODO, comeTesto } from './metodi-tipi';
 import { revalidatePath } from 'next/cache';
 import type { CollegamentoSquadra, Prisma } from '@prisma/client';
@@ -514,6 +515,7 @@ export async function riceviRitiro(c: CollegamentoSquadra, idRemoto: string) {
   if (!e) return;
   if (e.status === 'INVITATA') {
     // non l'avevamo ancora accettata: non c'è niente di nostro da tenere
+    await togliFileChat({ chat: { eventoId: e.id } });
     await prisma.event.delete({ where: { id: e.id } });
   } else if (e.status !== 'ANNULLATA') {
     await prisma.event.update({

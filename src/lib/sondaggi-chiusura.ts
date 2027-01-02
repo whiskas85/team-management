@@ -92,6 +92,7 @@ export async function avvisaSondaggiScaduti(): Promise<{ avvisati: number }> {
   const adesso = new Date();
   const scaduti = await prisma.sondaggio.findMany({
     where: {
+      chatId: null,
       chiusuraAvvisataIl: null,
       chiusoIl: null,
       scadeIl: { lte: adesso, gt: new Date(adesso.getTime() - 2 * 86_400_000) },

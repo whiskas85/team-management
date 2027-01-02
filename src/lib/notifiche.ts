@@ -42,6 +42,8 @@ const DETTE_UNA_PER_UNA = new Set([
   '/certificati',
   // quante polizze valide ho: un'informazione, non una cosa che aspetta
   '/assicurazioni',
+  // le chat hanno il loro numero, nel fumetto in alto
+  '/chat',
 ]);
 const GRUPPI_DETTI = new Set(['annunci', 'sondaggi', 'segnalazioni']);
 
@@ -125,6 +127,7 @@ async function coseVive(me: SessionUser, voci: VoceMenu[]): Promise<Viva[]> {
     }),
     prisma.sondaggio.findMany({
       where: {
+        chatId: null,
         chiusoIl: null,
         OR: [{ scadeIl: null }, { scadeIl: { gt: new Date() } }],
         voti: { none: { userId: me.id } },

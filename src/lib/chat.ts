@@ -1,0 +1,774 @@
+import type { Prisma, StatoOperatore, TipoChat, TipoMessaggioChat } from '@prisma/client';
+import { revalidatePath } from 'next/cache';
+import { prisma } from './db';
+import { puo } from './permessi';
+import { RUOLI_PER_PERMESSI, conPermessi } from './ruoli';
+import { inSquadra, isNuovo, STATI_SQUADRA, vedeAttivitaSquadra } from './domain';
+import { comeChiamare, fmtDate } from './format';
+import { stagioneAttiva } from './stagioni';
+import { loRiguarda, eAperto, puoFareSondaggi } from './sondaggi';
+import { collegato, dillo, haDavanti, type Novita } from './chat-vivo';
+import { avvisaChat } from './push';
+import { linkVedi } from './vedi';
+import { eliminaAllegato, type RegoleFile } from './storage';
+import type { Intesta, MessaggioVisto, PersonaChat, RigaChat } from './chat-tipi';
+
+/**
+ * Le chat: chi c'è dentro, cosa si vede, chi comanda.
+ *
+ * **Chi c'è dentro si calcola, non si salva.** Nella chat di un'attività c'è
+ * chi ha risposto «ci sono» o «forse», più chi la tiene in mano; in quella
+ * della rosa chi è in rosa; in quella dei nuovi chi si sta affacciando. La
+ * stessa regola è scritta due volte — `filtroChat` per chiedere al database
+ * «le mie», `membriDi` per «a chi lo dico» — e sono una sopra l'altra apposta:
+ * cambiandone una si cambia l'altra.
+ *
+ * **Chi non c'è dentro non legge, nemmeno l'admin.** L'unica cosa che arriva a
+ * chi modera è la copia di un messaggio segnalato. Per questo «Vedi come» qui
+ * non funziona: guardare con gli occhi di un altro vorrebbe dire leggergli la
+ * posta (`chiChatta`).
+ */
+
+export type Io = { id: string; stato: StatoOperatore; permessi: readonly string[] };
+
+const SENZA_CHAT: StatoOperatore[] = ['REGISTRATO', 'RIFIUTATO', 'DISABILITATO'];
+const IN_ROSA: StatoOperatore[] = ['SQUADRA', 'SOSPESO'];
+const NUOVI: StatoOperatore[] = ['NUOVO', 'ATTESA_COMPILAZIONE', 'ATTESA_ACCETTAZIONE'];
+const GIORNI_DOPO = 30;
+
+/** Se questa persona può usare le chat. Con «Vedi come» no: sono di un altro. */
+export const chatta = (me: { stato: StatoOperatore; vistoDa?: unknown }) =>
+  !me.vistoDa && !SENZA_CHAT.includes(me.stato);
+
+/** Chi può cominciare una chat privata: in squadra. Un nuovo risponde e basta. */
+export const scriveInPrivato = (me: Io) => vedeAttivitaSquadra(me.stato) && puo(me, 'chat.privata');
+export const creaGruppi = (me: Io) => vedeAttivitaSquadra(me.stato) && puo(me, 'chat.gruppi');
+
+// ------------------------------------------------------------ chi c'è dentro
+
+export function filtroChat(me: { id: string; stato: StatoOperatore }): Prisma.ChatWhereInput {
+  if (SENZA_CHAT.includes(me.stato)) return { id: { in: [] } };
+  const miei = { some: { userId: me.id } };
+  return {
+    OR: [
+      { membri: { some: { userId: me.id, aMano: true } } },
+      {
+        tipo: 'EVENTO',
+        evento: {
+          status: { notIn: ['CREATA', 'INVITATA'] },
+          OR: [
+            { rsvps: { some: { userId: me.id, status: { in: ['PRESENTE', 'FORSE'] }, sospesa: false } } },
+            { referenti: miei },
+            { organizzatoreId: me.id },
+          ],
+        },
+      },
+      ...(vedeAttivitaSquadra(me.stato)
+        ? [
+            {
+              tipo: 'ROSA' as const,
+              OR: [
+                { stagione: { memberships: { some: { userId: me.id, status: 'ATTIVA' as const } } } },
+                // in rosa adesso, anche senza la pratica di iscrizione
+                ...(inSquadra(me.stato) ? [{ stagione: { corrente: true } }] : []),
+                // c'era mentre la stagione era in corso: la ritrova anche dopo
+                { stagione: { corrente: false }, membri: miei },
+              ],
+            },
+          ]
+        : []),
+      ...(isNuovo(me.stato) ? [{ tipo: 'NUOVI' as const }] : []),
+    ],
+  };
+}
+
+const PERSONA = {
+  id: true,
+  nome: true,
+  cognome: true,
+  callsign: true,
+  fotoPath: true,
+  stato: true,
+} as const;
+
+const conRegole = {
+  evento: {
+    select: {
+      id: true,
+      titolo: true,
+      inizio: true,
+      fine: true,
+      status: true,
+      organizzatoreId: true,
+      referenti: { select: { userId: true } },
+    },
+  },
+  stagione: { select: { id: true, nome: true, corrente: true, chiusa: true } },
+  membri: { select: { userId: true, aMano: true, admin: true, lettoIl: true, silenziata: true } },
+} satisfies Prisma.ChatInclude;
+
+export type ChatConRegole = Prisma.ChatGetPayload<{ include: typeof conRegole }>;
+
+/** La chat, se chi chiede c'è dentro. Altrimenti nulla: non si dice che esiste. */
+export async function chatMia(
+  id: string,
+  me: { id: string; stato: StatoOperatore },
+): Promise<ChatConRegole | null> {
+  return prisma.chat.findFirst({ where: { AND: [{ id }, filtroChat(me)] }, include: conRegole });
+}
+
+/** La chat com'è, senza chiedersi chi guarda: solo per chi la gestisce. */
+export const chatConRegole = (id: string): Promise<ChatConRegole | null> =>
+  prisma.chat.findUnique({ where: { id }, include: conRegole });
+
+/** La regola di `filtroChat`, vista dall'altra parte: chi c'è in questa chat. */
+function filtroMembri(c: ChatConRegole): Prisma.UserWhereInput {
+  const aMano = c.membri.filter((m) => m.aMano).map((m) => m.userId);
+  const regole: Prisma.UserWhereInput[] = [{ id: { in: aMano } }];
+  if (c.tipo === 'EVENTO' && c.evento && c.evento.status !== 'CREATA' && c.evento.status !== 'INVITATA') {
+    const inMano = [c.evento.organizzatoreId, ...c.evento.referenti.map((r) => r.userId)];
+    regole.push(
+      { id: { in: inMano.filter((x): x is string => !!x) } },
+      {
+        rsvps: {
+          some: { eventId: c.evento.id, status: { in: ['PRESENTE', 'FORSE'] }, sospesa: false },
+        },
+      },
+    );
+  }
+  if (c.tipo === 'ROSA' && c.stagione) {
+    regole.push({
+      stato: { in: STATI_SQUADRA },
+      memberships: { some: { stagioneId: c.stagione.id, status: 'ATTIVA' } },
+    });
+    if (c.stagione.corrente) regole.push({ stato: { in: IN_ROSA } });
+    else
+      regole.push({
+        stato: { in: STATI_SQUADRA },
+        id: { in: c.membri.map((m) => m.userId) },
+      });
+  }
+  if (c.tipo === 'NUOVI') regole.push({ stato: { in: NUOVI } });
+  return { stato: { notIn: SENZA_CHAT }, OR: regole };
+}
+
+const personeDi = (c: ChatConRegole) =>
+  prisma.user.findMany({
+    where: filtroMembri(c),
+    orderBy: [{ cognome: 'asc' }, { nome: 'asc' }],
+    select: { ...PERSONA, ruoli: RUOLI_PER_PERMESSI },
+  });
+
+export async function membriDi(c: ChatConRegole): Promise<string[]> {
+  return (await prisma.user.findMany({ where: filtroMembri(c), select: { id: true } })).map(
+    (p) => p.id,
+  );
+}
+
+/**
+ * Chi comanda in una chat: aggiunge, toglie, fissa, cancella i messaggi altrui.
+ * In un'attività chi la tiene in mano; nei gruppi chi li amministra; in rosa e
+ * nuovi chi ha il permesso. In una privata nessuno.
+ */
+export function amministra(c: ChatConRegole, me: Io): boolean {
+  if (!vedeAttivitaSquadra(me.stato)) return false;
+  switch (c.tipo) {
+    case 'PRIVATA':
+      return false;
+    case 'GRUPPO':
+      return c.membri.some((m) => m.userId === me.id && m.aMano && m.admin);
+    case 'EVENTO':
+      return (
+        puo(me, 'calendario.gestisci') ||
+        c.evento?.organizzatoreId === me.id ||
+        !!c.evento?.referenti.some((r) => r.userId === me.id)
+      );
+    default:
+      return puo(me, 'chat.squadra');
+  }
+}
+
+/** Finita da un mese, o la stagione chiusa: si legge, non si scrive più. */
+export function archiviata(c: Pick<ChatConRegole, 'tipo' | 'evento' | 'stagione'>) {
+  if (c.tipo === 'EVENTO' && c.evento) {
+    const fine = c.evento.fine ?? c.evento.inizio;
+    return fine.getTime() + GIORNI_DOPO * 86_400_000 < Date.now();
+  }
+  return c.tipo === 'ROSA' && !!c.stagione?.chiusa;
+}
+
+/** Perché qui non si può scrivere, detto a chi ci prova. Nulla se si può. */
+export async function chiusa(c: ChatConRegole, me: { id: string }): Promise<string | null> {
+  if (archiviata(c)) {
+    return c.tipo === 'EVENTO'
+      ? 'Attività finita da più di un mese: la chat si legge soltanto.'
+      : 'Stagione chiusa: la chat si legge soltanto.';
+  }
+  if (c.tipo !== 'PRIVATA') return null;
+  const altro = c.membri.find((m) => m.userId !== me.id);
+  const u = altro
+    ? await prisma.user.findUnique({ where: { id: altro.userId }, select: { stato: true } })
+    : null;
+  return !u || SENZA_CHAT.includes(u.stato) ? 'Questa persona non è più nel gestionale.' : null;
+}
+
+/**
+ * Fa nascere le chat che mancano: quella dei nuovi, quella della rosa, quelle
+ * delle attività in cui c'è chi guarda. Si chiama aprendo l'elenco: così un
+ * evento «porta con sé» la sua chat senza che nessuno la debba creare.
+ */
+export async function assicuraChat(me: Io) {
+  const vecchio = new Date(Date.now() - GIORNI_DOPO * 86_400_000);
+  const [stagione, eventi] = await Promise.all([
+    stagioneAttiva(),
+    prisma.event.findMany({
+      where: {
+        chat: null,
+        status: { notIn: ['CREATA', 'INVITATA', 'ANNULLATA'] },
+        AND: [
+          { OR: [{ fine: { gte: vecchio } }, { fine: null, inizio: { gte: vecchio } }] },
+          {
+            OR: [
+              { rsvps: { some: { userId: me.id, status: { in: ['PRESENTE', 'FORSE'] }, sospesa: false } } },
+              { referenti: { some: { userId: me.id } } },
+              { organizzatoreId: me.id },
+            ],
+          },
+        ],
+      },
+      select: { id: true },
+    }),
+  ]);
+  await prisma.chat.createMany({
+    data: [
+      { tipo: 'NUOVI' as TipoChat, chiave: 'nuovi' },
+      { tipo: 'ROSA' as TipoChat, chiave: `rosa-${stagione.id}`, stagioneId: stagione.id },
+      ...eventi.map((e) => ({ tipo: 'EVENTO' as TipoChat, chiave: `evento-${e.id}`, eventoId: e.id })),
+    ],
+    skipDuplicates: true,
+  });
+}
+
+/** La chat di un'attività, per il pulsante nella sua scheda. Nulla per chi non c'è dentro. */
+export async function chatDellAttivita(eventoId: string, me: Io): Promise<string | null> {
+  const cerca = () =>
+    prisma.chat.findFirst({ where: { AND: [{ eventoId }, filtroChat(me)] }, select: { id: true } });
+  let c = await cerca();
+  if (!c) {
+    await assicuraChat(me);
+    c = await cerca();
+  }
+  return c?.id ?? null;
+}
+
+// ---------------------------------------------------------- come si presenta
+
+type Nominabile = {
+  id: string;
+  nome: string;
+  cognome: string;
+  callsign: string | null;
+  fotoPath: string | null;
+};
+
+/** Chi non è in squadra non riceve i cognomi interi, come nel resto del gestionale. */
+export function personaChat(u: Nominabile, me: Io): PersonaChat {
+  const n = comeChiamare(u, { incarico: false, diSquadra: vedeAttivitaSquadra(me.stato) });
+  return { id: u.id, nome: n.nome, iniziali: n.iniziali, foto: !!u.fotoPath };
+}
+
+const SPARITO: PersonaChat = { id: '', nome: 'Account eliminato', iniziali: '–', foto: false };
+
+function titolo(c: ChatConRegole, altro: PersonaChat | null) {
+  switch (c.tipo) {
+    case 'PRIVATA':
+      return (altro ?? SPARITO).nome;
+    case 'GRUPPO':
+      return c.nome ?? 'Gruppo';
+    case 'EVENTO':
+      return c.evento?.titolo ?? 'Attività';
+    case 'ROSA':
+      return `Rosa ${c.stagione?.nome ?? ''}`.trim();
+    default:
+      return 'Nuovi';
+  }
+}
+
+const sottotitolo = (c: ChatConRegole) =>
+  c.tipo === 'EVENTO' && c.evento ? fmtDate(c.evento.inizio) : null;
+
+/** Un messaggio in una riga: l'elenco, la citazione, la notifica. */
+export function inBreve(m: {
+  tipo: TipoMessaggioChat;
+  testo: string | null;
+  eliminatoIl: Date | null;
+  fileName?: string | null;
+  sondaggio?: { domanda: string } | null;
+}): string {
+  if (m.eliminatoIl) return 'Messaggio eliminato';
+  const t = m.testo?.replace(/\s+/g, ' ').slice(0, 140) ?? '';
+  switch (m.tipo) {
+    case 'FOTO':
+      return t ? `📷 ${t}` : '📷 Foto';
+    case 'GIF':
+      return 'GIF';
+    case 'VOCALE':
+      return '🎤 Messaggio vocale';
+    case 'DOCUMENTO':
+      return `📎 ${m.fileName ?? 'Documento'}`;
+    case 'SONDAGGIO':
+      return `📊 ${m.sondaggio?.domanda ?? 'Sondaggio'}`;
+    default:
+      return t;
+  }
+}
+
+const RIGA_BREVE = {
+  id: true,
+  tipo: true,
+  testo: true,
+  eliminatoIl: true,
+  fileName: true,
+  creatoIl: true,
+  autoreId: true,
+  autore: { select: PERSONA },
+  sondaggio: { select: { domanda: true } },
+} as const;
+
+/** Quanti messaggi non letti ho, chat per chat. */
+async function nonLetti(me: Io, ids: string[]): Promise<Map<string, number>> {
+  if (ids.length === 0) return new Map();
+  const righe = await prisma.$queryRaw<{ chatId: string; n: bigint }[]>`
+    SELECT m."chatId", COUNT(*) AS n
+    FROM "MessaggioChat" m
+    LEFT JOIN "MembroChat" s ON s."chatId" = m."chatId" AND s."userId" = ${me.id}
+    WHERE m."chatId" = ANY(${ids})
+      AND m."autoreId" IS NOT NULL AND m."autoreId" <> ${me.id}
+      AND m."tipo" <> 'SISTEMA' AND m."eliminatoIl" IS NULL
+      AND (s."lettoIl" IS NULL OR m."creatoIl" > s."lettoIl")
+    GROUP BY m."chatId"`;
+  return new Map(righe.map((r) => [r.chatId, Number(r.n)]));
+}
+
+/** Le private ancora vuote le vede solo chi le ha aperte: all'altro non è arrivato niente. */
+const daMostrare = (me: Io): Prisma.ChatWhereInput => ({
+  AND: [
+    filtroChat(me),
+    { OR: [{ tipo: { not: 'PRIVATA' } }, { creataDaId: me.id }, { messaggi: { some: {} } }] },
+  ],
+});
+
+export async function elencoChat(me: Io): Promise<RigaChat[]> {
+  const chat = await prisma.chat.findMany({
+    where: daMostrare(me),
+    orderBy: { ultimoIl: 'desc' },
+    include: {
+      ...conRegole,
+      messaggi: { orderBy: [{ creatoIl: 'desc' }, { id: 'desc' }], take: 1, select: RIGA_BREVE },
+    },
+  });
+  const altriId = chat
+    .filter((c) => c.tipo === 'PRIVATA')
+    .map((c) => c.membri.find((m) => m.userId !== me.id)?.userId)
+    .filter((x): x is string => !!x);
+  const [conti, altri] = await Promise.all([
+    nonLetti(
+      me,
+      chat.map((c) => c.id),
+    ),
+    prisma.user.findMany({ where: { id: { in: altriId } }, select: PERSONA }),
+  ]);
+  return chat.map((c) => {
+    const altroId = c.membri.find((m) => m.userId !== me.id)?.userId;
+    const u = c.tipo === 'PRIVATA' ? altri.find((a) => a.id === altroId) : undefined;
+    const persona = u ? personaChat(u, me) : null;
+    const m = c.messaggi[0];
+    return {
+      id: c.id,
+      tipo: c.tipo,
+      nome: titolo(c, persona),
+      persona,
+      sotto: sottotitolo(c),
+      ultimo: m
+        ? {
+            testo: inBreve(m),
+            chi: m.autore && m.tipo !== 'SISTEMA' ? personaChat(m.autore, me).nome : null,
+            mio: m.autoreId === me.id,
+            quando: m.creatoIl.toISOString(),
+          }
+        : null,
+      ultimoIl: c.ultimoIl.toISOString(),
+      nonLetti: conti.get(c.id) ?? 0,
+      silenziata: !!c.membri.find((x) => x.userId === me.id)?.silenziata,
+      archiviata: archiviata(c),
+    };
+  });
+}
+
+/** In quante chat c'è qualcosa da leggere: il numero del menu. Le silenziate non contano. */
+export async function chatDaLeggere(me: Io & { vistoDa?: unknown }): Promise<number> {
+  if (!chatta(me)) return 0;
+  const chat = await prisma.chat.findMany({
+    where: {
+      AND: [daMostrare(me), { NOT: { membri: { some: { userId: me.id, silenziata: true } } } }],
+    },
+    select: { id: true },
+  });
+  return (
+    await nonLetti(
+      me,
+      chat.map((c) => c.id),
+    )
+  ).size;
+}
+
+export async function intestaChat(c: ChatConRegole, me: Io): Promise<Intesta> {
+  const altroId = c.tipo === 'PRIVATA' ? c.membri.find((m) => m.userId !== me.id)?.userId : null;
+  const [persone, altro, perche, fissato, gif] = await Promise.all([
+    personeDi(c),
+    altroId ? prisma.user.findUnique({ where: { id: altroId }, select: PERSONA }) : null,
+    chiusa(c, me),
+    c.fissatoId
+      ? prisma.messaggioChat.findUnique({ where: { id: c.fissatoId }, select: RIGA_BREVE })
+      : null,
+    prisma.chiaveGif.count(),
+  ]);
+  const persona = altro ? personaChat(altro, me) : null;
+  const amministro = amministra(c, me);
+  const mia = c.membri.find((m) => m.userId === me.id);
+  return {
+    id: c.id,
+    tipo: c.tipo,
+    nome: titolo(c, persona),
+    persona,
+    sotto: sottotitolo(c),
+    eventoId: c.eventoId,
+    membri: persone.map((p) => {
+      const riga = c.membri.find((m) => m.userId === p.id);
+      return {
+        ...personaChat(p, me),
+        admin: amministra(c, conPermessi(p)),
+        aMano: !!riga?.aMano,
+        collegato: collegato(p.id),
+        lettoIl: riga?.lettoIl?.toISOString() ?? null,
+        io: p.id === me.id,
+      };
+    }),
+    amministro,
+    aggiungo: amministro && c.tipo !== 'PRIVATA',
+    silenziata: !!mia?.silenziata,
+    chiusa: perche,
+    fissato:
+      fissato && !fissato.eliminatoIl
+        ? {
+            id: fissato.id,
+            testo: inBreve(fissato),
+            chi: fissato.autore ? personaChat(fissato.autore, me).nome : null,
+          }
+        : null,
+    gif: gif > 0,
+    sondaggiSquadra: puoFareSondaggi(me),
+  };
+}
+
+// ---------------------------------------------------------------- messaggi
+
+const includiMessaggio = {
+  autore: { select: PERSONA },
+  rispostaA: { select: RIGA_BREVE },
+  allegato: { select: { id: true, titolo: true, fileName: true, fileSize: true, mimeType: true } },
+  reazioni: { include: { utente: { select: PERSONA } } },
+  sondaggio: {
+    include: {
+      opzioni: {
+        orderBy: { ordine: 'asc' as const },
+        include: { voti: { select: { userId: true, utente: { select: PERSONA } } } },
+      },
+    },
+  },
+} satisfies Prisma.MessaggioChatInclude;
+
+type MessaggioIntero = Prisma.MessaggioChatGetPayload<{ include: typeof includiMessaggio }>;
+
+function vistoSondaggio(s: NonNullable<MessaggioIntero['sondaggio']>, me: Io) {
+  const perMe = !!s.chatId || loRiguarda(s.destinatari, me.stato);
+  return {
+    id: s.id,
+    domanda: s.domanda,
+    href: s.chatId ? null : `/sondaggi/${s.id}`,
+    multipla: s.sceltaMultipla,
+    segreto: s.segreto,
+    aperto: eAperto(s),
+    votanti: new Set(s.opzioni.flatMap((o) => o.voti.map((v) => v.userId))).size,
+    soloOsservo: !perMe,
+    miei: s.opzioni.filter((o) => o.voti.some((v) => v.userId === me.id)).map((o) => o.id),
+    opzioni: s.opzioni.map((o) => ({
+      id: o.id,
+      testo: o.testo,
+      voti: o.voti.length,
+      chi: s.segreto ? null : o.voti.map((v) => personaChat(v.utente, me).nome),
+    })),
+  };
+}
+
+export function vistoMessaggio(m: MessaggioIntero, me: Io): MessaggioVisto {
+  const via = !!m.eliminatoIl;
+  // il documento di un'attività si apre come dalla sua scheda
+  const url = m.allegato ? `/api/allegati/${m.allegato.id}` : `/api/chat/file/${m.id}`;
+  const conFile = !via && (m.filePath || m.allegato);
+  const nome = m.allegato?.fileName ?? m.fileName ?? 'file';
+  const reazioni = new Map<string, { emoji: string; chi: string[]; mia: boolean }>();
+  for (const r of m.reazioni) {
+    const x = reazioni.get(r.emoji) ?? { emoji: r.emoji, chi: [], mia: false };
+    x.chi.push(personaChat(r.utente, me).nome);
+    x.mia ||= r.userId === me.id;
+    reazioni.set(r.emoji, x);
+  }
+  return {
+    id: m.id,
+    tipo: m.tipo,
+    autore: m.autore ? personaChat(m.autore, me) : null,
+    mio: m.autoreId === me.id,
+    testo: via ? null : m.testo,
+    creatoIl: m.creatoIl.toISOString(),
+    modificato: !!m.modificatoIl,
+    eliminato: via,
+    risposta: m.rispostaA
+      ? {
+          id: m.rispostaA.id,
+          chi: m.rispostaA.autore ? personaChat(m.rispostaA.autore, me).nome : null,
+          testo: inBreve(m.rispostaA),
+        }
+      : null,
+    file: conFile
+      ? {
+          // i documenti nel visore, dentro l'app: una pagina nuova sul telefono la chiude
+          url: m.tipo === 'DOCUMENTO' ? linkDocumento(url, nome) : url,
+          nome,
+          peso: m.allegato?.fileSize ?? m.fileSize ?? 0,
+          tipo: m.allegato?.mimeType ?? m.mimeType ?? '',
+        }
+      : null,
+    larghezza: m.larghezza,
+    altezza: m.altezza,
+    durata: m.durata,
+    gif: via ? null : m.gifUrl,
+    sondaggio: !via && m.sondaggio ? vistoSondaggio(m.sondaggio, me) : null,
+    reazioni: via ? [] : [...reazioni.values()],
+  };
+}
+
+/** PDF e testi si leggono nel visore; Word ed Excel si scaricano. */
+export const linkDocumento = (url: string, nome: string, titoloSuo = nome) =>
+  /\.(pdf|txt|md|html?|markdown)$/i.test(nome) ? linkVedi(url, titoloSuo) : `${url}?scarica=1`;
+
+const QUANTI = 40;
+
+/** Un pezzo di conversazione: gli ultimi, quelli prima di uno, o uno solo. */
+export async function leggiMessaggi(
+  c: { id: string },
+  me: Io,
+  { prima, solo, fino }: { prima?: string | null; solo?: string | null; fino?: string | null } = {},
+) {
+  if (solo) {
+    const m = await prisma.messaggioChat.findFirst({
+      where: { id: solo, chatId: c.id },
+      include: includiMessaggio,
+    });
+    return { messaggi: m ? [vistoMessaggio(m, me)] : [], altri: false };
+  }
+  // `fino`: dal fondo fino a quel messaggio compreso, per saltare a una citazione
+  const arrivo = fino
+    ? await prisma.messaggioChat.findFirst({
+        where: { id: fino, chatId: c.id },
+        select: { creatoIl: true },
+      })
+    : null;
+  const ancora = prima
+    ? await prisma.messaggioChat.findFirst({
+        where: { id: prima, chatId: c.id },
+        select: { id: true },
+      })
+    : null;
+  if (prima && !ancora) return { messaggi: [], altri: false };
+  const quanti = arrivo
+    ? Math.min(
+        1000,
+        QUANTI +
+          (await prisma.messaggioChat.count({
+            where: { chatId: c.id, creatoIl: { gte: arrivo.creatoIl } },
+          })),
+      )
+    : QUANTI;
+  const righe = await prisma.messaggioChat.findMany({
+    where: { chatId: c.id },
+    orderBy: [{ creatoIl: 'desc' }, { id: 'desc' }],
+    take: quanti + 1,
+    ...(ancora ? { cursor: { id: ancora.id }, skip: 1 } : {}),
+    include: includiMessaggio,
+  });
+  return {
+    messaggi: righe
+      .slice(0, quanti)
+      .reverse()
+      .map((m) => vistoMessaggio(m, me)),
+    altri: righe.length > quanti,
+  };
+}
+
+/** Dice a chi è nella chat che è successo qualcosa. */
+export async function dilloAllaChat(c: ChatConRegole, n: Novita, extra: string[] = []) {
+  dillo([...(await membriDi(c)), ...extra], n);
+}
+
+/** «Marco ha aggiunto Anna». */
+export async function messaggioDiSistema(c: ChatConRegole, testo: string) {
+  const m = await prisma.messaggioChat.create({
+    data: { chatId: c.id, tipo: 'SISTEMA', testo },
+  });
+  await dilloAllaChat(c, { tipo: 'messaggio', chatId: c.id, id: m.id });
+  await dilloAllaChat(c, { tipo: 'chat', chatId: c.id });
+}
+
+/**
+ * Un messaggio nuovo: si scrive, si dice a chi è collegato, e agli altri
+ * arriva la notifica. Non a chi ha la chat davanti né a chi l'ha silenziata.
+ */
+export async function mandaMessaggio(
+  c: ChatConRegole,
+  me: Io,
+  dati: Omit<Prisma.MessaggioChatUncheckedCreateInput, 'chatId' | 'autoreId'>,
+): Promise<MessaggioVisto> {
+  const m = await prisma.messaggioChat.create({
+    data: { ...dati, chatId: c.id, autoreId: me.id },
+    include: includiMessaggio,
+  });
+  await Promise.all([
+    prisma.chat.update({ where: { id: c.id }, data: { ultimoIl: m.creatoIl } }),
+    // chi scrive ha letto
+    prisma.membroChat.upsert({
+      where: { chatId_userId: { chatId: c.id, userId: me.id } },
+      create: { chatId: c.id, userId: me.id, lettoIl: m.creatoIl },
+      update: { lettoIl: m.creatoIl },
+    }),
+  ]);
+
+  const persone = await personeDi(c);
+  dillo(
+    persone.map((p) => p.id),
+    { tipo: 'messaggio', chatId: c.id, id: m.id, nuovo: true },
+  );
+
+  const zitte = new Set(c.membri.filter((x) => x.silenziata).map((x) => x.userId));
+  const breve = inBreve(m);
+  // non si aspetta: chi scrive non deve guardare la rotella per il telefono degli altri
+  void Promise.all(
+    persone
+      .filter((p) => p.id !== me.id && !zitte.has(p.id) && !haDavanti(p.id, c.id))
+      .map((p) => {
+        const chi = m.autore ? personaChat(m.autore, conPermessi(p)).nome : '';
+        return avvisaChat(p.id, {
+          titolo: c.tipo === 'PRIVATA' ? chi : titolo(c, null),
+          testo: c.tipo === 'PRIVATA' ? breve : `${chi}: ${breve}`,
+          url: `/chat/${c.id}`,
+          tag: `chat-${c.id}`,
+        });
+      }),
+  ).catch((e) => console.error('[chat]', e));
+
+  return vistoMessaggio(m, me);
+}
+
+/**
+ * Toglie un messaggio: resta il posto, «Messaggio eliminato», ma quello che
+ * c'era dentro se ne va davvero — testo, file, reazioni, e il sondaggio se era
+ * nato qui. Un documento mandato nella chat di un'attività esce anche dai suoi
+ * allegati, se ci era arrivato da questo messaggio.
+ */
+export async function eliminaMessaggio(id: string) {
+  const m = await prisma.messaggioChat.findUnique({
+    where: { id },
+    include: {
+      allegato: { select: { id: true, filePath: true, eventId: true } },
+      sondaggio: { select: { id: true, chatId: true } },
+    },
+  });
+  if (!m || m.eliminatoIl) return;
+  await prisma.$transaction([
+    prisma.reazioneChat.deleteMany({ where: { messaggioId: id } }),
+    prisma.chat.updateMany({ where: { fissatoId: id }, data: { fissatoId: null } }),
+    prisma.messaggioChat.update({
+      where: { id },
+      data: {
+        eliminatoIl: new Date(),
+        testo: null,
+        filePath: null,
+        fileName: null,
+        mimeType: null,
+        fileSize: null,
+        gifUrl: null,
+        durata: null,
+        allegatoId: null,
+        sondaggioId: null,
+      },
+    }),
+    ...(m.allegato ? [prisma.allegatoEvento.delete({ where: { id: m.allegato.id } })] : []),
+    ...(m.sondaggio?.chatId ? [prisma.sondaggio.delete({ where: { id: m.sondaggio.id } })] : []),
+  ]);
+  if (m.filePath) await eliminaAllegato(m.filePath);
+  if (m.allegato) {
+    await eliminaAllegato(m.allegato.filePath);
+    revalidatePath(`/calendario/${m.allegato.eventId}`);
+  }
+}
+
+/** Via dal disco i file di queste chat, o di questa persona: prima di cancellare le righe. */
+export async function togliFileChat(where: Prisma.MessaggioChatWhereInput) {
+  const righe = await prisma.messaggioChat.findMany({
+    where: { AND: [where, { filePath: { not: null } }] },
+    select: { filePath: true },
+  });
+  for (const r of righe) if (r.filePath) await eliminaAllegato(r.filePath);
+}
+
+// --------------------------------------------------------------------- file
+
+const regole = (formati: Record<string, string>, mega: number, spiegazione: string): RegoleFile => ({
+  estensioni: Object.keys(formati),
+  tipoDa: (e) => formati[e] ?? 'application/octet-stream',
+  estensioneDa: (t) => Object.entries(formati).find(([, v]) => v === t.split(';')[0])?.[0] ?? null,
+  maxBytes: mega * 1024 * 1024,
+  spiegazione,
+});
+
+export const REGOLE_FOTO_CHAT = regole(
+  {
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.png': 'image/png',
+    '.webp': 'image/webp',
+    '.gif': 'image/gif',
+  },
+  15,
+  'La foto dev’essere JPG, PNG, WEBP o GIF.',
+);
+
+export const REGOLE_VOCALE = regole(
+  { '.m4a': 'audio/mp4', '.webm': 'audio/webm', '.ogg': 'audio/ogg' },
+  15,
+  'Questo telefono registra in un formato che non si può mandare.',
+);
+
+/** Niente HTML: qui allega chiunque, e una pagina è codice servito dal nostro indirizzo. */
+export const REGOLE_DOCUMENTO_CHAT = regole(
+  {
+    '.pdf': 'application/pdf',
+    '.md': 'text/markdown; charset=utf-8',
+    '.txt': 'text/plain; charset=utf-8',
+    '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  },
+  20,
+  'Si allegano PDF, Markdown, testo, Word, Excel e PowerPoint. Le foto si mandano come foto.',
+);

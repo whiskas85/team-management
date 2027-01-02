@@ -1,5 +1,6 @@
 'use server';
 
+import { togliFileChat } from '@/lib/chat';
 import { puo, puoSu } from '@/lib/permessi';
 import { RUOLI_PER_PERMESSI, soloAtleti } from '@/lib/ruoli';
 
@@ -651,6 +652,7 @@ export async function eliminaEvento(_prev: StatoForm, fd: FormData): Promise<Sta
     where: { eventId: id, collegamentoId: { not: null } },
     select: { collegamentoId: true },
   });
+  await togliFileChat({ chat: { eventoId: id } });
   await prisma.event.delete({ where: { id } });
   for (const o of collegate) await ritiraEvento(o.collegamentoId!, id).catch(() => null);
   aggiorna();

@@ -70,6 +70,7 @@ import { personaVisibile } from '@/lib/format';
 import { SchedeCondivise, SoloInScheda, TranneInScheda } from '@/components/SchedeCondivise';
 import { NESSUNA_QUOTA } from '@/lib/quote';
 import { genereAllegato } from '@/lib/allegati';
+import { chatDellAttivita, chatta } from '@/lib/chat';
 import { linkEsternoAllegato } from '@/lib/allegati-link';
 import { ReferentiEvento } from '@/components/ReferentiEvento';
 import { ContaRisposte } from '@/components/ContaRisposte';
@@ -980,6 +981,8 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
     aperturaEsterna: genereAllegato(a.mimeType) === 'md' ? null : linkEsternoAllegato(a.id, me.id),
   }));
 
+  const chatQui = chatta(me) ? await chatDellAttivita(evento.id, me) : null;
+
   // Le tipologie segnate come riunione: se non ce n'è nessuna il pulsante non
   // compare, invece di aprire un modulo che non può funzionare.
   const tipiRiunione = puo(me, 'calendario.riunioni')
@@ -1420,6 +1423,13 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
               </Badge>
             ) : (
               faAppello && iniziata && <Badge tono="warn">Appello da fare</Badge>
+            )}
+
+            {/* la chat di chi viene: a chi non c'è dentro non si mostra */}
+            {chatQui && (
+              <Link href={`/chat/${chatQui}`} className="btn-ghost btn-sm">
+                <Icona nome="commento" size={15} /> Chat
+              </Link>
             )}
 
             {/* quanto manca per decidere: una data costringe a fare il conto a

@@ -1,0 +1,124 @@
+import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
+import { prisma } from '@/lib/db';
+import { entra, errore, rispondi } from '@/lib/chat-rotte';
+import { amministra, chiusa, dilloAllaChat, eliminaMessaggio, inBreve } from '@/lib/chat';
+import { EMOJI_CHAT, MAX_TESTO_CHAT } from '@/lib/chat-tipi';
+import { comeChiamare } from '@/lib/format';
+import { registraVoto } from '@/lib/sondaggi';
+
+/** Quello che si fa su un messaggio: reagire, votare, cambiarlo, toglierlo, segnalarlo. */
+export async function POST(req: Request, ctx: { params: Promise<{ mid: string }> }) {
+  const { mid } = await ctx.params;
+  const m = await prisma.messaggioChat.findUnique({
+    where: { id: mid },
+    include: {
+      autore: { select: { nome: true, cognome: true, callsign: true } },
+      sondaggio: { select: { id: true, domanda: true, chatId: true, creatoDaId: true } },
+    },
+  });
+  if (!m) return errore('Messaggio non trovato', 404);
+  const e = await entra(m.chatId);
+  if (e instanceof NextResponse) return e;
+  const { me, chat } = e;
+  if (m.eliminatoIl || m.tipo === 'SISTEMA') return errore('Questo messaggio non c’è più.');
+
+  const d = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  const mio = m.autoreId === me.id;
+  const comando = amministra(chat, me);
+  const cambiato = () => dilloAllaChat(chat, { tipo: 'messaggio', chatId: chat.id, id: m.id });
+
+  // segnalare si può sempre, anche in una chat che non accetta più messaggi
+  if (d?.azione === 'segnala') {
+    if (mio) return errore('È un tuo messaggio: se non ti convince più, cancellalo.');
+    const motivo = typeof d.motivo === 'string' ? d.motivo.trim().slice(0, 500) || null : null;
+    const gia = await prisma.segnalazione.findFirst({
+      where: { segnalatoreId: me.id, messaggioChatId: m.id },
+      select: { id: true },
+    });
+    if (gia) return rispondi({ ok: 'L’avevi già segnalato: lo vede un moderatore.' });
+    await prisma.segnalazione.create({
+      data: {
+        messaggioChatId: m.id,
+        segnalatoreId: me.id,
+        testo: m.testo && m.tipo !== 'TESTO' ? `${inBreve({ ...m, testo: null })} ${m.testo}` : (m.testo ?? inBreve(m)),
+        autore: m.autore
+          ? comeChiamare(m.autore, { incarico: false, diSquadra: true }).nome
+          : 'Account eliminato',
+        motivo,
+      },
+    });
+    revalidatePath('/admin/segnalazioni');
+    return rispondi({ ok: 'Segnalato. Un moderatore vede solo questo messaggio, non la chat.' });
+  }
+
+  if (d?.azione === 'elimina') {
+    if (!mio && !comando) return errore('I messaggi degli altri li toglie chi amministra la chat.', 403);
+    await eliminaMessaggio(m.id);
+    await cambiato();
+    if (chat.fissatoId === m.id) await dilloAllaChat(chat, { tipo: 'chat', chatId: chat.id });
+    return rispondi({ ok: true });
+  }
+
+  const no = await chiusa(chat, me);
+  if (no) return errore(no, 403);
+
+  switch (d?.azione) {
+    case 'reagisci': {
+      const emoji = EMOJI_CHAT.find((x) => x === d.emoji);
+      if (!emoji) return errore('Questa faccina non c’è.');
+      const dove = { messaggioId_userId: { messaggioId: m.id, userId: me.id } };
+      const gia = await prisma.reazioneChat.findUnique({ where: dove });
+      if (gia?.emoji === emoji) await prisma.reazioneChat.deleteMany({ where: { messaggioId: m.id, userId: me.id } });
+      else
+        await prisma.reazioneChat.upsert({
+          where: dove,
+          create: { messaggioId: m.id, userId: me.id, emoji },
+          update: { emoji },
+        });
+      break;
+    }
+    case 'modifica': {
+      if (!mio) return errore('Si cambiano solo i propri messaggi.', 403);
+      if (m.tipo !== 'TESTO' && m.tipo !== 'FOTO' && m.tipo !== 'DOCUMENTO')
+        return errore('Questo messaggio non si cambia.');
+      const testo = typeof d.testo === 'string' ? d.testo.trim() : '';
+      if (!testo && m.tipo === 'TESTO') return errore('Il messaggio è vuoto: per toglierlo, eliminalo.');
+      if (testo.length > MAX_TESTO_CHAT)
+        return errore(`Troppo lungo: al massimo ${MAX_TESTO_CHAT} caratteri.`);
+      if (testo !== (m.testo ?? ''))
+        await prisma.messaggioChat.update({
+          where: { id: m.id },
+          data: { testo: testo || null, modificatoIl: new Date() },
+        });
+      break;
+    }
+    case 'fissa': {
+      // nelle private tutti e due, altrove chi amministra
+      if (chat.tipo !== 'PRIVATA' && !comando) return errore('In cima li mette chi amministra la chat.', 403);
+      await prisma.chat.update({
+        where: { id: chat.id },
+        data: { fissatoId: chat.fissatoId === m.id ? null : m.id },
+      });
+      await dilloAllaChat(chat, { tipo: 'chat', chatId: chat.id });
+      return rispondi({ ok: true });
+    }
+    case 'vota': {
+      if (!m.sondaggio) return errore('Questo sondaggio non c’è più.');
+      const scelte = Array.isArray(d.scelte) ? d.scelte.filter((x): x is string => typeof x === 'string') : [];
+      const esito = await registraVoto({ id: me.id, stato: me.stato }, m.sondaggio.id, scelte, true);
+      if (!esito.ok) return errore(esito.errore);
+      break;
+    }
+    case 'chiudi': {
+      if (!m.sondaggio?.chatId) return errore('Questo si chiude dalla pagina dei sondaggi.');
+      if (m.sondaggio.creatoDaId !== me.id && !comando) return errore('Lo chiude chi l’ha fatto.', 403);
+      await prisma.sondaggio.update({ where: { id: m.sondaggio.id }, data: { chiusoIl: new Date() } });
+      break;
+    }
+    default:
+      return errore('Non so cosa farne.');
+  }
+  await cambiato();
+  return rispondi({ ok: true });
+}

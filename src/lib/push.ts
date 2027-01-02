@@ -52,6 +52,8 @@ export type Avviso = {
    * non risponde: apre la pagina.
    */
   rispondi?: string;
+  /** Con lo stesso tag risuona invece di cambiare in silenzio (le chat). */
+  risuona?: boolean;
 };
 
 /** Un pulsante sotto la notifica: `id` torna indietro, `testo` si legge. */
@@ -170,6 +172,36 @@ export async function avvisaConEsito(
     }),
   );
   return partiti;
+}
+
+/**
+ * Un messaggio di chat sul telefono di una persona.
+ *
+ * Non passa da `avvisa` perché **non si salva** nella pagina Notifiche: la chat
+ * ha già il suo elenco col suo numero, e il testo di una conversazione privata
+ * copiato in un'altra tabella resterebbe lì anche dopo averlo cancellato.
+ */
+export async function avvisaChat(userId: string, avviso: Avviso): Promise<void> {
+  if (!configurata()) return;
+  const iscrizioni = await prisma.iscrizionePush.findMany({ where: { userId } });
+  if (iscrizioni.length === 0) return;
+  preparaMittente();
+  await Promise.all(
+    iscrizioni.map((i) =>
+      webpush
+        .sendNotification(
+          { endpoint: i.endpoint, keys: { p256dh: i.p256dh, auth: i.auth } },
+          JSON.stringify({ ...avviso, risuona: true }),
+          { urgency: 'high', TTL: 60 * 60 * 24 },
+        )
+        .catch(async (e) => {
+          const stato = (e as { statusCode?: number }).statusCode;
+          if (stato === 404 || stato === 410) {
+            await prisma.iscrizionePush.delete({ where: { id: i.id } }).catch(() => {});
+          }
+        }),
+    ),
+  );
 }
 
 /**

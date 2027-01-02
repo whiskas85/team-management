@@ -576,6 +576,23 @@ export const AIUTO: VoceAiuto[] = [
     parole: 'annunci news comunicazioni bacheca messaggi letto',
   },
   {
+    percorso: '/chat',
+    chiave: 'chat',
+    area: 'Comunicazione',
+    titolo: 'Chat',
+    cosa: 'I messaggi fra persone, nei gruppi e nelle attività. Ognuna la legge solo chi è dentro.',
+    passi: [
+      { titolo: 'Le chat che ci sono già', testo: 'Ogni attività ha la sua: ci entri rispondendo «ci sono» o «forse», ed esci se non vieni. Poi la **Rosa** della stagione, per chi è in squadra, e **Nuovi**. La chat di un’attività si archivia un mese dopo.' },
+      { titolo: 'Aprirne una', testo: '[[p:aggiungi|Nuova chat]]: una persona, o un gruppo con il suo nome. Chi crea il gruppo lo amministra. Un nuovo risponde a chi gli scrive, ma non comincia lui.' },
+      { titolo: 'Su un messaggio', testo: 'Toccalo (sul computer: tasto destro) per rispondere, reagire, copiarlo, tenerlo in cima, segnalarlo; se è tuo anche per cambiarlo, eliminarlo e vedere chi l’ha letto. Per rispondere basta anche trascinarlo a sinistra. Una spunta: inviato. Due: letto.' },
+      { titolo: 'Allegare', testo: 'La graffetta manda [[g:fotocamera|Foto]], [[g:certificato|Documento]] e [[g:sondaggio|Sondaggio]]; il microfono un vocale. Nella chat di un’attività i documenti vanno anche fra i suoi allegati.' },
+      { titolo: 'Chi c’è, documenti, notifiche', testo: 'Tocca il nome della chat, in alto. Da lì si silenzia, e chi la amministra aggiunge e toglie persone.' },
+      { titolo: 'Chi può leggere', testo: 'Solo chi è nella chat, nemmeno l’admin da fuori. Un messaggio segnalato arriva al moderatore da solo, senza il resto.' },
+      { titolo: 'Per chi le gestisce', testo: '[[g:impostazioni|Impostazioni]]: chi aggiungere alle chat dei nuovi e della rosa, e la chiave di GIPHY per le GIF.' },
+    ],
+    parole: 'messaggi whatsapp telegram gruppo privata vocale gif foto sondaggio silenzia spunte rosa nuovi',
+  },
+  {
     percorso: '/sondaggi',
     chiave: 'sondaggi',
     area: 'Comunicazione',

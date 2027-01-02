@@ -381,6 +381,11 @@ model User {
 
   storicoRisposte StoricoRisposta[] @relation("StoricoRisposte")
 
+  chatCreate   Chat[]          @relation("ChatCreate")
+  chatMembro   MembroChat[]    @relation("ChatMembro")
+  messaggiChat MessaggioChat[] @relation("MessaggiChat")
+  reazioniChat ReazioneChat[]  @relation("ReazioniChat")
+
   @@index([stato])
 }
 
@@ -988,6 +993,8 @@ model AllegatoEvento {
   /// Cambia quando si sostituisce il file: è la data che dice se si sta
   /// leggendo la versione di ieri o quella di stamattina.
   aggiornatoIl DateTime @updatedAt
+  /// I messaggi con cui è arrivato dalla chat dell'attività.
+  messaggiChat MessaggioChat[]
 
   @@index([eventId, ordine])
 }
@@ -1194,6 +1201,8 @@ model Stagione {
   pratiche    PraticaIscrizione[]
   eventi      Event[]
   tariffe     Tariffa[]
+  /// La chat della rosa di quell'anno.
+  chat        Chat?
 
   @@index([corrente])
 }
@@ -1573,6 +1582,8 @@ model Event {
   vociAttivita VoceAttivita[]
   /// Il book di missione e quello che gli sta intorno.
   allegati     AllegatoEvento[] @relation("AllegatiEvento")
+  /// La sua chat: nasce da sola (lib/chat).
+  chat            Chat?
 
   @@index([inizio])
 }
@@ -2488,6 +2499,10 @@ model Segnalazione {
   commentoAnnuncio   CommentoAnnuncio? @relation(fields: [commentoAnnuncioId], references: [id], onDelete: SetNull)
   commentoEventoId   String?
   commentoEvento     CommentoEvento?   @relation(fields: [commentoEventoId], references: [id], onDelete: SetNull)
+  /// Un messaggio di chat: chi modera ne vede solo la copia qui sotto, non la
+  /// chat da cui viene.
+  messaggioChatId    String?
+  messaggioChat      MessaggioChat?    @relation(fields: [messaggioChatId], references: [id], onDelete: SetNull)
   /// Copia del messaggio com'era, e di chi l'aveva scritto.
   testo              String
   autore             String
@@ -2503,6 +2518,7 @@ model Segnalazione {
   /// segnalazione in più, è la stessa.
   @@unique([segnalatoreId, commentoAnnuncioId])
   @@unique([segnalatoreId, commentoEventoId])
+  @@unique([segnalatoreId, messaggioChatId])
   @@index([stato])
 }
 
@@ -3327,6 +3343,13 @@ model Sondaggio {
   eventoId String? @unique
   evento   Event?  @relation("EventoDaSondaggio", fields: [eventoId], references: [id], onDelete: SetNull)
 
+  /// Nato dentro una chat: lo vede e lo vota solo chi è in quella chat, e
+  /// fuori da lì non esiste (né elenco, né menu, né notifiche).
+  chatId       String?
+  chat         Chat?           @relation("SondaggiDellaChat", fields: [chatId], references: [id], onDelete: Cascade)
+  /// I messaggi di chat che lo mostrano.
+  messaggiChat MessaggioChat[]
+
   /// La segnalazione da cui e' nato, se e' nato da una: il sondaggio resta
   /// il seguito di quella, e da li' ci si torna.
   segnalazioneId String?
@@ -4077,4 +4100,142 @@ model BigliettoAuguri {
   attivo       Boolean  @default(false)
   creatoIl     DateTime @default(now())
   aggiornatoIl DateTime @updatedAt
+}
+
+// ---------------------------------------------------------------- chat
+
+enum TipoChat {
+  /// Due persone.
+  PRIVATA
+  /// Creato da qualcuno della squadra, che ci mette chi vuole.
+  GRUPPO
+  /// Nasce con l'attività: dentro c'è chi viene (e i «forse»).
+  EVENTO
+  /// La rosa di una stagione.
+  ROSA
+  /// Chi si sta affacciando, più chi li segue (aggiunto a mano).
+  NUOVI
+}
+
+enum TipoMessaggioChat {
+  TESTO
+  FOTO
+  GIF
+  VOCALE
+  DOCUMENTO
+  SONDAGGIO
+  /// «Marco ha aggiunto Anna»: lo scrive il gestionale.
+  SISTEMA
+}
+
+/// Una conversazione.
+///
+/// Chi c'è dentro, nelle chat di evento, rosa e nuovi, **non si salva: si
+/// calcola** ogni volta dalle risposte, dalle iscrizioni e dallo stato delle
+/// persone (lib/chat). Così chi si toglie dall'attività esce in quel momento,
+/// da qualunque parte del gestionale si tolga. `MembroChat` tiene chi è stato
+/// aggiunto a mano (`aMano`) e, per tutti, fin dove si è letto.
+model Chat {
+  id         String         @id @default(cuid())
+  tipo       TipoChat
+  /// Solo i gruppi: le altre si chiamano come l'attività, la stagione, l'altra persona.
+  nome       String?
+  /// Chi è unica al mondo lo dice qui: «evento-<id>», «rosa-<id>», «nuovi»,
+  /// «coppia-<a>-<b>». Aprirla in due nello stesso istante non la raddoppia.
+  chiave     String?        @unique
+  eventoId   String?        @unique
+  evento     Event?         @relation(fields: [eventoId], references: [id], onDelete: Cascade)
+  stagioneId String?        @unique
+  stagione   Stagione?      @relation(fields: [stagioneId], references: [id], onDelete: Cascade)
+  creataDaId String?
+  creataDa   User?          @relation("ChatCreate", fields: [creataDaId], references: [id], onDelete: SetNull)
+  creataIl   DateTime       @default(now())
+  /// L'ora dell'ultimo messaggio: l'ordine dell'elenco.
+  ultimoIl   DateTime       @default(now())
+  /// Il messaggio tenuto in cima.
+  fissatoId  String?        @unique
+  fissato    MessaggioChat? @relation("MessaggioFissato", fields: [fissatoId], references: [id], onDelete: SetNull)
+
+  membri   MembroChat[]
+  messaggi MessaggioChat[] @relation("MessaggiDellaChat")
+  sondaggi Sondaggio[]     @relation("SondaggiDellaChat")
+
+  @@index([ultimoIl])
+}
+
+model MembroChat {
+  chatId     String
+  chat       Chat      @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  userId     String
+  utente     User      @relation("ChatMembro", fields: [userId], references: [id], onDelete: Cascade)
+  /// Messo da una persona, non dalla regola: resta finché qualcuno non lo toglie.
+  aMano      Boolean   @default(false)
+  /// Amministra il gruppo: aggiunge, toglie, fissa, cancella.
+  admin      Boolean   @default(false)
+  /// Fin dove ha letto: l'ora dell'ultimo messaggio visto.
+  lettoIl    DateTime?
+  silenziata Boolean   @default(false)
+  entratoIl  DateTime  @default(now())
+
+  @@id([chatId, userId])
+  @@index([userId])
+}
+
+model MessaggioChat {
+  id           String            @id @default(cuid())
+  chatId       String
+  chat         Chat              @relation("MessaggiDellaChat", fields: [chatId], references: [id], onDelete: Cascade)
+  /// Vuoto solo sui messaggi di sistema.
+  autoreId     String?
+  autore       User?             @relation("MessaggiChat", fields: [autoreId], references: [id], onDelete: Cascade)
+  tipo         TipoMessaggioChat @default(TESTO)
+  testo        String?
+  rispostaAId  String?
+  rispostaA    MessaggioChat?    @relation("RisposteChat", fields: [rispostaAId], references: [id], onDelete: SetNull)
+  risposte     MessaggioChat[]   @relation("RisposteChat")
+  creatoIl     DateTime          @default(now())
+  modificatoIl DateTime?
+  /// Tolto: resta il posto vuoto, il contenuto no.
+  eliminatoIl  DateTime?
+
+  /// Foto, vocali e documenti. Il documento di un'attività sta in `allegato`.
+  filePath  String?
+  fileName  String?
+  mimeType  String?
+  fileSize  Int?
+  larghezza Int?
+  altezza   Int?
+  /// Quanto dura il vocale, in secondi.
+  durata    Int?
+  /// La GIF sta da GIPHY: qui c'è solo il suo indirizzo.
+  gifUrl    String?
+
+  allegatoId  String?
+  allegato    AllegatoEvento? @relation(fields: [allegatoId], references: [id], onDelete: SetNull)
+  sondaggioId String?
+  sondaggio   Sondaggio?      @relation(fields: [sondaggioId], references: [id], onDelete: SetNull)
+
+  reazioni     ReazioneChat[]
+  segnalazioni Segnalazione[]
+  fissatoIn    Chat?          @relation("MessaggioFissato")
+
+  @@index([chatId, creatoIl])
+}
+
+model ReazioneChat {
+  messaggioId String
+  messaggio   MessaggioChat @relation(fields: [messaggioId], references: [id], onDelete: Cascade)
+  userId      String
+  utente      User          @relation("ReazioniChat", fields: [userId], references: [id], onDelete: Cascade)
+  emoji       String
+
+  @@id([messaggioId, userId])
+}
+
+/// La chiave di GIPHY per cercare le GIF nelle chat: una sola, cifrata.
+model ChiaveGif {
+  id            String   @id @default("giphy")
+  chiaveCifrata String
+  salvataDa     String?
+  salvataIl     DateTime @default(now())
 }

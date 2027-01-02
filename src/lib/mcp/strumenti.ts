@@ -1412,8 +1412,8 @@ const sondaggiElenco: Strumento = {
     const lista = await prisma.sondaggio.findMany({
       where:
         arg.soloAperti === true
-          ? { chiusoIl: null, OR: [{ scadeIl: null }, { scadeIl: { gt: adesso } }] }
-          : {},
+          ? { chatId: null, chiusoIl: null, OR: [{ scadeIl: null }, { scadeIl: { gt: adesso } }] }
+          : { chatId: null },
       orderBy: { creatoIl: 'desc' },
       take: Math.min(100, Math.max(1, Math.round(numero(arg, 'limite') ?? 20))),
       include: {
@@ -1560,7 +1560,7 @@ const modificaSondaggioMcp: Strumento = {
     if (!cambia) return esitoRiapri ?? { fatto: 'Niente da cambiare.' };
 
     const x = await prisma.sondaggio.findUnique({
-      where: { id },
+      where: { id, chatId: null },
       include: { opzioni: { orderBy: { ordine: 'asc' } } },
     });
     if (!x) throw new Error('Sondaggio non trovato: controlla l’id.');
@@ -1622,7 +1622,7 @@ const eliminaSondaggioMcp: Strumento = {
   },
   async esegui(_me, arg) {
     const id = testo(arg, 'sondaggioId');
-    const x = await prisma.sondaggio.findUnique({ where: { id }, select: { domanda: true } });
+    const x = await prisma.sondaggio.findUnique({ where: { id, chatId: null }, select: { domanda: true } });
     if (!x) throw new Error('Sondaggio non trovato: controlla l’id.');
     await esitoAzione(eliminaSondaggio, { id });
     return { fatto: `Sondaggio «${x.domanda}» eliminato.` };
