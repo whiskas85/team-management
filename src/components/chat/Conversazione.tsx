@@ -623,7 +623,7 @@ export function Conversazione({
       )}
 
       {persona && (
-        <Finestra titolo={persona.nome} onChiuso={() => setPersona(null)}>
+        <Finestra titolo={`Profilo di ${persona.nome}`} senzaTitolo onChiuso={() => setPersona(null)}>
           {() => <SchedaPersona id={persona.id} />}
         </Finestra>
       )}
@@ -644,7 +644,8 @@ export function Conversazione({
 
       {info && chat && (
         <Finestra
-          titolo={chat.tipo === 'PRIVATA' ? 'Informazioni sulla persona' : 'Informazioni sulla chat'}
+          titolo={chat.tipo === 'PRIVATA' ? `Profilo di ${chat.nome}` : 'Informazioni sulla chat'}
+          senzaTitolo={chat.tipo === 'PRIVATA'}
           onChiuso={() => setInfo(false)}
         >
           {(chiudi) => (

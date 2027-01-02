@@ -27,6 +27,20 @@ export function ChiudeIlPannello({
   return <ContestoModale.Provider value={{ chiudi }}>{children}</ContestoModale.Provider>;
 }
 
+/** La × da sola, sopra un banner che arriva in cima alla finestra. */
+export function SoloChiudi({ chiudi }: { chiudi: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={chiudi}
+      className="m-3 flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white"
+      aria-label="Chiudi"
+    >
+      <Icona nome="chiudi" size={16} />
+    </button>
+  );
+}
+
 /**
  * Pulsante che apre una finestra: il testo dice cosa succede ("Crea operatore"),
  * non è un semplice "+". Su telefono la finestra occupa tutta la larghezza.
@@ -42,6 +56,7 @@ export function BottoneModale({
   soloIcona = false,
   faccia,
   apriCon,
+  senzaTitolo = false,
 }: {
   etichetta: string;
   icona?: NomeIcona;
@@ -74,6 +89,8 @@ export function BottoneModale({
    * certificato» da una notifica porta dritto al modulo.
    */
   apriCon?: string;
+  /** In cima c'è un banner: niente riga del titolo, solo la × sopra. */
+  senzaTitolo?: boolean;
 }) {
   const [aperto, setAperto] = useState(false);
   const pulsante = useRef<HTMLButtonElement>(null);
@@ -118,7 +135,8 @@ export function BottoneModale({
           etichetta={titolo ?? etichetta}
           foglio={larga === 'molto' ? 'sm:max-w-6xl' : larga ? 'sm:max-w-3xl' : 'sm:max-w-xl'}
           contenuto="p-5"
-          testata={(chiudi) => (
+          aFilo={senzaTitolo}
+          testata={(chiudi) => senzaTitolo ? <SoloChiudi chiudi={chiudi} /> : (
             <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-3 sm:pt-4">
               <h2 className="min-w-0 truncate text-base font-semibold">{titolo ?? etichetta}</h2>
               <button

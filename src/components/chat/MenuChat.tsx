@@ -45,7 +45,7 @@ export function MenuChat({
           <div className="absolute right-0 top-full z-30 mt-1 w-60 overflow-hidden rounded-xl border border-line bg-surface py-1 shadow-2xl">
             <button type="button" className={voce} onClick={fai(onInfo)}>
               <Icona nome={chat.tipo === 'PRIVATA' ? 'profilo' : 'operatori'} size={18} />
-              {chat.tipo === 'PRIVATA' ? 'Vedi la persona' : 'Informazioni'}
+              {chat.tipo === 'PRIVATA' ? 'Profilo' : 'Informazioni'}
             </button>
             {chat.eventoId && (
               <Link href={`/calendario/${chat.eventoId}`} className={voce}>

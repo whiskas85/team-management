@@ -49,6 +49,7 @@ export function Foglio({
   contenuto = '',
   z = 'z-50',
   soloDaDentro = false,
+  aFilo = false,
 }: {
   onChiuso: () => void;
   testata: (chiudi: () => void) => ReactNode;
@@ -68,6 +69,8 @@ export function Foglio({
    * che chiuso per sbaglio non si rivede (la password di benvenuto).
    */
   soloDaDentro?: boolean;
+  /** Il contenuto arriva fino in cima (un banner): testata e maniglia ci stanno sopra. */
+  aFilo?: boolean;
 }) {
   const [salito, setSalito] = useState(false);
   const [scendendo, setScendendo] = useState(false);
@@ -293,14 +296,16 @@ export function Foglio({
       >
         {maniglia && !soloDaDentro && (
           <span
-            className="mx-auto mt-1.5 block h-1 w-20 shrink-0 rounded-full bg-muted/50 sm:hidden"
+            className={`block h-1 w-20 shrink-0 rounded-full sm:hidden ${
+              aFilo ? 'absolute left-1/2 top-1.5 z-10 -translate-x-1/2 bg-white/70 shadow' : 'mx-auto mt-1.5 bg-muted/50'
+            }`}
             aria-hidden
           />
         )}
         <ContestoFoglio.Provider value={{ chiudi }}>
           {/* sopra il contenuto: gli elenchi che si aprono dalla testata
               (la ricerca) ci passano sopra */}
-          <div className="relative z-10 shrink-0">
+          <div className={aFilo ? 'absolute right-0 top-0 z-10' : 'relative z-10 shrink-0'}>
             {testata(chiudi)}
             {/* Niente riga sotto il titolo: la testata finisce a vetro, come
                 la barra in alto delle pagine. Uno strato sfocato scende sotto
@@ -308,6 +313,7 @@ export function Foglio({
                 sotto sfocato e riemerge a fuoco, senza un taglio netto. */}
             <div
               aria-hidden
+              hidden={aFilo}
               className="pointer-events-none absolute inset-x-0 top-full h-6 bg-gradient-to-b from-surface via-surface/92 to-transparent backdrop-blur-sm [mask-image:linear-gradient(to_bottom,black_62%,transparent)]"
             />
           </div>
