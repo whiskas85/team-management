@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { memo, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import type { MessaggioVisto, PersonaChat } from '@/lib/chat-tipi';
 import { mega } from '@/lib/allegati';
 import { Icona } from '../Icona';
@@ -15,8 +15,8 @@ import { Vocale } from './Vocale';
 const conMouse = () => typeof window !== 'undefined' && window.matchMedia('(hover: hover)').matches;
 
 /**
- * Un messaggio. Toccandolo (sul computer: tasto destro, o la freccia) si apre
- * cosa farci; trascinandolo verso destra si risponde, verso sinistra si inoltra.
+ * Un messaggio. Toccandolo, o tenendo premuto in un punto qualsiasi della sua
+ * riga (sul computer: tasto destro, o la freccia) si apre cosa farci; trascinandolo verso destra si risponde, verso sinistra si inoltra.
  */
 export const Bolla = memo(function Bolla({
   m,
@@ -62,6 +62,10 @@ export const Bolla = memo(function Bolla({
   const presa = useRef<{ x: number; y: number; lato: boolean } | null>(null);
   const [tirato, setTirato] = useState(0);
   const mosso = useRef(false);
+  // la pressione lunga si conta qui: l'iPhone non manda il «tasto destro»
+  const attesa = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const lunga = useRef(false);
+  useEffect(() => () => clearTimeout(attesa.current), []);
 
   if (m.tipo === 'SISTEMA')
     return (
@@ -73,6 +77,18 @@ export const Bolla = memo(function Bolla({
   const apri = () => !m.eliminato && onApri(m);
   const soloImmagine = (m.tipo === 'FOTO' || m.tipo === 'GIF') && !m.testo && !m.risposta;
   const sorgente = m.tipo === 'GIF' ? m.gif : m.file?.url;
+
+  const inoltro = colPulsante(m) && (
+    <button
+      type="button"
+      onClick={() => onInoltra(m)}
+      aria-label="Inoltra"
+      title="Inoltra"
+      className="flex h-8 w-8 shrink-0 items-center justify-center self-center rounded-full bg-surface2 text-muted hover:text-ink"
+    >
+      <Icona nome="inoltra" size={16} />
+    </button>
+  );
 
   const coda = (
     <span
@@ -102,6 +118,16 @@ export const Bolla = memo(function Bolla({
       } ${acceso ? 'bg-nvg/15' : ''}`}
       onTouchStart={(e) => {
         mosso.current = false;
+        lunga.current = false;
+        clearTimeout(attesa.current);
+        // su un collegamento resta il menu del telefono, sulla barra di un vocale si cerca il punto
+        if (!m.eliminato && !(e.target as Element).closest('a, input'))
+          attesa.current = setTimeout(() => {
+            lunga.current = true;
+            presa.current = null;
+            navigator.vibrate?.(15);
+            apri();
+          }, 450);
         presa.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, lato: false };
       }}
       onTouchMove={(e) => {
@@ -109,7 +135,10 @@ export const Bolla = memo(function Bolla({
         if (!p || m.eliminato) return;
         const dx = e.touches[0].clientX - p.x;
         const dy = Math.abs(e.touches[0].clientY - p.y);
-        if (Math.abs(dx) > 8 || dy > 8) mosso.current = true;
+        if (Math.abs(dx) > 8 || dy > 8) {
+          mosso.current = true;
+          clearTimeout(attesa.current);
+        }
         if (!p.lato) {
           if (dy > 10) presa.current = null;
           // in una chat ferma non si risponde; i sondaggi restano dove sono
@@ -117,11 +146,31 @@ export const Bolla = memo(function Bolla({
         }
         if (p.lato) setTirato(Math.max(siInoltra(m) ? -70 : 0, Math.min(fermo ? 0 : 70, dx)));
       }}
-      onTouchEnd={() => {
+      onTouchCancel={() => {
+        clearTimeout(attesa.current);
+        presa.current = null;
+        setTirato(0);
+      }}
+      onTouchEnd={(e) => {
+        clearTimeout(attesa.current);
+        // il menu è già aperto: alzare il dito non deve premere quello che c'è sotto
+        if (lunga.current) e.preventDefault();
         if (tirato > 45) onRispondi(m);
         if (tirato < -45) onInoltra(m);
         presa.current = null;
         setTirato(0);
+      }}
+      onContextMenu={(e) => {
+        // il tasto destro su un collegamento resta quello del browser
+        if ((e.target as Element).closest('a')) return;
+        e.preventDefault();
+        clearTimeout(attesa.current);
+        if (lunga.current) return;
+        lunga.current = true;
+        apri();
+      }}
+      onMouseDown={() => {
+        lunga.current = false;
       }}
       style={{ touchAction: 'pan-y' }}
     >
@@ -148,6 +197,7 @@ export const Bolla = memo(function Bolla({
           )}
         </span>
       )}
+      {m.mio && inoltro}
       <div className={`min-w-0 max-w-[82%] sm:max-w-[70%] ${m.mio ? 'text-right' : ''}`}>
         <div
           className={`relative inline-block max-w-full rounded-2xl text-left text-[15px] leading-snug ${
@@ -156,12 +206,6 @@ export const Bolla = memo(function Bolla({
           style={{
             transform: tirato ? `translateX(${tirato}px)` : undefined,
             transition: tirato ? 'none' : 'transform 160ms ease-out',
-          }}
-          onContextMenu={(e) => {
-            // il tasto destro su un collegamento resta quello del browser
-            if ((e.target as Element).closest('a')) return;
-            e.preventDefault();
-            apri();
           }}
           onClick={(e) => {
             // col mouse il clic serve a selezionare il testo: lì c'è la freccia
@@ -272,7 +316,7 @@ export const Bolla = memo(function Bolla({
               onClick={apri}
               aria-label="Cosa fare con questo messaggio"
               className={`absolute top-1 hidden rounded-full border border-line bg-surface p-1 text-muted opacity-0 hover:text-ink focus:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:block ${
-                m.mio ? '-left-9' : '-right-9'
+                m.mio ? (inoltro ? '-left-[4.75rem]' : '-left-9') : inoltro ? '-right-[4.75rem]' : '-right-9'
               }`}
             >
               <span className="block rotate-90">
@@ -302,11 +346,16 @@ export const Bolla = memo(function Bolla({
           </div>
         )}
       </div>
+      {!m.mio && inoltro}
     </div>
   );
 });
 
 export const siInoltra = (m: MessaggioVisto) => !m.eliminato && m.tipo !== 'SONDAGGIO' && m.tipo !== 'SISTEMA';
+
+/** Come in WhatsApp, il pulsante sta accanto a quello che si gira agli altri: non a ogni «ok». */
+const colPulsante = (m: MessaggioVisto) =>
+  siInoltra(m) && (m.tipo !== 'TESTO' || /https?:\/\//i.test(m.testo ?? ''));
 
 /** Quanto è larga una foto: al massimo 280, e mai più alta di 340. */
 function misura(l: number | null, a: number | null) {

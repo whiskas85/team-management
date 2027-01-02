@@ -38,6 +38,9 @@ accanto a ZERO DARK.
 - Risposte, reazioni, foto, documenti, vocali, GIF, sondaggi, messaggi in cima,
   spunte di lettura, «sta scrivendo» e chi è online. I messaggi si cambiano e si
   eliminano.
+- Il menu di un messaggio si apre tenendo premuto in un punto qualsiasi della sua
+  riga. Accanto a foto, documenti, vocali, posizioni e collegamenti c'è il pulsante
+  per inoltrarli.
 - **Vocali**: si tiene premuto il microfono e si parla, lasciandolo parte; scorrendo
   in su si blocca e si continua a mani libere, a sinistra si annulla.
 - Le emoticon dentro la casella, con le GIF; la fotocamera accanto alla graffetta.

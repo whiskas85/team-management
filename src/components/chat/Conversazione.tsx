@@ -559,7 +559,7 @@ export function Conversazione({
                     conFaccia={!stesso(d)}
                     conNome={!!gente && !stesso(p)}
                     letto={m.mio && lettoDaAltri >= m.creatoIl}
-                    acceso={acceso === m.id}
+                    acceso={acceso === m.id || aperto?.id === m.id}
                     fermo={!!chat?.chiusa}
                     onApri={setAperto}
                     onRispondi={rispondi}
