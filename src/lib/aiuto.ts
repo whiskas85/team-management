@@ -242,6 +242,7 @@ export const AIUTO: VoceAiuto[] = [
     cosa: 'Chiavi per collegare un assistente AI al gestionale: fa quello che potresti fare tu, e nient’altro.',
     passi: [
       { titolo: 'Creare una chiave', testo: '[[p:chiave|Nuova chiave]]: dalle un nome (es. «Claude sul portatile») e i giorni di validità, poi [[p:chiave|Crea la chiave]]. Copiala subito con **Copia la chiave**, o **Copia il comando pronto** per Claude Code: chiusa la finestra non si rilegge più.' },
+      { titolo: 'Cosa può fare', testo: 'L’elenco in questa pagina dice cosa può leggere e cosa può cambiare per te. Chi tiene i conti può fargli registrare uscite, incassi e crediti: prima di muovere soldi deve chiederti conferma.' },
       { titolo: 'Sicurezza', testo: 'Una chiave è come la tua password: chi ce l’ha lavora a nome tuo, con i tuoi stessi permessi e niente di più. In **Le tue chiavi** vedi quando è stata usata; se un computer non è più tuo, revocala col cestino [[x]].' },
     ],
     parole: 'ai mcp chiave claude assistente',

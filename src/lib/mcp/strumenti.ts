@@ -12,10 +12,14 @@ import { comeChiamare, fmtDate, fmtDateTime, fmtEuro, nomeCompleto } from '../fo
 import { filtroVisibilita } from '../query';
 import { quotaPer } from '../quote';
 import { leggiRegistro } from '../registro-cassa';
+import { CASSA_CLUB } from '../casse';
+import { creditiDellaCassa, saldoCredito } from '../credito';
+import { giacenzaDi } from '../mercatino';
 import { documentoDa, elencoDocumenti, puoLeggere } from '../documenti';
 import { SCATENANTI } from '../messaggi';
 import { rispondiEvento, salvaEvento } from '@/actions/eventi';
-import { segnaPagato } from '@/actions/pagamenti';
+import { registraCredito, restituisciCredito, segnaPagato } from '@/actions/pagamenti';
+import { eliminaMovimento, salvaMovimento } from '@/actions/cassa';
 import { salvaCampo } from '@/actions/campi';
 import {
   chiudiSondaggio,
@@ -62,9 +66,10 @@ export type Strumento = {
    * Guarda la persona intera e non solo i ruoli, perché non tutto dipende da
    * un incarico: statuto e squadra li vede chi è dentro, che è una questione
    * di stato. Ed è l'unico posto dove la regola è scritta — chi non passa di
-   * qui non trova lo strumento nemmeno nell'elenco.
+   * qui non trova lo strumento nemmeno nell'elenco. Può chiedere al database:
+   * chi gestisce una cassa lo dice la cassa, non un ruolo.
    */
-  permesso?: (me: SessionUser) => boolean;
+  permesso?: (me: SessionUser) => boolean | Promise<boolean>;
   /** Vero se tocca i dati: serve a raccontarlo, non a impedirlo. */
   scrive?: boolean;
   esegui: (me: SessionUser, arg: Record<string, unknown>) => Promise<unknown>;
@@ -535,6 +540,79 @@ const giorno = (arg: Record<string, unknown>, k: string) => {
 const isoGiorno = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
+/** Come `giorno`, ma una data scritta male è un errore invece di diventare oggi. */
+const giornoGiusto = (arg: Record<string, unknown>, k: string) => {
+  const t = testo(arg, k);
+  if (!t) return '';
+  const d = giorno(arg, k);
+  if (!d || isoGiorno(d) !== t) throw new Error(`«${t}» non è una data: scrivila AAAA-MM-GG.`);
+  return t;
+};
+
+/** Da un nome a una voce sola: quello esatto, o l'unico che lo contiene. */
+function unaSola<T extends { nome: string }>(voci: T[], detto: string, cosa: string): T {
+  const t = detto.toLowerCase();
+  const esatte = voci.filter((v) => v.nome.toLowerCase() === t);
+  const trovate = esatte.length ? esatte : voci.filter((v) => v.nome.toLowerCase().includes(t));
+  if (trovate.length === 1) return trovate[0];
+  throw new Error(
+    trovate.length
+      ? `«${detto}» corrisponde a più di ${cosa}: ${trovate.map((v) => v.nome).join(', ')}. Scrivi il nome intero.`
+      : `«${detto}» non è ${cosa}. Ci sono: ${voci.map((v) => v.nome).join(', ') || 'nessuno'}.`,
+  );
+}
+
+/**
+ * La cassa detta per nome: quella del club se non si dice niente, o una di
+ * quelle che la persona gestisce. Le altre non le vede nemmeno l'admin, come
+ * nelle pagine.
+ */
+async function cassaDetta(me: SessionUser, arg: Record<string, unknown>) {
+  const chiesta = testo(arg, 'cassa');
+  if (!chiesta || /^((cassa )?del )?club$/i.test(chiesta))
+    return { cassaId: null, nomeCassa: CASSA_CLUB };
+  const mie = await prisma.cassa.findMany({
+    where: { gestori: { some: { id: me.id } } },
+    select: { id: true, nome: true },
+  });
+  if (mie.length === 0) throw new Error('Non gestisci nessuna cassa oltre a quella del club.');
+  const trovata = unaSola(mie, chiesta, 'una cassa fra le tue');
+  return { cassaId: trovata.id, nomeCassa: trovata.nome };
+}
+
+/** Il metodo detto per nome, fra quelli accesi di questa cassa. */
+async function metodoDetto(arg: Record<string, unknown>, cassaId: string | null) {
+  const detto = testo(arg, 'metodo');
+  if (!detto) return null;
+  const metodi = await prisma.metodoPagamento.findMany({
+    where: { cassaId, attivo: true },
+    orderBy: { ordine: 'asc' },
+    select: { id: true, nome: true },
+  });
+  return unaSola(metodi, detto, 'un metodo di questa cassa').id;
+}
+
+const personaDetta = async (id: string) => {
+  const p = await prisma.user.findUnique({
+    where: { id },
+    select: { nome: true, cognome: true, callsign: true },
+  });
+  if (!p) throw new Error('Persona non trovata: l’id lo dà lo strumento «squadra».');
+  return nomeCompleto(p);
+};
+
+const gestisceUnaCassa = async (me: SessionUser) =>
+  (await prisma.cassa.count({ where: { gestori: { some: { id: me.id } } } })) > 0;
+
+const PARAMETRO_CASSA = {
+  type: 'string',
+  description: 'Nome di un’altra cassa che la persona gestisce. Vuoto: la cassa del club.',
+};
+const PARAMETRO_METODO = {
+  type: 'string',
+  description: 'Nome di un metodo di pagamento di questa cassa (es. «Bonifico»).',
+};
+
 const storicoAttivita: Strumento = {
   nome: 'storico_attivita',
   descrizione:
@@ -674,27 +752,7 @@ const movimentiCassa: Strumento = {
     const da = giorno(arg, 'da') ?? new Date(adesso.getFullYear(), 0, 1);
     const limite = Math.min(5000, Math.max(1, Math.round(numero(arg, 'limite') ?? 500)));
 
-    // la cassa del club, o una delle sue: le altre sono di chi le gestisce
-    // (nemmeno l'admin le vede, come nelle pagine)
-    let cassaId: string | null = null;
-    let nomeCassa = 'Cassa del club';
-    const chiesta = testo(arg, 'cassa');
-    if (chiesta) {
-      const mie = await prisma.cassa.findMany({
-        where: { gestori: { some: { id: me.id } } },
-        select: { id: true, nome: true },
-      });
-      const trovata = mie.find((c) => c.nome.toLowerCase().includes(chiesta.toLowerCase()));
-      if (!trovata) {
-        throw new Error(
-          mie.length
-            ? `Nessuna delle tue casse si chiama «${chiesta}». Le tue: ${mie.map((c) => c.nome).join(', ')}.`
-            : `Non gestisci nessuna cassa oltre a quella del club.`,
-        );
-      }
-      cassaId = trovata.id;
-      nomeCassa = trovata.nome;
-    }
+    const { cassaId, nomeCassa } = await cassaDetta(me, arg);
 
     const registro = await leggiRegistro(cassaId);
     const voci = [...registro.daMano, ...registro.daAttivita]
@@ -740,6 +798,8 @@ const movimentiCassa: Strumento = {
         metodo: v.metodo,
         registratoDa: v.registratoDa,
         aMano: v.movimento !== null,
+        // l'id di quelli scritti a mano: serve a elimina_movimento
+        movimentoId: v.movimento?.id,
       })),
     };
   },
@@ -1282,6 +1342,260 @@ const registraIncasso: Strumento = {
   },
 };
 
+const articoliMagazzino: Strumento = {
+  nome: 'articoli_magazzino',
+  descrizione:
+    'Gli articoli del magazzino: id, nome, categoria, pezzi disponibili (tolti quelli già promessi con un ordine) e quanto è costato l’ultimo pezzo comprato. L’id serve a registra_uscita, per caricare la merce comprata.',
+  permesso: (me) => puo(me, 'magazzino.gestisci'),
+  parametri: {
+    type: 'object',
+    properties: { cerca: { type: 'string', description: 'Filtra per nome o categoria.' } },
+  },
+  async esegui(_me, arg) {
+    const cerca = testo(arg, 'cerca');
+    const articoli = await prisma.articoloMagazzino.findMany({
+      where: cerca
+        ? {
+            OR: [
+              { nome: { contains: cerca, mode: 'insensitive' } },
+              { categoria: { contains: cerca, mode: 'insensitive' } },
+            ],
+          }
+        : {},
+      orderBy: [{ categoria: 'asc' }, { nome: 'asc' }],
+      include: {
+        carichi: {
+          orderBy: { compratoIl: 'desc' },
+          select: { quantita: true, costoUnitario: true },
+        },
+        voci: {
+          select: {
+            righe: {
+              where: { ordine: { stato: { not: 'ANNULLATO' } } },
+              select: { quantita: true, ordine: { select: { stato: true } } },
+            },
+          },
+        },
+      },
+    });
+    return articoli.map((a) => {
+      const conto = giacenzaDi(
+        a.carichi,
+        a.voci.flatMap((v) =>
+          v.righe.map((x) => ({ quantita: x.quantita, stato: x.ordine.stato })),
+        ),
+      );
+      // una rettifica della giacenza non è un acquisto: di solito non ha costo
+      const ultimo = a.carichi.find((c) => c.quantita > 0 && Number(c.costoUnitario) > 0);
+      return {
+        articoloId: a.id,
+        nome: a.nome,
+        categoria: a.categoria,
+        disponibili: conto.disponibili,
+        promessi: conto.impegnate,
+        ultimoCosto: ultimo ? Number(ultimo.costoUnitario) : null,
+      };
+    });
+  },
+};
+
+const registraUscita: Strumento = {
+  nome: 'registra_uscita',
+  descrizione:
+    'Registra un’uscita di cassa: una spesa, un acquisto, un pagamento a qualcuno. Se è merce per il magazzino (solo cassa del club) si dicono articolo e pezzi, e la giacenza sale da sola. Torna l’id del movimento, che serve a elimina_movimento. Lo scontrino si allega dalla pagina della cassa. Muove soldi: chiedi conferma prima, e se la risposta si perde guarda movimenti_cassa invece di riprovare. Attenzione: se il beneficiario riceve in una sua cassa, lì nasce da sola un’entrata dello stesso importo.',
+  permesso: (me) => puo(me, 'cassa.club') || gestisceUnaCassa(me),
+  scrive: true,
+  parametri: {
+    type: 'object',
+    properties: {
+      descrizione: { type: 'string', description: 'Per cosa sono usciti i soldi.' },
+      importo: { type: 'number', description: 'Quanto è uscito, in euro: maggiore di zero.' },
+      data: { type: 'string', description: 'Il giorno (AAAA-MM-GG). Predefinito: oggi.' },
+      categoria: { type: 'string', description: 'Es. «Patch», «Affitto campo».' },
+      note: { type: 'string' },
+      beneficiarioId: {
+        type: 'string',
+        description: 'A chi vanno i soldi, se è una persona della squadra: l’id che dà «squadra».',
+      },
+      metodo: PARAMETRO_METODO,
+      articoloId: {
+        type: 'string',
+        description: 'La merce comprata, da articoli_magazzino. Va insieme a «quantita».',
+      },
+      quantita: { type: 'integer', description: 'Quanti pezzi entrano in magazzino.' },
+      cassa: PARAMETRO_CASSA,
+    },
+    required: ['descrizione', 'importo'],
+  },
+  async esegui(me, arg) {
+    const { cassaId, nomeCassa } = await cassaDetta(me, arg);
+    if (!cassaId && !puo(me, 'cassa.club'))
+      throw new Error('La cassa del club non la muovi tu: indica una delle tue casse.');
+
+    // il modulo, con una merce detta a metà, registra la spesa e basta: qui chi
+    // scrive non vede il modulo, e glielo si dice prima di muovere soldi
+    const articoloId = testo(arg, 'articoloId');
+    const quantita = numero(arg, 'quantita');
+    if (articoloId || quantita !== null) {
+      if (cassaId) throw new Error('Il magazzino è del club: da un’altra cassa non si carica.');
+      if (!articoloId || !quantita || quantita < 1 || !Number.isInteger(quantita))
+        throw new Error('Per il magazzino servono sia l’articolo sia quanti pezzi, interi.');
+      if (!(await prisma.articoloMagazzino.count({ where: { id: articoloId } })))
+        throw new Error('Articolo non trovato: l’id lo dà articoli_magazzino.');
+    }
+
+    const descrizione = testo(arg, 'descrizione');
+    const prima = new Date();
+    const esito = await esitoAzione(salvaMovimento, {
+      tipo: 'USCITA',
+      descrizione,
+      importo: numero(arg, 'importo')?.toString(),
+      data: giornoGiusto(arg, 'data'),
+      categoria: testo(arg, 'categoria'),
+      note: testo(arg, 'note'),
+      beneficiarioId: testo(arg, 'beneficiarioId'),
+      metodoId: await metodoDetto(arg, cassaId),
+      articoloId,
+      quantita: quantita?.toString(),
+      cassaId,
+    });
+    // l'azione non dice l'id: è l'uscita appena scritta da questa persona
+    const movimento = await prisma.movimentoCassa.findFirst({
+      where: {
+        tipo: 'USCITA',
+        cassaId,
+        descrizione,
+        registratoById: me.id,
+        createdAt: { gte: new Date(prima.getTime() - 1000) },
+      },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, data: true, importo: true },
+    });
+    return {
+      ...esito,
+      cassa: nomeCassa,
+      movimentoId: movimento?.id ?? null,
+      importo: movimento && Number(movimento.importo),
+      data: movimento && isoGiorno(movimento.data),
+    };
+  },
+};
+
+const eliminaMovimentoMcp: Strumento = {
+  nome: 'elimina_movimento',
+  descrizione:
+    'Elimina un’entrata o un’uscita scritta a mano, per disfarne una registrata per errore: non si torna indietro, chiedi conferma prima. Con lei se ne vanno lo scontrino, la merce che aveva caricato in magazzino e l’entrata nata nella cassa del beneficiario. L’id lo danno registra_uscita e movimenti_cassa.',
+  permesso: (me) => puo(me, 'cassa.club') || gestisceUnaCassa(me),
+  scrive: true,
+  parametri: {
+    type: 'object',
+    properties: { movimentoId: { type: 'string' } },
+    required: ['movimentoId'],
+  },
+  async esegui(_me, arg) {
+    const id = testo(arg, 'movimentoId');
+    const m = await prisma.movimentoCassa.findUnique({
+      where: { id },
+      select: { descrizione: true, importo: true },
+    });
+    // i permessi li controlla l'azione: il contenuto si dice solo dopo
+    const esito = await esitoAzione(eliminaMovimento, { id });
+    return { ...esito, eliminato: m && `${m.descrizione}, ${fmtEuro(Number(m.importo))}` };
+  },
+};
+
+const creditiCassa: Strumento = {
+  nome: 'crediti_cassa',
+  descrizione:
+    'Chi ha credito in una cassa, e quanto: soldi già versati che restano suoi, da spendere quando paga. Solo chi ne ha, dal più alto.',
+  permesso: (me) => puo(me, 'pagamenti.gestisci'),
+  parametri: { type: 'object', properties: { cassa: PARAMETRO_CASSA } },
+  async esegui(me, arg) {
+    const { cassaId, nomeCassa } = await cassaDetta(me, arg);
+    const crediti = await creditiDellaCassa(cassaId);
+    return {
+      cassa: nomeCassa,
+      crediti: crediti.map((c) => ({
+        userId: c.userId,
+        chi: nomeCompleto(c.user),
+        credito: c.credito,
+      })),
+    };
+  },
+};
+
+const registraCreditoMcp: Strumento = {
+  nome: 'registra_credito',
+  descrizione:
+    'Registra un versamento a credito: soldi che entrano in cassa e restano della persona, da spendere quando paga. La persona riceve un avviso. Muove soldi: chiedi conferma prima, e se la risposta si perde guarda crediti_cassa invece di riprovare.',
+  permesso: (me) => puo(me, 'pagamenti.gestisci') || gestisceUnaCassa(me),
+  scrive: true,
+  parametri: {
+    type: 'object',
+    properties: {
+      userId: { type: 'string', description: 'Di chi è il credito: l’id che dà «squadra».' },
+      importo: { type: 'number', description: 'Quanto, in euro: maggiore di zero.' },
+      data: {
+        type: 'string',
+        description: 'Il giorno (AAAA-MM-GG), non nel futuro. Predefinito: oggi.',
+      },
+      metodo: PARAMETRO_METODO,
+      note: { type: 'string' },
+      cassa: PARAMETRO_CASSA,
+    },
+    required: ['userId', 'importo'],
+  },
+  async esegui(me, arg) {
+    const { cassaId, nomeCassa } = await cassaDetta(me, arg);
+    const userId = testo(arg, 'userId');
+    const chi = await personaDetta(userId);
+    const esito = await esitoAzione(registraCredito, {
+      userId,
+      importo: numero(arg, 'importo')?.toString(),
+      data: giornoGiusto(arg, 'data'),
+      metodoId: await metodoDetto(arg, cassaId),
+      note: testo(arg, 'note'),
+      cassaId,
+    });
+    return { ...esito, chi, cassa: nomeCassa, credito: await saldoCredito(userId, cassaId) };
+  },
+};
+
+const restituisciCreditoMcp: Strumento = {
+  nome: 'restituisci_credito',
+  descrizione:
+    'Restituisce a una persona il credito che non ha usato: quei soldi escono dalla cassa. Solo fino a quanto ne ha (crediti_cassa). Muove soldi: chiedi conferma prima, e se la risposta si perde guarda crediti_cassa invece di riprovare.',
+  permesso: (me) => puo(me, 'pagamenti.gestisci') || gestisceUnaCassa(me),
+  scrive: true,
+  parametri: {
+    type: 'object',
+    properties: {
+      userId: { type: 'string', description: 'A chi: l’id che dà crediti_cassa o «squadra».' },
+      importo: { type: 'number', description: 'Quanto si restituisce, in euro.' },
+      metodo: PARAMETRO_METODO,
+      note: { type: 'string' },
+      cassa: PARAMETRO_CASSA,
+    },
+    required: ['userId', 'importo'],
+  },
+  async esegui(me, arg) {
+    const { cassaId, nomeCassa } = await cassaDetta(me, arg);
+    const userId = testo(arg, 'userId');
+    const chi = await personaDetta(userId);
+    // l'azione, senza importo, restituisce tutto: qui lo si vuole detto
+    const importo = numero(arg, 'importo');
+    if (importo === null) throw new Error('Indica quanto restituire.');
+    const esito = await esitoAzione(restituisciCredito, {
+      userId,
+      importo: importo.toString(),
+      metodoId: await metodoDetto(arg, cassaId),
+      note: testo(arg, 'note'),
+      cassaId,
+    });
+    return { ...esito, chi, cassa: nomeCassa, credito: await saldoCredito(userId, cassaId) };
+  },
+};
+
 const modelliMessaggi: Strumento = {
   nome: 'modelli_messaggi',
   descrizione:
@@ -1790,7 +2104,10 @@ const guastiElenco: Strumento = {
     type: 'object',
     properties: {
       anche_visti: { type: 'boolean', description: 'Anche quelli già guardati. Predefinito no.' },
-      quanti: { type: 'number', description: 'Quanti al massimo, dai più recenti. Predefinito 20, fino a 50.' },
+      quanti: {
+        type: 'number',
+        description: 'Quanti al massimo, dai più recenti. Predefinito 20, fino a 50.',
+      },
     },
   },
   async esegui(_me, arg) {
@@ -1839,7 +2156,10 @@ const segnaGuasti: Strumento = {
         items: { type: 'string' },
         description: 'Gli id interi (guastoId) da guasti_elenco.',
       },
-      visto: { type: 'boolean', description: 'Falso per rimetterli fra i da guardare. Predefinito vero.' },
+      visto: {
+        type: 'boolean',
+        description: 'Falso per rimetterli fra i da guardare. Predefinito vero.',
+      },
     },
     required: ['guastoIds'],
   },
@@ -1878,6 +2198,12 @@ export const STRUMENTI: Strumento[] = [
   modificaAttivita,
   creaCampo,
   registraIncasso,
+  articoliMagazzino,
+  registraUscita,
+  eliminaMovimentoMcp,
+  creditiCassa,
+  registraCreditoMcp,
+  restituisciCreditoMcp,
   modelliMessaggi,
   proponiTesti,
   bacheche,
@@ -1902,15 +2228,19 @@ export const STRUMENTI: Strumento[] = [
  * lo propone, e la persona non si sente dire di no a qualcosa che le era stato
  * offerto un momento prima.
  */
-export const strumentiPer = (me: SessionUser) =>
-  STRUMENTI.filter((s) => !s.permesso || s.permesso(me));
+export async function strumentiPer(me: SessionUser) {
+  const ok = await Promise.all(STRUMENTI.map((s) => !s.permesso || s.permesso(me)));
+  return STRUMENTI.filter((_, i) => ok[i]);
+}
 
-export const strumentoDetto = (nome: string, me: SessionUser) =>
-  strumentiPer(me).find((s) => s.nome === nome) ?? null;
+export const strumentoDetto = async (nome: string, me: SessionUser) => {
+  const s = STRUMENTI.find((x) => x.nome === nome);
+  return s && (!s.permesso || (await s.permesso(me))) ? s : null;
+};
 
 /** Quello che si racconta nella pagina: a cosa dà accesso davvero una chiave. */
-export const elencoLeggibile = (me: SessionUser) =>
-  strumentiPer(me).map((s) => ({
+export const elencoLeggibile = async (me: SessionUser) =>
+  (await strumentiPer(me)).map((s) => ({
     nome: s.nome,
     descrizione: s.descrizione,
     scrive: s.scrive === true,

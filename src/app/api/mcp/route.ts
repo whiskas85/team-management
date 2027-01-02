@@ -153,7 +153,7 @@ async function eseguiUna(r: Richiesta, chi: Awaited<ReturnType<typeof chiPresent
 
     case 'tools/list':
       return risposta(r.id, {
-        tools: strumentiPer(me).map((s) => ({
+        tools: (await strumentiPer(me)).map((s) => ({
           name: s.nome,
           description: s.descrizione,
           inputSchema: s.parametri,
@@ -169,7 +169,7 @@ async function eseguiUna(r: Richiesta, chi: Awaited<ReturnType<typeof chiPresent
 
     case 'tools/call': {
       const params = (r.params ?? {}) as { name?: string; arguments?: Record<string, unknown> };
-      const strumento = strumentoDetto(params.name ?? '', me);
+      const strumento = await strumentoDetto(params.name ?? '', me);
       if (!strumento) {
         return risposta(r.id, {
           ...contenuto(

@@ -5,6 +5,18 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.146.0 — 2 gennaio 2027
+
+### Aggiunto
+
+- **L'assistente collegato tiene anche cassa, crediti e magazzino**, con gli
+  stessi permessi e le stesse regole delle pagine: registra un'uscita (e carica
+  la merce comprata), registra e restituisce il credito di una persona, elimina
+  un movimento sbagliato, e legge gli articoli in casa e chi ha credito. Chi
+  gestisce una cassa lo fa per la sua.
+- Il registro della cassa dato all'assistente porta l'id dei movimenti scritti a
+  mano.
+
 ## 3.144.2 — 2 gennaio 2027
 
 ### Cambiato

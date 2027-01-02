@@ -71,7 +71,7 @@ export default async function AssistentePage() {
     include: { app: { select: { nome: true, redirectUris: true } } },
   });
 
-  const strumenti = elencoLeggibile(me);
+  const strumenti = await elencoLeggibile(me);
   const indirizzoMcp = `${indirizzo ?? 'https://il-tuo-indirizzo'}/api/mcp`;
   const m = await marchio();
   const scrivono = strumenti.filter((s) => s.scrive);
