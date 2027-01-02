@@ -3,7 +3,8 @@
 # Gira da una copia a parte del codice, /opt/gestionale-test, che può stare su
 # un ramo qualunque: si prova lì quello che non è ancora in produzione. Lo si
 # raggiunge da https://test.zerodarkteam.it, attraverso lo stesso Caddy della
-# produzione, con una password del proxy davanti a tutto.
+# produzione. test e test2 si aprono senza la password del proxy; un altro test
+# ce l'ha davanti a tutto (senza_password, in deploy/test-server.sh).
 #
 #   docker compose -p gestionale-test -f docker-compose.test.yml --env-file .env.test up -d --build
 #
@@ -16,8 +17,7 @@
 #     quindi le credenziali del portale federale copiate da prod restano
 #     illeggibili, e le sessioni di un ambiente non valgono nell'altro;
 #   - AMBIENTE=test: fascia di avviso, e niente polizze sul portale vero;
-#   - DEBUG_LOGIN=1: i pulsanti di accesso rapido, protetti dalla password
-#     del proxy;
+#   - DEBUG_LOGIN=1: i pulsanti di accesso rapido, senza password;
 #   - niente ponte WhatsApp, niente lavori automatici, niente notifiche push;
 #   - tetti di memoria più bassi: un guaio in test non affama la produzione.
 
@@ -64,8 +64,8 @@ services:
       COOKIE_SECURE: "1"
       # I pulsanti di accesso rapido, uno per figura, e i loro account di
       # prova: il test serve a guardare il gestionale con gli occhi di ognuno.
-      # Entrano senza password, ed è per questo che davanti a tutto il test
-      # c'è quella del proxy: chi non la sa non arriva nemmeno a vederli.
+      # Entrano senza password: dove il proxy non ne chiede una sua (test e
+      # test2) ci arriva chiunque apra l'indirizzo, quindi niente dati veri.
       DEBUG_LOGIN: "1"
       # test, o demo per il portale da far provare agli esterni (lib/demo.ts)
       AMBIENTE: ${AMBIENTE:-test}

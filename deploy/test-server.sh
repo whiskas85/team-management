@@ -144,7 +144,8 @@ EOF
   cat > "$TEST/ACCESSO.txt" <<EOF
 Ambiente di test: https://$DOMINIO_TEST
 
-1. Il browser chiede utente e password (e' il proxy, prima del gestionale):
+1. Se il browser chiede utente e password (e' il proxy, prima del gestionale;
+   test e test2 non la chiedono):
    utente:   zd
    password: $proxy_pw
 
@@ -158,6 +159,12 @@ EOF
 }
 
 leggi() { grep "^$1=" "$TEST/.env.test" | cut -d= -f2-; }
+
+# «test» e «test2» si aprono come la produzione: si entra con l'accesso del
+# gestionale, senza la password del proxy prima (chiesto da chi li prova: non
+# se la ricordava mai). Un altro test, se nasce, resta chiuso dietro la
+# password finché non si aggiunge qui.
+senza_password() { [ "$ISTANZA" = test ] || [ "$ISTANZA" = test2 ]; }
 
 # Il nome a cui risponde l'istanza, per il compose (INDIRIZZO_PUBBLICO): i .env
 # fatti prima che ci fosse non ce l'hanno, e si aggiunge qui
@@ -239,11 +246,8 @@ proxy() {
   # l'impronta della password si calcola una volta sola: bcrypt ha un sale
   # casuale, e rifarla a ogni rilascio cambierebbe il file senza motivo. Sta
   # fuori da .env.test perche' i suoi «$» il compose li leggerebbe come variabili
-  # «test» si apre come la produzione: si entra con l'accesso del gestionale,
-  # senza la password del proxy prima (chiesta da chi lo prova: non se la
-  # ricordava mai). test2 resta chiuso dietro la password.
   local protezione=''
-  if [ "$ISTANZA" != test ]; then
+  if ! senza_password; then
     protezione=1
   fi
   if [ -n "$protezione" ] && [ ! -s "$TEST/proxy.hash" ]; then
@@ -272,9 +276,9 @@ $DOMINIO_TEST {
 	# un ambiente di prova non deve finire nei motori di ricerca
 	header X-Robots-Tag "noindex, nofollow"
 
-	# prima del gestionale, una password del proxy: dentro ci sono i dati
-	# veri della squadra, e senza questa chi non la conosce non vede nemmeno
-	# la pagina di accesso
+	# prima del gestionale, una password del proxy, per gli ambienti che ce
+	# l'hanno (senza_password dice quali no): chi non la conosce non vede
+	# nemmeno la pagina di accesso
 	# … tranne le rotte con cui i gestionali si parlano fra loro
 	# (docs/COLLEGAMENTO-SQUADRE.md): un altro gestionale la password non la
 	# sa, e non gli serve — quelle rotte accettano solo messaggi firmati
@@ -502,11 +506,11 @@ stato() {
       echo "portale demo: https://$DOMINIO_TEST/login risponde $codice (200 e' giusto: e' aperto)"
       return
     fi
-    if [ "$ISTANZA" = test ]; then
+    if senza_password; then
       # senza la password del proxy: risponde direttamente la pagina di accesso
       codice=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 \
         ${ip:+--resolve "$DOMINIO_TEST:443:$ip"} "https://$DOMINIO_TEST/login" || true)
-      echo "test: https://$DOMINIO_TEST/login risponde $codice (200 e' giusto: si entra col gestionale)"
+      echo "$ISTANZA: https://$DOMINIO_TEST/login risponde $codice (200 e' giusto: si entra col gestionale)"
       return
     fi
     case "$codice" in

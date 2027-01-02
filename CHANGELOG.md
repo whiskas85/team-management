@@ -38,6 +38,8 @@ accanto a ZERO DARK.
 
 - Fra gli allegati di un'attività possono comparire file Word, Excel, PowerPoint e
   di testo, arrivati dalla chat: si scaricano.
+- **Test2 si apre come test**: dritto alla pagina di accesso, senza la password
+  del server prima.
 
 ## 3.144.0 — 2 gennaio 2027
 

@@ -402,18 +402,19 @@ cat /opt/gestionale-test/ACCESSO.txt
   sul portale rifiutata.
 - `DEBUG_LOGIN=1`: sulla pagina di accesso i pulsanti per entrare come una
   figura qualunque, senza password, con i loro account di prova. «Admin»
-  entra come il primo amministratore che trova. Senza password vuol dire che
-  il vero lucchetto del test è quello del proxy: la sua password va data solo
-  a chi prova.
+  entra come il primo amministratore che trova. Su test e test2 il proxy non
+  chiede una password sua: ci arriva chiunque apra l'indirizzo.
 - Niente ponte WhatsApp (l'indirizzo del ponte non esiste), niente lavori
   automatici (`SEGRETO_LAVORI` vuoto, e il cron sveglia solo la produzione),
   niente notifiche push (nessuna chiave VAPID).
 - Tetti di memoria più bassi della produzione: se il test impazzisce, a cadere
   è lui.
 
-**Dentro ci sono i dati veri**, dopo una copia: anagrafiche e certificati
-medici. Per questo davanti al gestionale c'è una password del proxy, e chi non
-la conosce non vede nemmeno la pagina di accesso. La si dà solo a chi prova.
+**Dopo una copia, dentro ci sono i dati veri**: anagrafiche e certificati
+medici. Test e test2 si aprono senza la password del proxy, quindi prima di
+«test-copia-dati» quella password si rimette: si toglie `test` da
+`senza_password`, in `deploy/test-server.sh`, e si rilancia «test». Gli altri
+ambienti di test, se ne nascono, la password ce l'hanno già.
 
 **Il nome nel DNS.** Serve un record per `test.zerodarkteam.it` che porti a
 questa macchina: un `CNAME` verso `ops.zerodarkteam.it`, oppure un `A` con lo
