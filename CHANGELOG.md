@@ -5,6 +5,16 @@ quando cambia il modo di lavorare, **minor** per funzioni nuove, **patch** per
 correzioni. Il numero vive in `package.json` ed è quello che si legge nel badge
 accanto a ZERO DARK.
 
+## 3.147.0 — 2 gennaio 2027
+
+### Aggiunto
+
+- **L'assistente collegato crea anche gli articoli del magazzino**
+  (`crea_articolo`), con lo stesso permesso e la stessa azione della pagina
+  Magazzino: nasce con zero pezzi, fuori vetrina, e i pezzi li carica l'uscita
+  con la merce comprata. Se un articolo con lo stesso nome c'è già, non fa il
+  doppione e dice quello.
+
 ## 3.146.1 — 2 gennaio 2027
 
 ### Corretto

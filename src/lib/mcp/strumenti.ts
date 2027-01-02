@@ -21,6 +21,7 @@ import { rispondiEvento, salvaEvento } from '@/actions/eventi';
 import { registraCredito, restituisciCredito, segnaPagato } from '@/actions/pagamenti';
 import { eliminaMovimento, salvaMovimento } from '@/actions/cassa';
 import { salvaCampo } from '@/actions/campi';
+import { aggiungiArticolo } from '@/actions/magazzino-riordini';
 import {
   chiudiSondaggio,
   creaSondaggio,
@@ -1345,7 +1346,7 @@ const registraIncasso: Strumento = {
 const articoliMagazzino: Strumento = {
   nome: 'articoli_magazzino',
   descrizione:
-    'Gli articoli del magazzino: id, nome, categoria, pezzi disponibili (tolti quelli già promessi con un ordine) e quanto è costato l’ultimo pezzo comprato. L’id serve a registra_uscita, per caricare la merce comprata.',
+    'Gli articoli del magazzino: id, nome, categoria, pezzi disponibili (tolti quelli già promessi con un ordine) e quanto è costato l’ultimo pezzo comprato. L’id serve a registra_uscita, per caricare la merce comprata. Se l’articolo non c’è, lo crea crea_articolo.',
   permesso: (me) => puo(me, 'magazzino.gestisci'),
   parametri: {
     type: 'object',
@@ -1396,6 +1397,57 @@ const articoliMagazzino: Strumento = {
         ultimoCosto: ultimo ? Number(ultimo.costoUnitario) : null,
       };
     });
+  },
+};
+
+const creaArticolo: Strumento = {
+  nome: 'crea_articolo',
+  descrizione:
+    'Aggiunge un articolo al magazzino, con nome, categoria e note: nasce con zero pezzi, fuori vetrina e senza prezzo. I pezzi li caricano registra_uscita (la merce comprata) o un riordino ricevuto. Torna l’id, che serve a registra_uscita. Se un articolo con lo stesso nome c’è già non ne crea un doppione: dice quello. Chiedi conferma prima.',
+  permesso: (me) => puo(me, 'magazzino.gestisci'),
+  scrive: true,
+  parametri: {
+    type: 'object',
+    properties: {
+      nome: { type: 'string', description: 'Es. «Patch PVC», «Generatore».' },
+      categoria: { type: 'string', description: 'Come si raggruppa in elenco, es. «Patch».' },
+      note: { type: 'string' },
+    },
+    required: ['nome'],
+  },
+  async esegui(_me, arg) {
+    const nome = testo(arg, 'nome');
+    // chi riprova dopo una risposta persa non deve trovarsi due articoli uguali
+    const gia = nome
+      ? await prisma.articoloMagazzino.findFirst({
+          where: { nome: { equals: nome, mode: 'insensitive' } },
+          select: { id: true, nome: true, categoria: true },
+        })
+      : null;
+    if (gia)
+      throw new Error(
+        `In magazzino c’è già «${gia.nome}»${gia.categoria ? ` (${gia.categoria})` : ''}, id ${gia.id}: usa quello, o scegli un altro nome.`,
+      );
+
+    const prima = new Date();
+    // l'azione del modulo: stessi permessi e stessi messaggi della pagina
+    const esito = await esitoAzione(aggiungiArticolo, {
+      nome,
+      categoria: testo(arg, 'categoria'),
+      note: testo(arg, 'note'),
+    });
+    // l'azione non dice l'id: è l'articolo appena nato con quel nome
+    const art = await prisma.articoloMagazzino.findFirst({
+      where: { nome, creatoIl: { gte: new Date(prima.getTime() - 1000) } },
+      orderBy: { creatoIl: 'desc' },
+      select: { id: true, nome: true, categoria: true },
+    });
+    return {
+      ...esito,
+      articoloId: art?.id ?? null,
+      nome: art?.nome ?? nome,
+      categoria: art?.categoria ?? null,
+    };
   },
 };
 
@@ -2199,6 +2251,7 @@ export const STRUMENTI: Strumento[] = [
   creaCampo,
   registraIncasso,
   articoliMagazzino,
+  creaArticolo,
   registraUscita,
   eliminaMovimentoMcp,
   creditiCassa,
