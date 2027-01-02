@@ -1,5 +1,5 @@
 import { elencoOperatori } from '@/lib/query';
-import { BottoneVersamentoCredito } from '@/components/CreditiCassa';
+import { BottoneVersamentoCredito, CreditiCassa } from '@/components/CreditiCassa';
 import { daMostrare, vistaArchivio } from '@/lib/archivio';
 import { SceltaArchivio } from '@/components/SceltaArchivio';
 import { puo } from '@/lib/permessi';
@@ -135,6 +135,10 @@ export default async function CassaPage({
           </Link>
         </div>
       )}
+
+      {/* chi ha credito, e quanto: come nelle altre casse, qui dove si tengono i
+          soldi, e non solo fra i pagamenti */}
+      <CreditiCassa cassaId={null} persone={persone} metodi={metodi} />
 
       {/* ------------------------------------------------ registro */}
       <RegistroCassa
