@@ -272,8 +272,15 @@ export async function assicuraChat(me: Io) {
   });
 }
 
+/** Un'attività ancora da venire: rispondendo «ci sono» o «forse» si entra nella sua chat. */
+export const siEntra = (e: { status: string; inizio: Date | string; fine?: Date | string | null }) =>
+  e.status === 'RILASCIATA' && new Date(e.fine ?? e.inizio) > new Date();
+
 /** La chat di un'attività, per il pulsante nella sua scheda. Nulla per chi non c'è dentro. */
-export async function chatDellAttivita(eventoId: string, me: Io): Promise<string | null> {
+export async function chatDellAttivita(
+  eventoId: string,
+  me: Io,
+): Promise<{ id: string; nonLetti: number } | null> {
   const cerca = () =>
     prisma.chat.findFirst({ where: { AND: [{ eventoId }, filtroChat(me)] }, select: { id: true } });
   let c = await cerca();
@@ -281,7 +288,7 @@ export async function chatDellAttivita(eventoId: string, me: Io): Promise<string
     await assicuraChat(me);
     c = await cerca();
   }
-  return c?.id ?? null;
+  return c && { id: c.id, nonLetti: (await nonLetti(me, [c.id])).get(c.id) ?? 0 };
 }
 
 // ---------------------------------------------------------- come si presenta
@@ -407,7 +414,11 @@ export async function conChat(
     chat.map((c) => c.id),
   );
   const di = new Map(chat.map((c) => [c.eventoId, { id: c.id, nonLetti: conti.get(c.id) ?? 0 }]));
-  return lista.map((e) => ({ ...e, chat: di.get(e.id) ?? null }));
+  // chi non c'è ancora dentro vede il simbolo lo stesso, e da lì come si entra
+  return lista.map((e) => ({
+    ...e,
+    chat: di.get(e.id) ?? (siEntra(e) ? { id: null, nonLetti: 0 } : null),
+  }));
 }
 
 /** Le private ancora vuote le vede solo chi le ha aperte: all'altro non è arrivato niente. */

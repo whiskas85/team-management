@@ -70,7 +70,8 @@ import { personaVisibile } from '@/lib/format';
 import { SchedeCondivise, SoloInScheda, TranneInScheda } from '@/components/SchedeCondivise';
 import { NESSUNA_QUOTA } from '@/lib/quote';
 import { genereAllegato } from '@/lib/allegati';
-import { chatDellAttivita, chatta } from '@/lib/chat';
+import { chatDellAttivita, chatta, siEntra } from '@/lib/chat';
+import { SimboloChat } from '@/components/chat/SimboloChat';
 import { ChatVeloce } from '@/components/chat/ChatVeloce';
 import { linkEsternoAllegato } from '@/lib/allegati-link';
 import { ReferentiEvento } from '@/components/ReferentiEvento';
@@ -988,6 +989,8 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
   }));
 
   const chatQui = chatta(me) ? await chatDellAttivita(evento.id, me) : null;
+  // non ci sono ancora dentro: il simbolo c'è lo stesso, e porta a come si entra
+  const chatDaEntrare = !chatQui && chatta(me) && siEntra(evento);
 
   // Le tipologie segnate come riunione: se non ce n'è nessuna il pulsante non
   // compare, invece di aprire un modulo che non può funzionare.
@@ -1431,11 +1434,8 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
               faAppello && iniziata && <Badge tono="warn">Appello da fare</Badge>
             )}
 
-            {/* la chat di chi viene: a chi non c'è dentro non si mostra */}
-            {chatQui && (
-              <Link href={`/chat/${chatQui}`} className="btn-ghost btn-sm">
-                <Icona nome="commento" size={15} /> Chat
-              </Link>
+            {(chatQui || chatDaEntrare) && (
+              <SimboloChat eventoId={evento.id} chat={chatQui ?? { id: null, nonLetti: 0 }} />
             )}
 
             {/* quanto manca per decidere: una data costringe a fare il conto a
@@ -2201,7 +2201,18 @@ export default async function EventoPage({ params }: { params: Promise<{ id: str
           {/* ------------------------------------------------------- chat */}
           {/* Gli ultimi messaggi e la casella per rispondere, senza uscire
               dall'attività. Solo a chi è in quella chat. */}
-          {chatQui && <ChatVeloce key={chatQui} id={chatQui} />}
+          <div id="chat" className="scroll-mt-28 empty:hidden">
+            {chatQui && <ChatVeloce key={chatQui.id} id={chatQui.id} />}
+            {chatDaEntrare && (
+              <div className="card">
+                <p className="titolo-sezione">Chat</p>
+                <p className="mt-1 text-sm text-muted">
+                  Ci entra chi risponde «ci sono» o «forse». Rispondi, e qui trovi gli ultimi messaggi e la
+                  casella per scrivere agli altri.
+                </p>
+              </div>
+            )}
+          </div>
 
           {/* ------------------------------------------------ in macchina */}
           {/* Chi porta la macchina e chi sale con chi: subito dopo il dove,

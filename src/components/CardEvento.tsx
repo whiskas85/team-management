@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { linkGiro, linkNaviga, linkPercorso, metaNaviga } from './Naviga';
 import { NavigaMenu, type MetaNaviga } from './NavigaMenu';
 import { Badge } from './ui';
+import { SimboloChat } from './chat/SimboloChat';
 import { Icona } from './Icona';
 import { AdesioneEvento } from './AdesioneEvento';
 import { AzioneBottone } from './AzioneBottone';
@@ -101,8 +102,8 @@ export type EventoLista = {
   oraRitrovo?: Date | null;
   /** La mia macchinata, se ne ho una. */
   viaggio?: ViaggioInCard | null;
-  /** La sua chat, se chi guarda c'è dentro (lib/chat, conChat). */
-  chat?: { id: string; nonLetti: number } | null;
+  /** La sua chat (lib/chat, conChat): senza id se chi guarda non c'è ancora dentro. */
+  chat?: { id: string | null; nonLetti: number } | null;
 };
 
 /**
@@ -523,19 +524,7 @@ export function CardEvento({
               ))
             )}
             {/* la chat sempre per ultima a destra: lo stesso posto su ogni card */}
-            {e.chat && (
-              <Link href={`/chat/${e.chat.id}`} className="btn-ghost btn-sm">
-                <Icona nome="commento" size={15} /> Chat
-                {e.chat.nonLetti > 0 && (
-                  <span
-                    className="num min-w-5 rounded-full bg-nvg px-1.5 text-center text-xs font-semibold leading-5 text-bg"
-                    aria-label={`${e.chat.nonLetti} da leggere`}
-                  >
-                    {e.chat.nonLetti > 99 ? '99+' : e.chat.nonLetti}
-                  </span>
-                )}
-              </Link>
-            )}
+            {e.chat && <SimboloChat eventoId={e.id} chat={e.chat} />}
           </span>
         </div>
       )}
